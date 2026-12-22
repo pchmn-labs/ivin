@@ -1,0 +1,203 @@
+.iv-dialog:has(.iv-worktrees) {
+  width: min(880px, calc(100vw - var(--iv-space-8)));
+  height: min(640px, calc(100vh - var(--iv-space-8)));
+}
+
+/* The columns scroll; a focus outline at the body's edge is not cut. */
+.iv-dialog:has(.iv-worktrees) .iv-dialog__body {
+  flex: 1;
+  overflow: visible;
+}
+
+.iv-worktrees {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+  height: 100%;
+}
+
+/* Placed from the dialog, on its title's line. */
+.iv-worktrees__updated {
+  position: absolute;
+  top: var(--iv-space-5);
+  right: var(--iv-space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: var(--iv-text-xl-lh);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+  white-space: nowrap;
+}
+
+.iv-worktrees__columns {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--iv-space-4);
+  min-height: 0;
+}
+
+.iv-worktrees__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.iv-worktrees__group {
+  margin: 0 0 var(--iv-space-1);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-medium);
+}
+
+.iv-worktrees__count {
+  color: var(--iv-text-faint);
+}
+
+.iv-worktrees__loss {
+  flex: 1;
+  align-self: center;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  text-align: right;
+}
+
+.iv-worktree-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding: var(--iv-space-2);
+  border-radius: var(--iv-radius-md);
+  cursor: pointer;
+}
+
+.iv-worktree-row[data-shown] {
+  background: var(--iv-bg-active);
+}
+
+/* The row takes the outline: the check box alone is easy to miss in a long list. */
+.iv-worktree-row:has(.iv-checkbox:focus-visible) {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-worktree-row .iv-checkbox {
+  margin-right: var(--iv-space-1);
+  outline: none;
+}
+
+.iv-worktree-row[data-locked] {
+  cursor: default;
+}
+
+.iv-worktree-row[data-locked] .iv-worktree-row__name {
+  opacity: var(--iv-opacity-disabled);
+}
+
+.iv-worktree-row__text {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.iv-worktree-row__name {
+  overflow: hidden;
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-worktree-row__reason {
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-xs);
+}
+
+/* What a deletion would lose reads at full strength among muted facts. */
+.iv-worktree-row__reason[data-loses] {
+  color: var(--iv-text);
+}
+
+.iv-worktree-row__reason[data-kept] {
+  display: flex;
+  align-items: baseline;
+  gap: var(--iv-space-1);
+  color: var(--iv-danger);
+}
+
+.iv-worktree-row__reason[data-kept] > :first-child {
+  flex: none;
+  translate: 0 1px;
+}
+
+.iv-worktree-row__age {
+  grid-column: 4;
+  min-width: 36px;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.iv-worktree-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+  min-height: 0;
+  padding: var(--iv-space-4);
+  overflow-y: auto;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+  background: var(--iv-bg-subtle);
+}
+
+/* A card keeps its height: the detail scrolls instead. */
+.iv-worktree-detail > * {
+  flex: none;
+}
+
+.iv-worktree-detail__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  font-family: var(--iv-font-mono);
+  font-size: var(--iv-text-mono);
+  overflow-wrap: anywhere;
+}
+
+.iv-worktree-detail__folder {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-worktree-detail__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--iv-space-2) var(--iv-space-4);
+  margin: 0;
+  font-size: var(--iv-text-sm);
+}
+
+.iv-worktree-detail__facts dt,
+.iv-worktree-detail__facts dd[data-none],
+.iv-worktree-detail__faint {
+  color: var(--iv-text-faint);
+}
+
+.iv-worktree-detail__facts dd {
+  margin: 0;
+}
+
+.iv-worktree-detail__note {
+  margin: 0;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}

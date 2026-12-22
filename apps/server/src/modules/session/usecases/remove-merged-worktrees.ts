@@ -1,10 +1,11 @@
 import type { Session } from "@ivin/contracts/session"
-import { Harnesses } from "@ivin/harness"
 import { Effect } from "effect"
 import { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import { isWorkspaceFile, workspaceName } from "../../project/rules/workspace-file.ts"
 import { WorkingFolderRoot } from "../../project/usecases/working-folder-root.ts"
+import { isDefaultBranch } from "../../worktree/rules/default-branch.ts"
 import {
+  type WorkingFolderWorktree,
   WORKING_FOLDER_AGENTS_FILE,
   workspaceFolderPath,
 } from "../../worktree/rules/workspace-folder.ts"
@@ -25,10 +26,9 @@ import { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
 import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
 import { checkWorkingFolders } from "./check-working-folder.ts"
-import { SessionRuns } from "./session-runs.ts"
+import { forgetFolder } from "./forget-folder.ts"
+import { sessionActivities } from "./session-activities.ts"
 import { sessionProjectFolder } from "./session-project-folder.ts"
-import { SessionStore } from "./session-store.ts"
-import { SessionTabs } from "./session-tabs.ts"
 
 // `afterTabsClosed` judges the project folders of the sessions whose tabs just closed, and fetches
 // origin anew so that a pull request merged a moment ago counts; `everySession` is the background check.
@@ -53,33 +53,30 @@ const sessionUses = (
   deletedSessions: readonly Session[],
 ) =>
   Effect.gen(function* () {
+    const closed = new Set(closedSessionIds)
     // Another project's session, a workspace's one included, may work in this project's worktrees:
     // it keeps them while in use, but is never judged here.
-    const sessions = [...(yield* (yield* SessionStore).listAll), ...deletedSessions]
-    const tabs = yield* SessionTabs
-    const open = new Set<string>()
-    for (const path of new Set(sessions.map((session) => session.projectPath)))
-      for (const id of yield* tabs.openSessionIds(path)) open.add(id)
-    const runs = yield* SessionRuns
-    const closed = new Set(closedSessionIds)
-    return yield* Effect.forEach(sessions, (session) =>
-      runs.isRunning(session.id).pipe(
-        Effect.map((running) => ({
-          ...session,
-          inWorktree: session.inWorktree && session.projectPath === projectPath,
-          tabJustClosed: closed.has(session.id),
-          inUse: running || open.has(session.id),
-        })),
-      ),
+    return (yield* sessionActivities(deletedSessions)).map(
+      ({ session, tabOpen, agentRunning }) => ({
+        ...session,
+        inWorktree: session.inWorktree && session.projectPath === projectPath,
+        tabJustClosed: closed.has(session.id),
+        inUse: agentRunning || tabOpen,
+      }),
     )
   })
 
-const forgetFolder = (folder: string) =>
+// The worktree is already gone: a branch git keeps is only logged.
+const deleteMergedBranch = (worktree: WorkingFolderWorktree, target: string, tip: string | null) =>
   Effect.gen(function* () {
-    const { providers } = yield* Harnesses
-    yield* Effect.forEach(providers, (provider) => provider.forgetFolder(folder), {
-      discard: true,
-    })
+    if (worktree.branch === null || tip === null || isDefaultBranch(worktree.branch, target)) return
+    yield* (yield* Git)
+      .deleteBranch(worktree.repository, worktree.branch, tip)
+      .pipe(
+        Effect.catch((error) =>
+          Effect.logWarning(`could not delete the branch ${worktree.branch}`, error),
+        ),
+      )
   })
 
 // Run once the closed sessions' agents have stopped: a running agent keeps its worktree.
@@ -131,16 +128,14 @@ const removeMergedCheckoutWorktrees = (
     if (target === null) return null
 
     const sessions = yield* uses
-    const candidates = removalCandidates(
-      projectPath,
-      yield* listWorktreesOrNone(projectPath),
-      sessions,
-      sweptFolder,
-    )
+    const worktrees = yield* listWorktreesOrNone(projectPath)
+    const candidates = removalCandidates(projectPath, worktrees, sessions, sweptFolder)
 
     yield* Effect.forEach(candidates, ({ path, origin }) =>
       Effect.gen(function* () {
         if (yield* terminalOpenIn(path)) return
+        // Read before the branch is judged, so a commit made since keeps the branch.
+        const tip = yield* git.headCommit(path)
         const clean = yield* git.isClean(path)
         const state = { clean, ...(yield* git.isMergedInto(path, target)) }
         if (!isRemovable(origin, state)) return
@@ -148,6 +143,8 @@ const removeMergedCheckoutWorktrees = (
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* git.removeWorktree(projectPath, path)
         yield* forgetFolder(path)
+        const branch = worktrees.find((w) => w.path === path)?.branch ?? null
+        yield* deleteMergedBranch({ repository: projectPath, path, branch }, target, tip)
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(`could not clean up the worktree ${path}`, error),
@@ -233,16 +230,24 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
         )
           return
         const states: WorktreeState[] = []
+        const tips = new Map<string, string | null>()
         for (const worktree of folder.worktrees) {
           const target = targets.get(worktree.repository)
           if (!target) return
+          tips.set(worktree.path, yield* git.headCommit(worktree.path))
           const clean = yield* git.isClean(worktree.path)
           states.push({ clean, ...(yield* git.isMergedInto(worktree.path, target)) })
         }
         if (!isRemovable(origin, workingFolderState(states))) return
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
-        for (const worktree of folder.worktrees)
+        for (const worktree of folder.worktrees) {
           yield* git.removeWorktree(worktree.repository, worktree.path)
+          yield* deleteMergedBranch(
+            worktree,
+            targets.get(worktree.repository)!,
+            tips.get(worktree.path) ?? null,
+          )
+        }
         yield* files.remove(path)
         yield* forgetFolder(path)
       }).pipe(

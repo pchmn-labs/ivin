@@ -69,8 +69,27 @@ export class Git extends Context.Service<
       folder: string,
       target: string,
     ) => Effect.Effect<Pick<WorktreeState, "merged" | "hasCommits">, GitError>
-    // Git refuses a worktree with changes.
-    readonly removeWorktree: (repo: string, path: string) => Effect.Effect<void, GitError>
+    // Git refuses a worktree with changes unless `discardChanges`, and a locked one always.
+    readonly removeWorktree: (
+      repo: string,
+      path: string,
+      options?: { readonly discardChanges: boolean },
+    ) => Effect.Effect<void, GitError>
+    // Merged or not. Fails when the branch is no longer at `commit`, or is checked out somewhere.
+    readonly deleteBranch: (
+      repo: string,
+      branch: string,
+      commit: string,
+    ) => Effect.Effect<void, GitError>
+    // Those of the index, and those once checked out here.
+    readonly holdsSubmodules: (folder: string) => Effect.Effect<boolean, GitError>
+    // HEAD's commits that no local or remote branch other than `branch` holds.
+    readonly commitsOnNoOtherBranch: (
+      folder: string,
+      branch: string | null,
+    ) => Effect.Effect<number, GitError>
+    // Epoch milliseconds, null before the first commit.
+    readonly lastCommitAt: (folder: string) => Effect.Effect<number | null>
     // Untracked files included, so they no longer block a checkout or a fast-forward.
     // True when a stash was made: with nothing to save git succeeds and makes none.
     readonly stash: (folder: string, message: string) => Effect.Effect<boolean, GitError>

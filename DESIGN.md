@@ -100,6 +100,7 @@ Pick by what the user does.
 | answers the agent's questions | `ActionSheet` on the composer, with `Steps` in its title row and a `ChoiceList` | `OptionList`, which has no check boxes, descriptions or own answer |
 | confirms an action that cannot be undone, or fills a short form before one | `Dialog` | `ActionSheet`, which only carries what the composer waits on: an approval, the agent's questions, a failed relaunch, a first message that was not sent |
 | reads more of a cut label, a command or a path | `Tooltip` | a tooltip holding a button or a link |
+| checks several rows of a list, for one action on all of them (the Worktrees dialog) | `Checkbox` on each row | `ChoiceList`, which answers a question |
 | browses items to open or act on (sessions, archived sessions) | `ListRow`, inside a `ListSection` when the list is grouped | `OptionList`, which submits one choice |
 | browses nested items that open level by level (a folder's files) | `Tree` | nested `ListRow`s, which are not virtualised and do not take the arrow keys |
 | narrows a list or a tree by typing | `SearchField` above it | a `TextField`, which has no magnifier and does not empty on Escape |
@@ -189,6 +190,13 @@ Two things are announced through live regions with nothing drawn: the start of t
 - **Changes** has two groups, Uncommitted (against HEAD) and Committed (since the merge base with a base branch: the pull request's target, else the default branch, or one the user picks under its heading); the badge counts each file once. In a working folder of several repositories, Committed is one group per repository with commits, each with that repository's branch, base and pull request, and a base picked there applies to that repository alone. Discard always asks first.
 - **Review drafts** are comments on diff lines, kept per session, sent as one message with Send review, and shown as outdated when their lines are no longer in the diff.
 - **Quick picks** (go to file, the palette) are one `QuickPick` centred in the window, about 620px wide and its top at about a sixth of the window's height, over a window dimmed with `--iv-backdrop` and a light blur. Its filters show as chips at the start of the field; Backspace in the empty field removes the last one and widens the search. ⌘K opens the palette with Sessions and the selected project (Sessions alone when no project is selected), ⇧⌘P on Commands, and `>` typed first sets Commands. It searches the sessions of every open project and the commands that can run at that moment; with no filter and nothing typed, it lists the three recent sessions then the commands, with the area that had the focus first. A typed query lists its best matches grouped by kind, Sessions then Commands. A session row shows its project's icon with the harness or status in the corner, the title, its `session.badge` contributions and its age; sessions with an open tab come first, and inactive sessions are dimmed as in the sidebar. Picking one of another project selects that project and opens its tab.
+
+### Worktrees dialog
+
+- "Worktrees" in Project actions, or "Show worktrees" in the palette, opens a dialog that lists the project's worktrees on the left and the detail of the row under the pointer or the focus on the right. The groups are Can go (checked at opening), Needs a decision (unchecked) and In use (cannot be checked). A worktree with submodules is in Needs a decision, and cannot be checked either.
+- A row shows the branch, or the folder of a detached HEAD, one line of reason (what deleting it loses first, at full strength), its pull request's state icon and the age of its last activity. The check boxes are one Tab stop, and the arrows move between them.
+- Refresh and the time of the last read sit on the title's line. The list shows at once and is read again when `origin` is fetched; when it cannot be, an `ErrorMessage` with Retry above the columns takes Refresh's place.
+- The footer says what deleting the checked worktrees loses, so there is no second confirmation. When some are not deleted, the dialog stays open with them in a Not deleted group at the top, still checked, the short reason in red on the row and the full one, with git's own output, in the detail.
 
 ### Plugins and trust
 

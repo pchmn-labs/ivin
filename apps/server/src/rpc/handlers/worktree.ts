@@ -1,5 +1,7 @@
 import { WorktreeRpcs } from "@ivin/contracts/worktree"
 import { Effect, Layer } from "effect"
+import { deleteWorktrees } from "../../modules/session/usecases/delete-worktrees.ts"
+import { listWorktreeStates } from "../../modules/session/usecases/list-worktree-states.ts"
 import { layerFsWorkingFolders } from "../../modules/worktree/adapters/fs-working-folders.ts"
 import { layerGitCli } from "../../modules/worktree/adapters/git-cli.ts"
 import { checkoutStatus } from "../../modules/worktree/usecases/checkout-status.ts"
@@ -33,6 +35,8 @@ export const worktreeHandlers = WorktreeRpcs.toLayer(
           Effect.orElseSucceed(() => null),
         ),
       "worktree.listBranches": ({ projectPath }) => listBranches(projectPath),
+      "worktree.listStates": ({ projectPath }) => listWorktreeStates(projectPath),
+      "worktree.delete": ({ projectPath, worktrees }) => deleteWorktrees(projectPath, worktrees),
     }),
   ),
 )

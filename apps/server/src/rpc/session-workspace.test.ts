@@ -3,10 +3,17 @@ import { ProjectRpcs } from "@ivin/contracts/project"
 import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
 import { TabRpcs } from "@ivin/contracts/tab"
 import { TranscriptRpcs } from "@ivin/contracts/transcript"
-import { WorktreeRpcs } from "@ivin/contracts/worktree"
+import { WorktreeRpcs, type WorktreeState } from "@ivin/contracts/worktree"
 import type { StartInput } from "@ivin/harness"
-import { Effect, Layer } from "effect"
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { Effect, Layer, Option, Stream } from "effect"
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
@@ -686,6 +693,73 @@ test("closing the tabs removes a working folder whose worktrees are all merged, 
   expect(existsSync(unmerged.workingFolder)).toBe(true)
   expect(git(apiApp, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(2)
   expect(git(webApp, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(2)
+  for (const repository of [apiApp, webApp])
+    expect(git(repository, "branch", "--format=%(refname:short)").split("\n")).toEqual([
+      unmerged.branch,
+      "main",
+    ])
+}, 20_000)
+
+test("deleting a working folder deletes its worktree and branch in each repository, and names files outside them first", async () => {
+  const { root, worktrees, workspace, apiApp, webApp } = cloneWorkspace()
+  withOrigins(root, apiApp, webApp)
+  const { session, state, locked, lockedKept, kept, deleted, after } = await withServer(
+    worktrees,
+    [],
+    (client) =>
+      Effect.gen(function* () {
+        yield* openTrusted(client, workspace)
+        const created = yield* client["session.create"]({ projectPath: workspace })
+        yield* client["tab.open"]({ sessionId: created.id })
+        const session = yield* sendFirst(client, created.id, { kind: "new_worktree" })
+        mkdirSync(join(session.workingFolder, "notes", "deep"), { recursive: true })
+        writeFileSync(join(session.workingFolder, "notes", "deep", "a.md"), "a")
+        writeFileSync(join(session.workingFolder, "b.md"), "b")
+        writeFileSync(join(session.workingFolder, "app-2", "c.md"), "c")
+        yield* client["tab.close"]({ sessionId: session.id })
+        yield* (yield* WorktreeCleanup).settled
+        const states = client["worktree.listStates"]({ projectPath: workspace }).pipe(
+          Stream.runLast,
+          Effect.map((last) =>
+            Option.getOrThrow(last).worktrees.filter((w): w is WorktreeState => !("unread" in w)),
+          ),
+        )
+        const remove = (worktrees: readonly WorktreeState[]) =>
+          client["worktree.delete"]({ projectPath: workspace, worktrees }).pipe(Stream.runCollect)
+        const state = yield* states
+        git(webApp, "worktree", "lock", join(session.workingFolder, "app-2"))
+        const locked = yield* remove(state)
+        const lockedKept = existsSync(join(session.workingFolder, "app"))
+        git(webApp, "worktree", "unlock", join(session.workingFolder, "app-2"))
+        // Outside the worktrees too, a file is compared by more than its count.
+        writeFileSync(join(session.workingFolder, "notes", "deep", "a.md"), "longer")
+        utimesSync(join(session.workingFolder, "notes", "deep", "a.md"), 1, 1)
+        const kept = yield* remove(state)
+        return {
+          session,
+          state,
+          locked,
+          lockedKept,
+          kept,
+          deleted: yield* remove(yield* states),
+          after: yield* states,
+        }
+      }),
+  )
+
+  expect(state).toMatchObject([
+    { path: session.workingFolder, canGo: false, loss: { uncommittedFiles: 3, commits: 0 } },
+  ])
+  expect(locked).toMatchObject([{ _tag: "kept", reason: { _tag: "locked" } }])
+  expect(lockedKept).toBe(true)
+  expect(kept).toMatchObject([{ _tag: "kept", reason: { _tag: "changed" } }])
+  expect(deleted).toMatchObject([{ _tag: "deleted", branchesKept: [] }])
+  expect(after).toEqual([])
+  expect(existsSync(session.workingFolder)).toBe(false)
+  for (const repository of [apiApp, webApp]) {
+    expect(git(repository, "worktree", "list", "--porcelain")).not.toContain(session.workingFolder)
+    expect(git(repository, "branch", "--format=%(refname:short)")).toBe("main")
+  }
 }, 20_000)
 
 test("one project folder offers a project's own choices: a new worktree, an existing worktree, another branch", async () => {
@@ -701,7 +775,10 @@ test("one project folder offers a project's own choices: a new worktree, an exis
       const first = yield* client["session.create"]({ projectPath: workspace })
       const created = yield* sendFirst(client, first.id, { kind: "new_worktree", folder: webApp })
       const second = yield* client["session.create"]({ projectPath: workspace })
-      const reused = yield* sendFirst(client, second.id, { kind: "existing_worktree", path: older })
+      const reused = yield* sendFirst(client, second.id, {
+        kind: "existing_worktree",
+        path: older,
+      })
       const third = yield* client["session.create"]({ projectPath: workspace })
       yield* client["session.pickWorkingFolder"]({
         sessionId: third.id,
@@ -743,7 +820,10 @@ test("closing the tab removes the merged worktree of one project folder, and lea
       yield* openTrusted(client, workspace)
       const created = yield* client["session.create"]({ projectPath: workspace })
       yield* client["tab.open"]({ sessionId: created.id })
-      const session = yield* sendFirst(client, created.id, { kind: "new_worktree", folder: webApp })
+      const session = yield* sendFirst(client, created.id, {
+        kind: "new_worktree",
+        folder: webApp,
+      })
       commit(session.workingFolder, "web.txt")
       git(session.workingFolder, "pull", "--quiet", "--rebase", "origin", "main")
       git(session.workingFolder, "push", "--quiet", "origin", "HEAD:main")
@@ -766,7 +846,10 @@ test("the background check of a workspace's project folder, opened alone too, ke
       yield* client["project.open"]({ path: webApp, trust: true })
       const created = yield* client["session.create"]({ projectPath: workspace })
       yield* client["tab.open"]({ sessionId: created.id })
-      const session = yield* sendFirst(client, created.id, { kind: "new_worktree", folder: webApp })
+      const session = yield* sendFirst(client, created.id, {
+        kind: "new_worktree",
+        folder: webApp,
+      })
       commit(session.workingFolder, "web.txt")
       git(webApp, "merge", "--quiet", "--no-ff", "-m", "merge", session.branch!)
       git(webApp, "push", "--quiet", "origin", "main")

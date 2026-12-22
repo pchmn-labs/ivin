@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog"
-import type { DialogProps } from "../types.ts"
+import type { FocusedDialogProps } from "./dialog.tsx"
 import "./dialog.css"
 
 export default function DialogPopup({
@@ -9,12 +9,16 @@ export default function DialogPopup({
   description,
   children,
   actions,
-}: DialogProps) {
+  initialFocus,
+}: FocusedDialogProps) {
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="iv-dialog__backdrop" />
-        <BaseDialog.Popup className="iv-dialog">
+        <BaseDialog.Popup
+          className="iv-dialog"
+          {...(initialFocus !== undefined && { initialFocus: () => initialFocus() ?? true })}
+        >
           <BaseDialog.Title className="iv-dialog__title">{title}</BaseDialog.Title>
           {description === undefined ? null : (
             <BaseDialog.Description className="iv-dialog__description">

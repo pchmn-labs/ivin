@@ -10,18 +10,30 @@ test("the porcelain worktree list gives each worktree's path and branch", () => 
     "worktree /repo/.worktrees/feat-login",
     "HEAD 2222222222222222222222222222222222222222",
     "branch refs/heads/feat/login",
+    "locked",
     "",
     "worktree /repo/.worktrees/detached",
     "HEAD 3333333333333333333333333333333333333333",
     "detached",
+    "locked on a USB disk",
     "prunable gitdir file points to non-existent location",
     "",
   ].join("\n")
 
   expect(parseWorktreeList(output)).toEqual([
-    { path: "/repo", branch: "main", prunable: false },
-    { path: "/repo/.worktrees/feat-login", branch: "feat/login", prunable: false },
-    { path: "/repo/.worktrees/detached", branch: null, prunable: true },
+    { path: "/repo", branch: "main", prunable: false, lockReason: null },
+    {
+      path: "/repo/.worktrees/feat-login",
+      branch: "feat/login",
+      prunable: false,
+      lockReason: "",
+    },
+    {
+      path: "/repo/.worktrees/detached",
+      branch: null,
+      prunable: true,
+      lockReason: "on a USB disk",
+    },
   ])
 })
 
@@ -42,7 +54,7 @@ test("refs split into local and remote branches, without the remote's HEAD", () 
 })
 
 test("worktree paths under the resolved repository take the path it was opened with", () => {
-  const entry = (path: string) => ({ path, branch: null, prunable: false })
+  const entry = (path: string) => ({ path, branch: null, prunable: false, lockReason: null })
   expect(
     underOpenedPath(
       [

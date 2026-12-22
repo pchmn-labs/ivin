@@ -174,7 +174,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "worktrees.removeOnTabClose",
         label: "Remove merged worktrees",
         description:
-          "Deletes a worktree once its branch is merged and nothing in it is left uncommitted: when its session's tab closes, and in the background after ivin starts and every 6 hours while it is open. A worktree with an open tab, a running agent or an open terminal stays. Off, worktrees stay until you remove them.",
+          "Deletes a worktree and its local branch once that branch is merged and nothing in it is left uncommitted: when its session's tab closes, and in the background after ivin starts and every 6 hours while it is open. A worktree with an open tab, a running agent or an open terminal stays. Off, worktrees stay until you remove them.",
       },
     ],
   },

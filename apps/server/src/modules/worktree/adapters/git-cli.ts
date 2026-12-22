@@ -3,7 +3,8 @@ import { parseChanges } from "../rules/changes.ts"
 import { parseGitStatus } from "../rules/git-status.ts"
 import { Cause, Context, Effect, Layer, Queue, Stream } from "effect"
 import { execFile, spawn } from "node:child_process"
-import { realpathSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
+import { join } from "node:path"
 import {
   parseBranches,
   parseDivergence,
@@ -464,7 +465,45 @@ const methods: Untrusted = {
       Effect.map((out) => out.trim() === ""),
     ),
   isMergedInto,
-  removeWorktree: (repo, path) => git(repo, ["worktree", "remove", path]).pipe(Effect.asVoid),
+  // A single `--force` still refuses a locked worktree.
+  removeWorktree: (repo, path, options) =>
+    git(repo, [
+      "worktree",
+      "remove",
+      ...(options?.discardChanges === true ? ["--force"] : []),
+      path,
+    ]).pipe(Effect.asVoid),
+  deleteBranch: (repo, branch, commit) =>
+    Effect.gen(function* () {
+      const holder = (yield* methods.listWorktrees(repo)).find((entry) => entry.branch === branch)
+      if (holder !== undefined)
+        return yield* new GitError({ message: `${branch} is checked out in ${holder.path}` })
+      // `branch -D` would also delete a commit added since `commit` was read.
+      yield* git(repo, ["update-ref", "--no-deref", "-d", `refs/heads/${branch}`, commit])
+      // The upstream `branch -D` would forget; most branches have none.
+      yield* orNull(git(repo, ["config", "--local", "--remove-section", `branch.${branch}`]))
+    }),
+  holdsSubmodules: (folder) =>
+    Effect.gen(function* () {
+      const gitDir = yield* methods.gitDir(folder)
+      if (gitDir !== null && existsSync(join(gitDir, "modules"))) return true
+      const isSubmodule = (entry: string) => entry.startsWith("160000 ")
+      return (yield* streamPaths(folder, ["ls-files", "-z", "--stage"], 1, isSubmodule)).length > 0
+    }),
+  commitsOnNoOtherBranch: (folder, branch) =>
+    git(folder, [
+      "rev-list",
+      "--count",
+      "HEAD",
+      "--not",
+      ...(branch === null ? [] : [`--exclude=${branch}`]),
+      "--branches",
+      "--remotes",
+    ]).pipe(Effect.map((out) => Number(out.trim()))),
+  lastCommitAt: (folder) =>
+    orNull(git(folder, ["log", "-1", "--no-show-signature", "--format=%ct"])).pipe(
+      Effect.map((out) => (out?.trim() ? Number(out.trim()) * 1000 : null)),
+    ),
   stash: (folder, message) =>
     Effect.gen(function* () {
       const latest = orNull(git(folder, ["rev-parse", "--quiet", "--verify", "refs/stash"]))

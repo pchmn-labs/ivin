@@ -17,6 +17,7 @@ export const coreCommands: ReadonlyArray<Command> = [
     ["sidebar.focus", "Focus sidebar"],
     ["project.next", "Next project"],
     ["project.previous", "Previous project"],
+    ["project.showWorktrees", "Show worktrees"],
     ["settings.open", "Open settings"],
     ["settings.close", "Close settings"],
     ["update.check", "Check for updates"],

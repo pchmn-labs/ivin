@@ -108,3 +108,15 @@ export const useFolderTemplate = (build: (template: string) => void) => {
   const folders = useTemplate(build)
   return () => folders.copy()
 }
+
+// Lands `branch` on origin's main the way a pull request does, from another clone.
+export const mergeOnOrigin = (upstream: string, branch: string, how: "merge" | "squash") => {
+  git(upstream, "pull", "--quiet", "origin", "main")
+  git(upstream, "fetch", "--quiet", "origin", branch)
+  if (how === "merge") git(upstream, "merge", "--quiet", "--no-ff", "-m", "merge", "FETCH_HEAD")
+  else {
+    git(upstream, "merge", "--quiet", "--squash", "FETCH_HEAD")
+    git(upstream, "commit", "--quiet", "-m", "squash")
+  }
+  git(upstream, "push", "--quiet", "origin", "main")
+}

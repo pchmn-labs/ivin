@@ -31,6 +31,8 @@ export class WorktreeCleanup extends Context.Service<
       readonly firstAfter: Duration.Input
       readonly every: Duration.Input
     }) => Effect.Effect<never>
+    // Runs `effect` while no cleanup judges or removes a worktree.
+    readonly exclusively: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
     // Waits for the cleanups started so far.
     readonly settled: Effect.Effect<void>
   }
@@ -91,6 +93,7 @@ export const layerWorktreeCleanup = Layer.effect(WorktreeCleanup)(
           ),
           Effect.andThen(Effect.never),
         ),
+      exclusively: passes.withPermits(1),
       settled: FiberSet.awaitEmpty(fibers),
     }
   }),

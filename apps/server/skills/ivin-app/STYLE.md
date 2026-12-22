@@ -46,6 +46,7 @@ The rules for a page drawn with `@ivin/kit`, taken from ivin's `DESIGN.md`; each
 | narrows a list by typing | `SearchField` above it |
 | types a value | `TextField`, `TextArea` |
 | turns a setting on or off, applied at once | `LabeledSwitch` |
+| checks several rows of a list, for one action on all of them | `Checkbox` on each row |
 | browses items to open or act on | `ListRow`, inside a `ListSection` when the list is grouped |
 | reads why a list shows nothing | `EmptyMessage` in place of the list |
 | sees that a load or an action failed | `ErrorMessage` with `onRetry`, in place of the list or under what failed |
