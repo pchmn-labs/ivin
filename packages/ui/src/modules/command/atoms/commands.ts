@@ -29,6 +29,7 @@ export const coreCommands: ReadonlyArray<Command> = [
     ["session.forward", "Forward to the next session"],
     ["session.interrupt", "Interrupt"],
     ["session.sendNow", "Send now"],
+    ["todo.toggle", "Show or hide the to-dos"],
     ["session.archive", "Archive session"],
     ["session.showArchived", "Show archived sessions"],
     ["session.delete", "Delete session"],

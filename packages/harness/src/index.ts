@@ -8,6 +8,7 @@ export {
   type McpServer,
   type ProgramUpdates,
   type StartInput,
+  type TodoChange,
   type ToolActivity,
   type ToolOutcome,
   type ToolUse,

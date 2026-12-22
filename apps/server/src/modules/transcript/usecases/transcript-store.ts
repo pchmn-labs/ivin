@@ -20,7 +20,7 @@ export class TranscriptStore extends Context.Service<
   {
     readonly append: (
       event: TranscriptEvent,
-      change: { readonly item: TranscriptItem | null; readonly openMessageId: string | null },
+      change: { readonly items: readonly TranscriptItem[]; readonly openMessageId: string | null },
       // Written to the session's last activity in the same transaction.
       touchedAt: DateTime.Utc | null,
     ) => Effect.Effect<void>

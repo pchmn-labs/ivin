@@ -5,6 +5,7 @@ import { type AcpAgent, layerAcp } from "../../acp/adapters/acp-provider.ts"
 import { agentModes, plainModelName } from "../../acp/rules/config-options.ts"
 import { describeAgyError } from "../rules/describe-error.ts"
 import { agyTasks } from "../rules/subagent-transcript.ts"
+import { todoChange } from "../rules/todo-change.ts"
 import { AGY_TOOL_KINDS } from "../rules/tool-kinds.ts"
 import { existingPaths } from "../../../shared/existing-paths.ts"
 import { AGY_BRAIN } from "./brain-files.ts"
@@ -31,6 +32,7 @@ export const agyAgent: AcpAgent = {
   permissionModes: agentModes,
   modelName: plainModelName,
   toolKinds: AGY_TOOL_KINDS,
+  todoChange,
   tasks: agyTasks,
   watchTasks: (sessionId, notice, agentPid) => {
     const stopSubagents = watchSubagents(sessionId, notice)

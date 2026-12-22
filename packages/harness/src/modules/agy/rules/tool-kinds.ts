@@ -11,4 +11,5 @@ export const AGY_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   list_dir: "search",
   invoke_subagent: "agent",
   run_workflow: "agent",
+  update_steps: "todo",
 }

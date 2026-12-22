@@ -13,6 +13,7 @@ const sameRow = (a: TranscriptRow, b: TranscriptRow) =>
   a.type === "item" || b.type === "item"
     ? a.type === b.type && a.id === b.id
     : a.id === b.id &&
+      a.holdsTodos === b.holdsTodos &&
       sameIds(a.itemIds, b.itemIds) &&
       sameIds(a.turnIds, b.turnIds) &&
       sameIds(a.answerIds, b.answerIds)

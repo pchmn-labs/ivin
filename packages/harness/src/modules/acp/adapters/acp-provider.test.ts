@@ -153,6 +153,7 @@ const fakeAgent = (overrides: Partial<AcpAgent> = {}): AcpAgent => {
     permissionModes: agentModes,
     modelName: plainModelName,
     toolKinds: {},
+    todoChange: () => null,
     tasks: {
       clientMeta: {},
       started: ({ rawOutput }) => {

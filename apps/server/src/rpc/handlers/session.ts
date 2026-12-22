@@ -33,6 +33,7 @@ import { SessionLanguageServers } from "../../modules/session/usecases/session-l
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
 import { setHarness } from "../../modules/session/usecases/set-harness.ts"
 import { setRunOptions } from "../../modules/session/usecases/set-run-options.ts"
+import { closeTodoList } from "../../modules/session/usecases/close-todo-list.ts"
 import { stopTask } from "../../modules/session/usecases/stop-task.ts"
 import { switchToDefaultBranch } from "../../modules/session/usecases/switch-to-default-branch.ts"
 import { taskOutput } from "../../modules/session/usecases/task-output.ts"
@@ -129,6 +130,7 @@ export const sessionHandlers = SessionRpcs.toLayer(
         answerQuestion(sessionId, requestId, answers),
       "session.pickBranch": ({ sessionId, name, remote }) => pickBranch(sessionId, name, remote),
       "session.interrupt": ({ sessionId, turn }) => interruptSession(sessionId, turn),
+      "session.closeTodoList": ({ sessionId, toolCallId }) => closeTodoList(sessionId, toolCallId),
       "session.stopTask": ({ sessionId, taskId }) => stopTask(sessionId, taskId),
       "session.taskOutput": ({ sessionId, taskId }) => taskOutput(sessionId, taskId),
       "session.listAgentCommands": ({ sessionId }) => listAgentCommands(sessionId),

@@ -76,6 +76,10 @@ The read model derived from a transcript's events, which the UI and plugins read
 A subagent or a command the agent runs in the background: it outlives the turn that started it, and its end makes the agent start a turn to report it. It belongs to the agent, so stopping the agent stops it.
 _Avoid_: job, background job, process
 
+**To-do list**:
+The list an agent keeps of what it has to do, shown to the user while it works. Each **to-do** is pending, in progress, completed or cancelled, and only the agent changes it. A subagent has its own list.
+_Avoid_: plan (a permission mode), checklist, step, task
+
 **Turn**:
 A user message that the agent reads while idle, and everything the agent does in answer to it, up to the next such message. The steers it reads on its way belong to it. Its **work** runs from its first item to its last tool call or thinking with text; its **answer** is the agent's text after that, once the turn has ended.
 

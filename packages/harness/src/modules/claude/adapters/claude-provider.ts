@@ -50,6 +50,7 @@ import { describeExit, type ProcessExit } from "../rules/describe-exit.ts"
 import { claudeConfigFolder } from "../rules/config-folder.ts"
 import { claudeUpdates } from "./updates.ts"
 import { claudeSkillsFolder } from "../rules/skills-folder.ts"
+import { todoChange } from "../rules/todo-change.ts"
 import { toolActivity } from "../rules/tool-activity.ts"
 import { toolKind } from "../rules/tool-kind.ts"
 import { userMessageLine } from "../rules/user-message-line.ts"
@@ -238,6 +239,7 @@ export const layerClaudeWith = (
         readTaskOutput: (path) => Effect.promise(() => readTail(path).catch(() => "")),
         providerFiles: (providerSessionId) => Effect.promise(() => sessionFiles(providerSessionId)),
         toolActivity,
+        todoChange,
         toolKind,
         start: ({
           sessionId,

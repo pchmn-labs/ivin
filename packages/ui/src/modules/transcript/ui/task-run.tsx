@@ -8,7 +8,9 @@ import type { TaskItem } from "../rules/background-tasks.ts"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { useTaskOutput } from "../hooks/use-task-output.ts"
 import { duration, earlierSteps, turnWork, type TurnWork as Work } from "../rules/turns.ts"
-import { EarlierStepsLine, ElapsedClock, LiveDot, PromptBubble, StepView } from "./turn-work.tsx"
+import { EarlierStepsLine } from "./earlier-steps-line.tsx"
+import { SubagentTodos } from "./todo-list.tsx"
+import { ElapsedClock, LiveDot, PromptBubble, StepView } from "./turn-work.tsx"
 
 // A subagent's run drawn as the agent's own turn: its last steps in the fold, every step in the sheet.
 export function AgentRun({
@@ -34,6 +36,14 @@ export function AgentRun({
 
   return (
     <div className="iv-turn" data-testid="task-run" data-live={running || undefined}>
+      {!preview && work.todoList && (
+        <SubagentTodos
+          sessionId={sessionId}
+          taskId={task.id}
+          todos={work.todoList.todos}
+          running={running}
+        />
+      )}
       {!preview && task.prompt !== undefined && <PromptBubble prompt={task.prompt} />}
       {!preview && <RunLine task={task} work={work} />}
       {work.steps.length > 0 && (

@@ -13,6 +13,9 @@ const KINDS: Readonly<Record<string, ToolKind>> = {
   // Claude Code named its subagent tool Task before it became Agent.
   Task: "agent",
   Agent: "agent",
+  TodoWrite: "todo",
+  TaskCreate: "todo",
+  TaskUpdate: "todo",
 }
 
 export const toolKind = (name: string): ToolKind => KINDS[name] ?? "other"

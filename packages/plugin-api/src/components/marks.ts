@@ -86,6 +86,7 @@ export type IconName =
   | "layout"
   | "hard-drives"
   | "puzzle-piece"
+  | "list-checks"
   | "shield-check"
   | "keyboard"
   | "github"

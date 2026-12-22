@@ -9,7 +9,10 @@ import { Text } from "../../../core/components/text/text.tsx"
 import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
 import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
 import { filterDecision } from "../rules/filter-rows.ts"
+import { EarlierStepsLine, Failed } from "./earlier-steps-line.tsx"
 import { FoldedRow } from "./folded-row.tsx"
+import { TodosLeft } from "./todo-list.tsx"
+import { TurnTodos } from "./turn-todos.tsx"
 import { ItemSlot } from "./transcript-row.tsx"
 import { transcriptOf } from "../atoms/get-items.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
@@ -34,6 +37,7 @@ import {
   type Step,
   type TurnWork as Work,
 } from "../rules/turns.ts"
+import { todoCount, todosLeft } from "../rules/todo-outline.ts"
 import "./turn-work.css"
 
 export function ElapsedClock({ since }: { since: number }) {
@@ -48,16 +52,6 @@ export function LiveDot({ quiet = false }: { quiet?: boolean }) {
       data-quiet={quiet || undefined}
       aria-hidden="true"
     />
-  )
-}
-
-export function Failed({ count }: { count: number }) {
-  if (count === 0) return null
-  return (
-    <>
-      <span className="iv-turn__dot"> · </span>
-      <span className="iv-turn__failed">{count} failed</span>
-    </>
   )
 }
 
@@ -323,62 +317,15 @@ function TurnLine({
             {work.calls} {work.calls === 1 ? "tool call" : "tool calls"}
           </>
         )}
+        {live && work.outline !== null && (
+          <>
+            <span className="iv-turn__dot"> · </span>
+            {todoCount(work.outline.todos)} {work.outline.todos.length === 1 ? "to-do" : "to-dos"}
+          </>
+        )}
         <Failed count={work.failed} />
       </span>
     </>
-  )
-}
-
-export function EarlierStepsLine({
-  steps,
-  open,
-  fresh = false,
-  onToggle,
-}: {
-  steps: ReadonlyArray<Step>
-  open: boolean
-  fresh?: boolean
-  onToggle: () => void
-}) {
-  const [enters] = useState(fresh)
-  const [counted, setCounted] = useState({ steps: steps.length, flashes: fresh ? 1 : 0 })
-  if (steps.length !== counted.steps) {
-    setCounted({
-      steps: steps.length,
-      flashes: steps.length > counted.steps ? counted.flashes + 1 : counted.flashes,
-    })
-  }
-  return (
-    <div className="iv-turn__earlier" data-fresh={enters || undefined}>
-      <button
-        type="button"
-        className="iv-turn__earlier-line"
-        aria-expanded={open}
-        data-testid="earlier-steps"
-        onClick={onToggle}
-      >
-        <span className="iv-turn__lead">
-          <span className="iv-turn__ellipsis">
-            <Icon name="ellipsis" size={14} />
-          </span>
-        </span>
-        <span>
-          {open && "Hide "}
-          <span
-            key={counted.flashes}
-            className="iv-turn__count"
-            data-flash={counted.flashes > 0 || undefined}
-          >
-            {steps.length}
-          </span>{" "}
-          {steps.length === 1 ? "earlier step" : "earlier steps"}
-          <Failed count={steps.reduce((sum, step) => sum + step.failed, 0)} />
-        </span>
-        <span className="iv-turn__chevron">
-          <Icon name="chevron-right" size={12} />
-        </span>
-      </button>
-    </div>
   )
 }
 
@@ -407,6 +354,22 @@ export const TurnWork = memo(function TurnWork({
   if (work === null) return null
   const toggle = (key: string, open: boolean) => setFold({ sessionId, key, open: !open })
   const open = turnFold ?? turnOpenByDefault(work, live)
+  const hasSteps = work.steps.length > 0 || work.outline !== null
+  const left = live ? null : work.todoList
+  const stepView = (step: Step) => {
+    const index = work.steps.indexOf(step)
+    return (
+      <StepView
+        key={step.id}
+        step={step}
+        sessionId={sessionId}
+        foldKey={step.id}
+        openByDefault={stepOpenByDefault(work, index, live)}
+        current={live && index === work.steps.length - 1}
+        live={live}
+      />
+    )
+  }
 
   return (
     <div
@@ -417,7 +380,7 @@ export const TurnWork = memo(function TurnWork({
       data-outcome={live ? undefined : work.outcome}
       data-step-line={live ? stepLine : undefined}
     >
-      {work.steps.length === 0 ? (
+      {!hasSteps ? (
         <div className="iv-turn__line">
           <TurnLine work={work} live={live} stopping={stopping} />
         </div>
@@ -432,7 +395,19 @@ export const TurnWork = memo(function TurnWork({
           <TurnLine work={work} live={live} stopping={stopping} />
         </button>
       )}
-      {open && work.steps.length > 0 && (
+      {left && !left.closed && todosLeft(left.todos) > 0 && (
+        <TodosLeft sessionId={sessionId} toolCallId={left.toolCallId} todos={left.todos} />
+      )}
+      {open && work.outline !== null && (
+        <TurnTodos
+          sessionId={sessionId}
+          rowId={rowId}
+          outline={work.outline}
+          live={live}
+          stepView={stepView}
+        />
+      )}
+      {open && work.outline === null && work.steps.length > 0 && (
         <div className="iv-turn__steps">
           {earlier.length > 0 && (
             <EarlierStepsLine
@@ -445,17 +420,7 @@ export const TurnWork = memo(function TurnWork({
           {work.steps.map((step, index) => {
             const gone = index < firstShown
             if (gone && !leaving.has(step.id)) return null
-            const view = (
-              <StepView
-                key={step.id}
-                step={step}
-                sessionId={sessionId}
-                foldKey={step.id}
-                openByDefault={stepOpenByDefault(work, index, live)}
-                current={live && index === work.steps.length - 1}
-                live={live}
-              />
-            )
+            const view = stepView(step)
             return gone ? (
               <div key={step.id} className="iv-turn__leaving">
                 <div className="iv-turn__leaving-body">{view}</div>

@@ -14,7 +14,7 @@ import {
   rowDecoder,
   type Report,
 } from "../../../shared/adapters/row-decoding.ts"
-import type { ItemState } from "../rules/derive-items.ts"
+import { MAIN_AGENT, type ItemState } from "../rules/derive-items.ts"
 import { TranscriptStore } from "../usecases/transcript-store.ts"
 
 interface EventRow {
@@ -56,7 +56,7 @@ const toItem = (row: { id: string; payload: string }, report: Report) => {
 }
 
 type UserMessageEvent = Extract<TranscriptEvent, { type: "user_message" }>
-type OpenToolCall = Extract<TranscriptItem, { type: "tool_call" }>
+type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 type OpenRequest = Extract<TranscriptItem, { type: "approval" | "question" }>
 type OpenTask = Extract<TranscriptItem, { type: "task" }>
 type OpenCompaction = Extract<TranscriptItem, { type: "compaction" }>
@@ -160,7 +160,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
         .filter((item) => item !== undefined)
 
     return {
-      append: ({ id, sessionId, sequence, at, ...body }, { item, openMessageId }, touchedAt) =>
+      append: ({ id, sessionId, sequence, at, ...body }, { items, openMessageId }, touchedAt) =>
         Effect.sync(() =>
           inTransaction(db, () => {
             db.prepare(
@@ -173,7 +173,7 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               DateTime.toEpochMillis(at),
               JSON.stringify(body),
             )
-            if (item) writeItem(item)
+            for (const item of items) writeItem(item)
             db.prepare(
               "UPDATE transcript_item_states SET open_message_id = ? WHERE session_id = ?",
             ).run(openMessageId, sessionId)
@@ -478,11 +478,26 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
              JOIN transcript_items i ON i.id = s.open_message_id WHERE s.session_id = ?`,
             sessionId,
           )
+          // Read by the partial index only when its condition is written the same way.
+          const todoLists = readItems(
+            report,
+            `SELECT id, payload, MAX(position) FROM transcript_items
+             WHERE session_id = ? AND type = 'tool_call' AND payload ->> '$.todos' IS NOT NULL
+             GROUP BY parent_tool_call_id`,
+            sessionId,
+          ).filter((item): item is ToolCallItem => item.type === "tool_call")
+          const turn = db
+            .prepare(
+              `SELECT sequence FROM transcript_events
+               WHERE session_id = ? AND type = 'user_message' AND payload ->> '$.steer' IS NOT 1
+               ORDER BY at DESC, sequence DESC LIMIT 1`,
+            )
+            .get(sessionId) as { sequence: number } | undefined
           return {
             openMessage: openMessage?.type === "message" ? openMessage : null,
             openToolCalls: new Map(
               open
-                .filter((item): item is OpenToolCall => item.type === "tool_call")
+                .filter((item): item is ToolCallItem => item.type === "tool_call")
                 .map((item) => [item.toolCallId, item]),
             ),
             openRequests: new Map(
@@ -501,6 +516,10 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             openCompaction:
               open.findLast((item): item is OpenCompaction => item.type === "compaction") ?? null,
             failedCompactionReason: null,
+            todoLists: new Map(
+              todoLists.map((item) => [item.parentToolCallId ?? MAIN_AGENT, item]),
+            ),
+            turnAt: turn?.sequence ?? 0,
           }
         }),
     }

@@ -5,11 +5,13 @@ import {
   emptyItemState,
   replay,
   stoppedTaskEvents,
+  type HarnessTools,
   unansweredEvents,
 } from "./derive-items.ts"
 
 const kindOf = (name: string) => (name === "list_files" ? "search" : "other")
-const derive = (all: TranscriptEvent[]) => replay(all, kindOf).items
+const tools = { toolKind: kindOf, todoChange: () => null } satisfies HarnessTools
+const derive = (all: TranscriptEvent[]) => replay(all, tools).items
 
 type Body = Record<string, unknown> & { type: TranscriptEvent["type"] }
 
@@ -150,8 +152,8 @@ test("a result with no call and a status event produce no item", () => {
 
 test("applyEvent gives the changed item for each event, so a watcher sees one upsert per event", () => {
   const [first, second] = events(call("t1"), result("t1"))
-  const a = applyEvent(emptyItemState, first!, kindOf)
-  const b = applyEvent(a.state, second!, kindOf)
+  const a = applyEvent(emptyItemState, first!, tools)
+  const b = applyEvent(a.state, second!, tools)
 
   expect(a.item).toMatchObject({ id: "e1", status: "running" })
   expect(b.item).toMatchObject({ id: "e1", status: "done" })
@@ -293,7 +295,7 @@ test("an unanswered request closes its approval or question in place, and only a
   const unanswered = (requestId: string): Body => ({ type: "request_unanswered", requestId })
   const { items, state } = replay(
     events(request("r1"), asked("q1"), unanswered("r1"), unanswered("q1"), unanswered("r1")),
-    kindOf,
+    tools,
   )
 
   expect(items).toMatchObject([
@@ -313,7 +315,7 @@ test("closing open requests fails the running tool call each approval was for, a
       { ...request("r2"), toolCallId: "t2" },
       asked("q1"),
     ),
-    kindOf,
+    tools,
   )
 
   expect(unansweredEvents(state)).toEqual([
@@ -349,8 +351,8 @@ test("replaying from a state carried over gives the items replaying every event 
     result("t1"),
     decision("r1", true),
   )
-  const head = replay(all.slice(0, 6), kindOf)
-  const tail = replay(all.slice(6), kindOf, head.state)
+  const head = replay(all.slice(0, 6), tools)
+  const tail = replay(all.slice(6), tools, head.state)
   const merged = new Map([...head.items, ...tail.items].map((item) => [item.id, item]))
 
   expect([...merged.values()]).toEqual(derive(all))
@@ -402,8 +404,8 @@ test("a task is one item that runs from its start and ends with its notification
 })
 
 test("a task is open from its start to its end", () => {
-  const started = replay(events(taskStarted()), kindOf).state
-  const ended = replay(events(taskStarted(), taskEnded("k1", "failed")), kindOf).state
+  const started = replay(events(taskStarted()), tools).state
+  const ended = replay(events(taskStarted(), taskEnded("k1", "failed")), tools).state
 
   expect([...started.openTasks.keys()]).toEqual(["k1"])
   expect(ended.openTasks.size).toBe(0)
@@ -436,7 +438,7 @@ test("a subagent's steps are items under their call, and leave the agent's own m
 })
 
 test("stopping the run ends each open task and fails the calls its subagent left running", () => {
-  const { state } = replay(events(taskStarted(), { ...call("s1"), parentToolCallId: "t1" }), kindOf)
+  const { state } = replay(events(taskStarted(), { ...call("s1"), parentToolCallId: "t1" }), tools)
 
   expect(stoppedTaskEvents(state)).toMatchObject([
     { type: "tool_result", toolCallId: "s1", isError: true, parentToolCallId: "t1" },

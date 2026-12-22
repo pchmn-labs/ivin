@@ -8,7 +8,11 @@ const text = (value: string): HarnessDelta => ({
   kind: "assistant_text",
   text: value,
 })
-const thinking = (value: string): HarnessDelta => ({ type: "delta", kind: "thinking", text: value })
+const thinking = (value: string): HarnessDelta => ({
+  type: "delta",
+  kind: "thinking",
+  text: value,
+})
 
 test("the first delta reserves an id at the next position, and later deltas keep it", () => {
   const first = applyDelta(null, emptyItemState, 4, text("Hel"), () => "new")
@@ -38,6 +42,8 @@ const openMessage: ItemState = {
   openTasks: new Map(),
   openCompaction: null,
   failedCompactionReason: null,
+  todoLists: new Map(),
+  turnAt: 0,
   openMessage: {
     id: "m",
     sessionId: "s",

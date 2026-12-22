@@ -491,6 +491,67 @@ const demoThoughtHeadingsTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
+const demoTodos = (id: string, done: number) =>
+  call(
+    id,
+    "TodoWrite",
+    {
+      todos: [
+        "Find where the order list reads its first page",
+        "Give the list an empty default",
+        "Add a test that renders an empty page",
+        "Run the type checker",
+        "Update the changelog",
+      ].map((content, index) => ({
+        content,
+        status: index < done ? "completed" : index === done ? "in_progress" : "pending",
+      })),
+    },
+    "ok",
+  )
+
+const demoTodoWork: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  { type: "assistant_text", text: "I'll reproduce the crash first.", raw: null },
+  ...call("demo-todo-bash", "Bash", { command: "pnpm dev --seed empty" }, "TypeError"),
+  ...demoTodos("demo-todo-1", 0),
+  { type: "assistant_text", text: "I'll look for what reads the first page.", raw: null },
+  ...call("demo-todo-grep", "Grep", { pattern: "OrderList" }, "src/orders/list.tsx"),
+  ...call("demo-todo-read", "Read", { file_path: "src/orders/list.tsx" }, "export function…"),
+  { type: "assistant_text", text: "An empty default is enough.", raw: null },
+  ...demoTodos("demo-todo-2", 1),
+  ...call("demo-todo-edit", "Edit", { file_path: "src/orders/list.tsx" }, "ok"),
+  { type: "assistant_text", text: "The test renders the list with no order.", raw: null },
+  ...demoTodos("demo-todo-3", 2),
+  ...call("demo-todo-write", "Edit", { file_path: "src/orders/list.test.ts" }, "ok"),
+]
+
+// Never ends, for the list as the agent works.
+const demoTodoRunningTurn: readonly HarnessOutput[] = [
+  ...demoTodoWork,
+  { type: "assistant_text", text: "Now I'll run the tests of the module.", raw: null },
+  {
+    type: "tool_call",
+    toolCallId: "demo-todo-test",
+    name: "Bash",
+    input: { command: "pnpm test src/orders" },
+    raw: null,
+  },
+]
+
+const demoTodoLeftTurn: readonly HarnessOutput[] = [
+  ...demoTodoWork,
+  ...demoTodos("demo-todo-4", 3),
+  {
+    type: "assistant_text",
+    text: "The list no longer crashes on an empty page. I have not run the type checker or updated the changelog.",
+    raw: null,
+  },
+  { type: "context", tokens: demoContextTokens, raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
+]
+
 // Antigravity's answer to /usage, as agy writes it.
 const demoAntigravityUsageTurn: readonly HarnessOutput[] = [
   { type: "status", status: "running", raw: null },
@@ -525,6 +586,8 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoThinkingTurn,
   demoThoughtRowsTurn,
   demoThoughtHeadingsTurn,
+  demoTodoRunningTurn,
+  demoTodoLeftTurn,
   demoAntigravityUsageTurn,
 ]
 
@@ -540,6 +603,8 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Think about the empty order list/, demoThinkingTurn],
   [/^Think between the calls/, demoThoughtRowsTurn],
   [/^Think with titles/, demoThoughtHeadingsTurn],
+  [/^Work through the to-dos/, demoTodoRunningTurn],
+  [/^Leave two to-dos/, demoTodoLeftTurn],
   [/^\/usage$/, demoAntigravityUsageTurn],
 ]
 

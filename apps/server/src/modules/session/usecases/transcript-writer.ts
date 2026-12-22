@@ -16,7 +16,7 @@ import {
   type StreamedBlock,
 } from "../../transcript/rules/streamed-block.ts"
 import { ensureItems } from "../../transcript/usecases/ensure-items.ts"
-import { sessionToolKind } from "../../transcript/usecases/session-tool-kind.ts"
+import { sessionTools } from "../../transcript/usecases/session-tools.ts"
 import { ItemFeed } from "../../transcript/usecases/item-feed.ts"
 import { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
 import { shortenEvent, shortenItem } from "../../transcript/rules/shorten-tool-call.ts"
@@ -39,7 +39,7 @@ const ACTIVITY_PUBLISH_EVERY = Duration.seconds(1)
 
 export const openTranscriptWriter = (session: Session) =>
   Effect.gen(function* () {
-    const toolKind = yield* sessionToolKind(session.id)
+    const tools = yield* sessionTools(session.id)
     const transcript = yield* TranscriptStore
     const feed = yield* ItemFeed
     const sessionFeed = yield* SessionFeed
@@ -114,16 +114,17 @@ export const openTranscriptWriter = (session: Session) =>
           sequence,
           at,
         }
-        const next = applyEvent(itemState, stored, toolKind)
+        const next = applyEvent(itemState, stored, tools)
         yield* transcript.append(
           stored,
           {
-            item: next.item,
+            items: [next.item, next.list ?? null].filter((item) => item !== null),
             openMessageId: next.state.openMessage?.id ?? null,
           },
           touch ? at : null,
         )
         itemState = next.state
+        if (next.list) yield* feed.publish({ type: "upsert", item: shortenItem(next.list) })
         if (next.item) yield* feed.publish({ type: "upsert", item: shortenItem(next.item) })
         else if (event.type === "context")
           yield* feed.publish({ type: "context", sessionId: session.id })
