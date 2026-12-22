@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { BackgroundTask } from "@ivin/contracts/session"
 import { DateTime, Exit } from "effect"
-import { useContext, useState, type ReactNode } from "react"
+import { useContext, useState } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Button, Icon } from "@ivin/kit"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
@@ -53,11 +53,13 @@ function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskItem }) {
 function TaskRow({
   sessionId,
   task,
-  lead = <Icon name={taskIcon(task.kind)} size={14} />,
+  stopping,
+  onStop,
 }: {
   sessionId: string
   task: TaskItem
-  lead?: ReactNode | undefined
+  stopping: boolean
+  onStop: () => void
 }) {
   const setFold = useAtomSet(setFoldAtom)
   const key = useFoldKey(sessionId, `task:${task.taskId}`)
@@ -76,15 +78,6 @@ function TaskRow({
     )
     if (failure !== undefined) notify({ message: failure.text })
   }
-  const stopTask = useAtomSet(stopTaskAtom, { mode: "promiseExit" })
-  const [stopping, setStopping] = useState(false)
-  const stop = async () => {
-    setStopping(true)
-    const exit = await stopTask({ sessionId, taskId: task.taskId })
-    if (Exit.isSuccess(exit)) return
-    setStopping(false)
-    notify({ message: `Could not stop “${task.description}”.` })
-  }
   return (
     <div className="iv-task" data-active={active || undefined} data-testid="background-task">
       <div className="iv-task__row">
@@ -95,7 +88,7 @@ function TaskRow({
           aria-label={task.description}
           onClick={() => setFold({ sessionId, key, open: !open })}
         />
-        {lead}
+        <Icon name={taskIcon(task.kind)} size={14} />
         <span className="iv-task__name" title={task.description}>
           {task.description}
         </span>
@@ -114,7 +107,7 @@ function TaskRow({
               size="xs"
               data-testid="task-stop"
               aria-label={`Stop ${task.description}`}
-              onClick={() => void stop()}
+              onClick={onStop}
             >
               Stop
             </Button>
@@ -144,15 +137,9 @@ function TaskRow({
   )
 }
 
-const RunningDot = () => (
-  <span className="iv-tasks-sheet__dot">
-    <LiveDot quiet />
-  </span>
-)
-
 export function BackgroundTasksSheet({ sessionId }: { sessionId: string }) {
   const tasks = useAtomValue(backgroundTasksOf(sessionId)) ?? []
-  return tasks.length === 0 ? null : <Sheet sessionId={sessionId} tasks={tasks} />
+  return tasks.length === 0 ? null : <Sheet key={sessionId} sessionId={sessionId} tasks={tasks} />
 }
 
 // Each wait has folds of its own, closed at first: the approval or the question gets the room.
@@ -169,8 +156,17 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
   const key = useFoldKey(sessionId, FOLD_KEY)
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   const running = runningTasks(sessionId, tasks, items)
-  const alone = running.length === 1
-  const label = `${tasks.length} ${alone ? "task" : "tasks"} in background`
+  const stopTask = useAtomSet(stopTaskAtom, { mode: "promiseExit" })
+  // Held here, not in the row, which folding the list unmounts.
+  const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
+  const stop = async ({ taskId, description }: TaskItem) => {
+    setStopping((ids) => new Set(ids).add(taskId))
+    const exit = await stopTask({ sessionId, taskId })
+    if (Exit.isSuccess(exit)) return
+    setStopping((ids) => new Set([...ids].filter((id) => id !== taskId)))
+    notify({ message: `Could not stop “${description}”.` })
+  }
+  const label = `${tasks.length} background ${tasks.length === 1 ? "task" : "tasks"}`
 
   return (
     <div
@@ -180,30 +176,30 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
       aria-label={label}
       data-testid="background-tasks-sheet"
     >
-      {!alone && (
-        <button
-          type="button"
-          className="iv-tasks-sheet__line"
-          aria-expanded={open}
-          data-testid="background-line"
-          onClick={() => setFold({ sessionId, key, open: !open })}
-        >
-          <RunningDot />
-          {label}
-          <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
-            <Icon name="chevron-right" size={12} />
-          </span>
-        </button>
-      )}
-      {/* One list for one or many, so a row keeps its focus and "Stopping…" when the others end. */}
-      {(alone || open) && (
+      <button
+        type="button"
+        className="iv-tasks-sheet__line"
+        aria-expanded={open}
+        data-testid="background-line"
+        onClick={() => setFold({ sessionId, key, open: !open })}
+      >
+        <span className="iv-tasks-sheet__dot">
+          <LiveDot quiet />
+        </span>
+        {label}
+        <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
+          <Icon name="chevron-right" size={12} />
+        </span>
+      </button>
+      {open && (
         <div className="iv-tasks-sheet__list">
           {running.map((task) => (
             <TaskRow
               key={task.taskId}
               sessionId={sessionId}
               task={task}
-              lead={alone ? <RunningDot /> : undefined}
+              stopping={stopping.has(task.taskId)}
+              onStop={() => void stop(task)}
             />
           ))}
         </div>

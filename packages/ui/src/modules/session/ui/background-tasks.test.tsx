@@ -132,6 +132,7 @@ test("a task started before the loaded page of the transcript still shows above 
   await mount([tests], later)
   await expect.element(page.getByText("later 79", { exact: true })).toBeInTheDocument()
 
+  await line().click()
   await rows().hover()
   await page.getByTestId("task-details").click()
   await expect.element(page.getByTestId("view-sheet")).toBeVisible()
@@ -142,23 +143,27 @@ test("a task started before the loaded page of the transcript still shows above 
 
 test("the sheet follows the tasks as they end, and leaves with the last one", async () => {
   const server = await mount([review, tests])
-  await expect.element(line()).toHaveTextContent("2 tasks in background")
+  await expect.element(line()).toHaveTextContent("2 background tasks")
 
   server.setBackgroundTasks("s1", [tests])
+  await expect.element(line()).toHaveTextContent("1 background task")
+  await expect.element(rows()).not.toBeInTheDocument()
+  await line().click()
   await expect.element(rows().getByText("End-to-end tests")).toBeVisible()
   server.setBackgroundTasks("s1", [])
   await expect.element(page.getByTestId("background-tasks-sheet")).not.toBeInTheDocument()
 })
 
-test("a task being stopped still says so once it is the only one left", async () => {
-  const server = await mount([review, tests])
+test("a task being stopped still says so after the list is folded and unfolded", async () => {
+  await mount([tests])
   await line().click()
-  await rows().filter({ hasText: "End-to-end tests" }).hover()
+  await rows().hover()
   await page.getByRole("button", { name: "Stop End-to-end tests" }).click()
   await expect.element(page.getByTestId("task-stopping")).toBeVisible()
 
-  server.setBackgroundTasks("s1", [tests])
-  await expect.element(line()).not.toBeInTheDocument()
+  await line().click()
+  await expect.element(rows()).not.toBeInTheDocument()
+  await line().click()
   await expect.element(page.getByTestId("task-stopping")).toBeVisible()
 })
 
@@ -173,12 +178,15 @@ test("an approval folds the list, which the user can unfold while the agent wait
   await expect.element(rows().first()).toBeVisible()
 })
 
-test("an approval folds the steps of a task that runs alone", async () => {
+test("an approval folds the steps of a task", async () => {
   const server = await mount([tests])
   const toggle = page.getByRole("button", { name: "End-to-end tests", exact: true })
+  await line().click()
   await toggle.click({ position: { x: 20, y: 10 } })
   await expect.element(toggle).toHaveAttribute("aria-expanded", "true")
 
   server.setStatus("s1", "waiting", "approval")
+  await expect.element(line()).toHaveAttribute("aria-expanded", "false")
+  await line().click()
   await expect.element(toggle).toHaveAttribute("aria-expanded", "false")
 })
