@@ -9,6 +9,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeTempDir } from "../../e2e/launch-app.ts"
 import { sendMessage } from "../../e2e/session-helpers.ts"
+import { settle } from "../../../../tools/capture/capture.ts"
 import { makeRepo } from "./repo.ts"
 
 export const desktopDir = join(dirname(fileURLToPath(import.meta.url)), "../..")
@@ -35,25 +36,6 @@ export interface Scenario {
   readonly fakeClaude?: string
   readonly run: (shot: Shot) => Promise<void>
 }
-
-// Waits out the transitions a click or a hover started; a spinner never ends, and a scroll-driven fade runs as long as its scroller.
-export const settle = (window: Page) =>
-  window.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-    await frame()
-    await frame()
-    const deadline = performance.now() + 2000
-    const running = () =>
-      document
-        .getAnimations()
-        .some(
-          (animation) =>
-            animation.playState === "running" &&
-            animation.timeline === document.timeline &&
-            animation.effect?.getComputedTiming().iterations !== Infinity,
-        )
-    while (running() && performance.now() < deadline) await frame()
-  })
 
 export const launch = async (scenario: Scenario, written: string[]) => {
   const fakeGh = makeTempDir("gh")

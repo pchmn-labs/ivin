@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
+    "shot": "node scripts/shoot-prototype.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

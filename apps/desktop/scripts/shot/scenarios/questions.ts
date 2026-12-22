@@ -1,5 +1,6 @@
 import { sendMessage } from "../../../e2e/session-helpers.ts"
-import { type Scenario, type Shot, openProject, askHowManyFiles, settle } from "../app.ts"
+import { settle } from "../../../../../tools/capture/capture.ts"
+import { type Scenario, type Shot, openProject, askHowManyFiles } from "../app.ts"
 
 const run = async (shot: Shot) => {
   const { window, shoot } = shot
