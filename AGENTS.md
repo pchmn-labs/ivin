@@ -54,6 +54,8 @@ CodeRabbit reviews a PR when it opens or leaves draft, not on each push. Fix wha
 
 Read `docs/design/prototype.md` before building a prototype: its rules win over the skill's.
 
+Build a component on `@ivin/kit` or Base UI, whatever library a skill suggests.
+
 ### Code comments
 
 A comment says what the code cannot (a constraint, a gotcha, a why), in English, on the line it protects, in one line by default, two at most. The reason for a design choice goes in an ADR, not a comment. Nothing already in an ADR, the glossary, the schema or a test name is repeated in one. Declarative config (YAML, JSON, TOML) gets none, unless it hides a coupling with another file, a setting left out on purpose, or a dependency on something outside the file. When in doubt, delete.

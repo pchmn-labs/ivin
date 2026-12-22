@@ -29,7 +29,7 @@ Before the first round, read what is already decided: the docs and ADRs the repo
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), look it up yourself, and hand it to a sub-agent with a fresh context window only when it takes a wide search across many files; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait.
 
 A session runs at one of two **depths**. The default is **light**: two rounds at most, asking only the questions whose wrong answer would be expensive to reverse; adopt your recommended answer for everything else and list those assumptions at the end. When the user asks for **deep**, work the full design tree.
 
