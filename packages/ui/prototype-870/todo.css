@@ -1,0 +1,132 @@
+.todo-glyph { flex: none; width: 14px; height: 14px; color: var(--iv-text-faint); }
+.todo-glyph[data-status="in_progress"], .todo-ring { color: var(--iv-accent); }
+.todo-ring[data-paused] { color: var(--iv-text-muted); }
+.todo-list { list-style: none; margin: 0; padding: 0; font-size: var(--iv-text-sm); line-height: 20px; }
+.todo-row { display: flex; align-items: flex-start; gap: var(--todo-gap, var(--iv-space-2)); padding: 2px 0; color: var(--iv-text-muted); }
+.todo-row > .todo-glyph { margin-top: 3px; }
+.todo-row > .todo-text { min-width: 0; overflow-wrap: anywhere; }
+.todo-row[data-status="in_progress"] { color: var(--iv-text); }
+.todo-row:is([data-status="completed"], [data-status="cancelled"]) { color: var(--iv-text-faint); }
+.todo-row[data-status="cancelled"] > .todo-text { text-decoration: line-through; }
+.todo-count { flex: none; color: var(--iv-text-faint); font-size: var(--iv-text-xs); font-variant-numeric: tabular-nums; }
+.todo-chevron { display: flex; flex: none; color: var(--iv-text-faint); }
+.todo-chevron[data-open] { transform: rotate(90deg); }
+
+/* A, also at the top of a subagent's view. The action sheet's class gives it the docked edges. */
+.iv-action-sheet.todo-sheet { --todo-inset: 15px; padding: 0; }
+.todo-sheet__head { display: flex; align-items: center; padding-right: 3px; }
+.todo-sheet__toggle { display: flex; flex: 1; align-items: center; gap: var(--iv-space-2); min-width: 0; height: 32px; padding: 0 var(--iv-space-1) 0 var(--todo-inset, var(--iv-space-3)); border: 0; border-radius: var(--iv-radius-lg) var(--iv-radius-lg) 0 0; background: none; color: var(--iv-text); font: inherit; font-size: var(--iv-text-sm); line-height: 20px; text-align: left; }
+@media (hover: hover) and (pointer: fine) { .todo-sheet__toggle:hover .todo-chevron { color: var(--iv-text); } }
+.todo-sheet__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-sheet__title[data-quiet] { color: var(--iv-text-muted); }
+/* The transcript keeps 240px, so a small window shortens the list, not the composer. */
+.todo-sheet__body { max-height: clamp(72px, calc(100vh - 520px - var(--todo-taken, 0px)), 264px); overflow-y: auto; padding: 0 var(--iv-space-3) var(--iv-space-2) var(--todo-inset, var(--iv-space-3)); }
+.todo-subagent { margin-bottom: var(--iv-space-3); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-md); }
+.todo-subagent .todo-sheet__body { max-height: 200px; }
+
+/* Rows that continue past an edge fade there. */
+.todo-scroll { position: relative; --top: 0px; --bottom: 0px; mask-image: linear-gradient(to bottom, transparent, #000 var(--top), #000 calc(100% - var(--bottom)), transparent); }
+.todo-scroll[data-above] { --top: 20px; }
+.todo-scroll[data-below] { --bottom: 20px; }
+
+/* Too little height for both: the approval comes first, the line returns once it is answered. */
+@media (max-height: 740px) {
+  .todo-sheet[style*="--todo-taken"] { display: none; }
+}
+
+/* In the turn: a line has the turn's own lead, gap and size. */
+.todo-place:empty { display: none; }
+.todo-line { display: flex; align-items: center; gap: var(--iv-space-1); max-width: 100%; min-height: 24px; padding: 0; border: 0; background: none; color: var(--iv-text-faint); font: inherit; font-size: var(--iv-text-sm); line-height: 20px; text-align: left; }
+.todo-line__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-line--current .todo-line__text { color: var(--iv-text); }
+.todo-line--current .todo-line__text[data-quiet] { color: var(--iv-text-muted); }
+.todo-line .todo-count { margin-left: var(--iv-space-1); }
+:is(.todo-head, .todo-update) { --todo-gap: var(--iv-space-1); }
+:is(.todo-head, .todo-update) .todo-list { padding-bottom: var(--iv-space-1); }
+
+/* Head */
+.iv-turn__steps > .todo-place:has(> .todo-head) { position: sticky; top: var(--iv-space-2); z-index: 2; margin-bottom: 10px; background: var(--iv-bg); box-shadow: 0 calc(-1 * var(--iv-space-2)) 0 var(--iv-bg); }
+/* The text that passes under the line fades there. */
+.iv-turn__steps > .todo-place:has(> .todo-head)::after { content: ""; position: absolute; inset: 100% 0 auto; height: 10px; background: linear-gradient(var(--iv-bg), transparent); pointer-events: none; }
+.todo-head__line { display: flex; align-items: center; }
+.todo-head__body { max-height: clamp(72px, 34vh, 264px); overflow-y: auto; }
+
+/* Log */
+.iv-turn__steps > .todo-place:has(> .todo-update) { margin: 10px 0; }
+.iv-turn__steps > .todo-place:has(> .todo-update):first-child { margin-top: 0; }
+
+.todo-more { display: block; min-height: 24px; padding: 0 0 0 calc(14px + var(--iv-space-1)); border: 0; background: none; color: var(--iv-text-faint); font: inherit; font-size: var(--iv-text-sm); }
+.iv-turn__label > .todo-place { display: inline; }
+
+/* Outline: the marks stand on the turn's line, among the steps' dots, and both always show. */
+.iv-turn > .iv-turn__steps[data-todo-outline]::before { opacity: 1; }
+.iv-turn > .iv-turn__steps[data-todo-outline] > .iv-turn__step::before { opacity: 1; }
+/* The app's break in the line, where steps are hidden. */
+.todo-place > .iv-turn__earlier { position: relative; }
+.todo-place > .iv-turn__earlier:not(:has(> [aria-expanded="true"]))::before { content: ""; position: absolute; top: 6px; left: -14px; width: 4px; height: 10px; background: var(--iv-bg); }
+.iv-turn__steps[data-todo-outline] > :is(.iv-turn__earlier, .iv-turn__leaving, [data-todo-folded]) { display: none; }
+/* Steps are set closer and smaller than in a turn without to-dos. */
+.iv-turn__steps[data-todo-outline] > .iv-turn__step { margin: 2px 0 4px; }
+.iv-turn__steps[data-todo-outline] > .iv-turn__step::before { top: 7px; }
+.iv-turn__steps[data-todo-outline] > .iv-turn__step > .iv-turn__sentence, .iv-turn__steps[data-todo-outline] > .iv-turn__step > .iv-turn__sentence .iv-markdown { font-size: var(--iv-text-sm); line-height: 20px; }
+.iv-turn__steps[data-todo-outline] > .iv-turn__step > .iv-turn__summary { min-height: 20px; margin-bottom: 0; line-height: 20px; }
+.iv-turn__steps[data-todo-outline] > .iv-turn__step > .iv-turn__summary .iv-turn__phrases { line-height: 20px; }
+.todo-place > .iv-turn__earlier { padding-bottom: 1.5px; }
+.todo-heading { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: var(--iv-text-md); line-height: 24px; text-align: left; }
+.todo-heading__row { position: relative; display: flex; align-items: flex-start; gap: var(--iv-space-1); color: var(--iv-text-muted); }
+/* The space above a heading never depends on whether it is open, so it stays under the pointer. */
+.todo-heading[aria-expanded="true"] > .todo-heading__row { color: var(--iv-text); font-weight: 600; }
+.iv-turn__steps[data-todo-outline] > .iv-turn__step:not([data-todo-folded]) + .todo-place { margin-top: 8px; }
+/* The last heading's own mark ends the line. */
+.iv-turn > .iv-turn__steps[data-todo-outline]:has(> .todo-place:last-child .todo-heading__row)::before { border-bottom: 0; border-bottom-left-radius: 0; }
+.todo-heading--more { color: var(--iv-text-faint); font-size: var(--iv-text-sm); }
+.todo-heading__row > .todo-glyph { position: absolute; top: 6px; left: -18px; width: 12px; height: 12px; background: var(--iv-bg); border-radius: 50%; box-shadow: 0 0 0 2px var(--iv-bg); }
+.iv-turn[data-ended] .todo-heading__row > .todo-glyph { left: -17px; }
+.iv-turn[data-ended] > .iv-turn__steps[data-todo-outline]::before { bottom: 14px; }
+.todo-heading__row > .todo-chevron { height: 24px; align-items: center; opacity: 0; }
+.todo-heading:is(:hover, :focus-visible, [aria-expanded="true"]) .todo-chevron { opacity: 1; }
+.todo-heading__text { min-width: 0; overflow-wrap: anywhere; }
+.todo-heading__row[data-status="in_progress"] { color: var(--iv-text); font-weight: 600; }
+.todo-heading__row[data-status="pending"] { color: var(--iv-text-faint); }
+.todo-heading__row[data-status="cancelled"] > .todo-heading__text { text-decoration: line-through; }
+@media (hover: hover) and (pointer: fine) { button.todo-heading:hover, button.todo-heading:hover > .todo-heading__row { color: var(--iv-text); } }
+
+/* Motion. A to-do that changes status moves its marks; the ring follows. */
+.todo-glyph { transition: color var(--iv-duration-base) ease; }
+.todo-glyph__dot { opacity: 0; transform: scale(0.5); transform-origin: 7px 7px; transition: opacity var(--iv-duration-base) var(--iv-ease-out), transform var(--iv-duration-base) var(--iv-ease-out); }
+[data-status="in_progress"] > .todo-glyph__dot { opacity: 1; transform: none; }
+.todo-glyph__check { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 200ms var(--iv-ease-out) 60ms, opacity 1ms linear 60ms; }
+[data-status="completed"] > .todo-glyph__check { opacity: 1; stroke-dashoffset: 0; }
+.todo-glyph__dash { opacity: 0; transition: opacity var(--iv-duration-base) ease; }
+[data-status="cancelled"] > .todo-glyph__dash { opacity: 1; }
+.todo-ring__done { stroke-dasharray: 1; transition: stroke-dashoffset 250ms var(--iv-ease-in-out); }
+.todo-row { transition: color var(--iv-duration-base) ease; }
+
+.todo-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 150ms var(--iv-ease-out); }
+.todo-fold[data-open] { grid-template-rows: 1fr; transition-duration: 200ms; }
+.todo-fold > div { min-width: 0; min-height: 0; overflow: hidden; opacity: 0; transition: opacity 120ms ease; }
+.todo-fold[data-open] > div { opacity: 1; transition-duration: 200ms; }
+.todo-chevron { transition: transform 200ms var(--iv-ease-out); }
+
+:is(.todo-sheet__title, .todo-line__text) { transition: opacity var(--iv-duration-base) ease, transform var(--iv-duration-base) var(--iv-ease-out); }
+@starting-style {
+  :is(.todo-sheet__title, .todo-head .todo-line__text), .todo-enter { opacity: 0; transform: translateY(4px); }
+}
+.todo-sheet, .todo-enter { transition: opacity 150ms var(--iv-ease-out), transform 150ms var(--iv-ease-out); }
+/* The sheet's own entrance holds its last frame, which would win over the exit. */
+.todo-sheet[data-leaving] { animation: none; }
+:is(.todo-sheet, .todo-enter)[data-leaving] { opacity: 0; transform: translateY(4px); pointer-events: none; }
+
+:is(.todo-line, .todo-heading--more) { transform-origin: left; transition: transform var(--iv-duration-press) var(--iv-ease-out), color var(--iv-duration-fast) ease; }
+:is(.todo-line, .todo-heading--more):active { transform: scale(0.97); }
+.todo-sheet__toggle:active .todo-chevron > * { transform: scale(0.85); }
+
+/* The keyboard toggle shows its result at once. */
+[data-instant] :is(.todo-fold, .todo-fold > div,   .todo-chevron, .todo-sheet__title, .todo-line__text) { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-fold, .todo-chevron, .todo-ring__done, .todo-glyph__check { transition: none; }
+  .todo-sheet__title, .todo-enter, .todo-sheet, .todo-glyph__dot { transition-property: opacity; }
+  :is(.todo-sheet, .todo-enter)[data-leaving] { transform: none; }
+  :is(.todo-line, .todo-heading--more):active { transform: none; }
+}
