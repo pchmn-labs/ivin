@@ -124,7 +124,7 @@ function AgentCall({ item, sessionId }: SlotProps["transcript.toolCall"]) {
   const details = (
     <Button
       variant="ghost"
-      size="sm"
+      size="xs"
       data-testid="agent-details"
       onClick={() =>
         void openView(sessionId, "tool-calls/task", {

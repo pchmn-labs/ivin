@@ -82,7 +82,6 @@ function OpenSession({
             sessionId={sessionId}
             live={isRunning(status)}
             sessionGone={session === undefined && sessionsLoaded}
-            background={session?.backgroundTasks ?? []}
             firstWorktree={firstWorktree}
             sideActions={sideActions}
           />

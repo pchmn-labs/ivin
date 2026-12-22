@@ -24,10 +24,8 @@ import { BlankSessionActions } from "./session-actions.tsx"
 import { TranscriptLaneContext } from "./transcript-lane-context.ts"
 import { TranscriptSide } from "./transcript-side.tsx"
 import { SelectionActions } from "./selection-actions.tsx"
-import { BackgroundFold } from "./background-fold.tsx"
 import { TurnEnd } from "./turn-end.tsx"
 import { TurnWork } from "./turn-work.tsx"
-import type { BackgroundTask } from "@ivin/contracts/session"
 import "./transcript-view.css"
 
 // Row indexes count down from here when rows are prepended, so a row keeps its index.
@@ -40,7 +38,6 @@ export function TranscriptView({
   sessionId,
   live = false,
   sessionGone = false,
-  background = [],
   firstWorktree,
   sideActions = false,
 }: {
@@ -48,7 +45,6 @@ export function TranscriptView({
   live?: boolean
   sessionGone?: boolean
   // The tasks the agent rests on; the fold under the last turn lists them.
-  background?: ReadonlyArray<BackgroundTask>
   firstWorktree?: FirstWorktree | undefined
   // The session's actions in the side lane, while the session header is not shown.
   sideActions?: boolean
@@ -201,7 +197,6 @@ export function TranscriptView({
                   </div>
                 ))}
               </div>
-              <BackgroundFold sessionId={sessionId} tasks={background} />
               <div className="iv-transcript__column iv-transcript__slot">
                 <Slot slot="transcript.end" props={{ sessionId }} />
               </div>

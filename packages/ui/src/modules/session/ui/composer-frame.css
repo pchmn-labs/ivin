@@ -59,3 +59,22 @@
   border-top-style: solid;
   border-top-color: var(--iv-border-strong);
 }
+
+/* The tasks sheet comes last: it meets the sheet above it, and the field meets its plain edge. */
+.iv-composer__sheets:has(.iv-action-sheet:not(.iv-tasks-sheet)) .iv-tasks-sheet {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.iv-composer__sheets:has(.iv-action-sheet[data-tone="danger"]) .iv-tasks-sheet {
+  border-top-color: color-mix(in srgb, var(--iv-danger) 40%, transparent);
+}
+
+.iv-composer__sheets:has(.iv-action-sheet[data-tone="neutral"]:not(.iv-tasks-sheet))
+  .iv-tasks-sheet[data-tone="neutral"] {
+  border-top: 1px solid var(--iv-border-strong);
+}
+
+.iv-composer:has(.iv-tasks-sheet):has(.iv-action-sheet[data-tone="danger"]) .iv-message-field {
+  border-top-color: var(--iv-border-strong);
+}

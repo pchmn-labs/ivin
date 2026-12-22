@@ -4,7 +4,8 @@ import { hostComponent } from "./define-component.ts"
 import type { IconName } from "./marks.ts"
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
-export type ButtonSize = "sm" | "md"
+// "xs" is a round button for a row of text, with no background until hovered.
+export type ButtonSize = "xs" | "sm" | "md"
 
 export interface ButtonProps {
   readonly variant?: ButtonVariant

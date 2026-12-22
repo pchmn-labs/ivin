@@ -1,10 +1,11 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { BackgroundTask } from "@ivin/contracts/session"
 import { Exit } from "effect"
-import { useContext, useRef, useState } from "react"
+import { useContext, useEffect, useState, type ReactNode } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Button, Icon } from "@ivin/kit"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
+import { backgroundTasksOf, openSessionOf } from "../../session/atoms/open-sessions.ts"
 import { stopTaskAtom } from "../../session/atoms/stop-task.ts"
 import { TASK_VIEW, taskShownOf, tasksOf, taskStepsOf } from "../atoms/background-tasks.ts"
 import { runOpenView } from "../../view/atoms/open-view.ts"
@@ -12,15 +13,16 @@ import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runningTasks, type TaskItem } from "../rules/background-tasks.ts"
 import { AgentRun, CommandOutput } from "./task-run.tsx"
 import { ElapsedClock, LiveDot } from "./turn-work.tsx"
-import "./background-fold.css"
+import "../../../core/components/action-sheet/action-sheet.css"
+import "./background-tasks-sheet.css"
 
 const FOLD_KEY = "background-tasks"
 const ROW_PREVIEW_LINES = 5
 
-export const taskIcon = (kind: BackgroundTask["kind"]) => (kind === "agent" ? "robot" : "terminal")
+const taskIcon = (kind: BackgroundTask["kind"]) => (kind === "agent" ? "robot" : "terminal")
 
 // What a task has done so far: a subagent's tool calls and failures, how long a command runs.
-export function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskItem }) {
+function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   const steps = useAtomValue(taskStepsOf(sessionId)(task.toolCallId))
   if (task.kind === "command") {
     return (
@@ -45,7 +47,15 @@ export function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskIte
   )
 }
 
-function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
+function TaskRow({
+  sessionId,
+  task,
+  lead = <Icon name={taskIcon(task.kind)} size={14} />,
+}: {
+  sessionId: string
+  task: TaskItem
+  lead?: ReactNode
+}) {
   const setFold = useAtomSet(setFoldAtom)
   const key = `task:${task.taskId}`
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
@@ -82,12 +92,14 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
           aria-label={task.description}
           onClick={() => setFold({ sessionId, key, open: !open })}
         />
-        <Icon name={taskIcon(task.kind)} size={14} />
-        <span className="iv-task__name">{task.description}</span>
+        {lead}
+        <span className="iv-task__name" title={task.description}>
+          {task.description}
+        </span>
         <span className="iv-task__actions">
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             data-testid="task-details"
             onClick={() => void openDetails()}
           >
@@ -96,7 +108,7 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
           {!stopping && (
             <Button
               variant="danger"
-              size="sm"
+              size="xs"
               data-testid="task-stop"
               aria-label={`Stop ${task.description}`}
               onClick={() => void stop()}
@@ -129,58 +141,67 @@ function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   )
 }
 
-// Under the last turn while the agent rests on tasks it started: a line that lists them.
-export function BackgroundFold(props: { sessionId: string; tasks: ReadonlyArray<BackgroundTask> }) {
-  return props.tasks.length === 0 ? null : <Fold {...props} />
+const RunningDot = () => (
+  <span className="iv-tasks-sheet__dot">
+    <LiveDot quiet />
+  </span>
+)
+
+export function BackgroundTasksSheet({ sessionId }: { sessionId: string }) {
+  const tasks = useAtomValue(backgroundTasksOf(sessionId)) ?? []
+  return tasks.length === 0 ? null : <Sheet sessionId={sessionId} tasks={tasks} />
 }
 
-function Fold({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<BackgroundTask> }) {
+function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<BackgroundTask> }) {
   const setFold = useAtomSet(setFoldAtom)
   const items = useAtomValue(tasksOf(sessionId))
   const open = useAtomValue(foldOf(sessionId)(FOLD_KEY)) ?? false
+  const waiting = useAtomValue(openSessionOf(sessionId))?.status === "waiting"
   const running = runningTasks(sessionId, tasks, items)
-  const fold = useRef<HTMLDivElement>(null)
-  const toggle = () => {
-    setFold({ sessionId, key: FOLD_KEY, open: !open })
-    // The fold sits under the last turn, so the tasks it lists would open below the view.
-    if (!open)
-      requestAnimationFrame(() =>
-        fold.current?.scrollIntoView({
-          block: "nearest",
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        }),
-      )
-  }
+  const only = running.length === 1 ? running[0] : undefined
+  const label = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} in background`
+
+  // Leaves the room to the approval or the question that docks above.
+  useEffect(() => {
+    if (waiting) setFold({ sessionId, key: FOLD_KEY, open: false })
+  }, [waiting, sessionId, setFold])
+
   return (
-    <div className="iv-transcript__column" data-testid="background-fold" ref={fold}>
-      <div className="iv-transcript__item iv-transcript__item--turn iv-task-fold">
-        <button
-          type="button"
-          className="iv-turn__line iv-turn__line--toggle"
-          aria-expanded={open}
-          data-testid="background-line"
-          onClick={toggle}
-        >
-          <span className="iv-turn__lead">
-            <span className="iv-turn__mark" data-state="running">
-              <LiveDot quiet />
-            </span>
-            <span className="iv-turn__chevron">
+    <div
+      className="iv-action-sheet iv-tasks-sheet"
+      data-tone="neutral"
+      role="group"
+      aria-label={label}
+      data-testid="background-tasks-sheet"
+    >
+      {only !== undefined ? (
+        <div className="iv-tasks-sheet__list">
+          <TaskRow key={only.taskId} sessionId={sessionId} task={only} lead={<RunningDot />} />
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="iv-tasks-sheet__line"
+            aria-expanded={open}
+            data-testid="background-line"
+            onClick={() => setFold({ sessionId, key: FOLD_KEY, open: !open })}
+          >
+            <RunningDot />
+            {label}
+            <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
               <Icon name="chevron-right" size={12} />
             </span>
-          </span>
-          <span className="iv-turn__label">
-            {tasks.length} {tasks.length === 1 ? "task" : "tasks"} in background
-          </span>
-        </button>
-        {open && (
-          <div className="iv-task__list">
-            {running.map((task) => (
-              <TaskRow key={task.taskId} sessionId={sessionId} task={task} />
-            ))}
-          </div>
-        )}
-      </div>
+          </button>
+          {open && (
+            <div className="iv-tasks-sheet__list">
+              {running.map((task) => (
+                <TaskRow key={task.taskId} sessionId={sessionId} task={task} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

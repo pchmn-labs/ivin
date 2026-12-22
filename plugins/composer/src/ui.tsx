@@ -298,6 +298,7 @@ function Composer({ sessionId }: { sessionId: string }) {
   return (
     <ComposerFrame
       area="composer"
+      sessionId={sessionId}
       alert={alert}
       sheets={
         session && (

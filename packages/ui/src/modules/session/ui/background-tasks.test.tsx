@@ -1,4 +1,5 @@
 import { RegistryProvider } from "@effect/atom-react"
+import type { Session } from "@ivin/contracts/session"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
@@ -88,18 +89,9 @@ const items: TranscriptItem[] = [
 ]
 
 const line = () => page.getByTestId("background-line")
+const rows = () => page.getByTestId("background-task")
 
-test("a task started before the loaded page of the transcript still shows in the fold and opens in the sheet", async () => {
-  const later = Array.from({ length: 80 }, (_, i): TranscriptItem => ({
-    ...base,
-    id: `later-${i}`,
-    position: 10 + i,
-    type: "message",
-    role: "assistant",
-    text: `later ${i}`,
-    images: [],
-    steer: false,
-  }))
+const mount = async (backgroundTasks: Session["backgroundTasks"], later: TranscriptItem[] = []) => {
   const server = makeSessionServer()
   server.openProject("/p")
   server.sessions.set(
@@ -110,7 +102,7 @@ test("a task started before the loaded page of the transcript still shows in the
       projectPath: "/p",
       started: true,
       status: "in_background",
-      backgroundTasks: [tests],
+      backgroundTasks,
     }),
   )
   server.seedItems("s1", [...items, ...later])
@@ -123,13 +115,48 @@ test("a task started before the loaded page of the transcript still shows in the
       </PluginsProvider>
     </RegistryProvider>,
   )
-  await expect.element(page.getByText("later 79", { exact: true })).toBeInTheDocument()
-  await line().click()
+  return server
+}
 
-  await expect.element(page.getByText("End-to-end tests")).toBeVisible()
+test("a task started before the loaded page of the transcript still shows above the composer and opens in the sheet", async () => {
+  const later = Array.from({ length: 80 }, (_, i): TranscriptItem => ({
+    ...base,
+    id: `later-${i}`,
+    position: 10 + i,
+    type: "message",
+    role: "assistant",
+    text: `later ${i}`,
+    images: [],
+    steer: false,
+  }))
+  await mount([tests], later)
+  await expect.element(page.getByText("later 79", { exact: true })).toBeInTheDocument()
+
+  await rows().hover()
   await page.getByTestId("task-details").click()
   await expect.element(page.getByTestId("view-sheet")).toBeVisible()
   await expect
     .element(page.getByRole("button", { name: "End-to-end tests", expanded: false }))
     .toBeVisible()
+})
+
+test("the sheet follows the tasks as they end, and leaves with the last one", async () => {
+  const server = await mount([review, tests])
+  await expect.element(line()).toHaveTextContent("2 tasks in background")
+
+  server.setBackgroundTasks("s1", [tests])
+  await expect.element(rows().getByText("End-to-end tests")).toBeVisible()
+  server.setBackgroundTasks("s1", [])
+  await expect.element(page.getByTestId("background-tasks-sheet")).not.toBeInTheDocument()
+})
+
+test("the list folds when the agent asks for an approval, and can be unfolded while it waits", async () => {
+  const server = await mount([review, tests])
+  await line().click()
+  await expect.element(rows().first()).toBeVisible()
+
+  server.setStatus("s1", "waiting", "approval")
+  await expect.element(line()).toHaveAttribute("aria-expanded", "false")
+  await line().click()
+  await expect.element(rows().first()).toBeVisible()
 })

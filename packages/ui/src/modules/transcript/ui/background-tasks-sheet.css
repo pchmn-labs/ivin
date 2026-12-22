@@ -1,28 +1,69 @@
-.iv-task-fold {
-  position: relative;
-  margin-top: var(--iv-space-3);
-  padding-top: var(--iv-space-2);
+.iv-action-sheet.iv-tasks-sheet {
+  padding: var(--iv-space-1);
 }
 
-.iv-task-fold::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--iv-border);
+.iv-tasks-sheet__line {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: none;
+  color: var(--iv-text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: default;
 }
 
-.iv-task__list {
+.iv-tasks-sheet__line:hover {
+  background: var(--iv-bg-hover);
+  color: var(--iv-text);
+}
+
+.iv-tasks-sheet__line:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-tasks-sheet__dot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+/* Points up while folded: the list opens above the composer. */
+.iv-tasks-sheet__chevron {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--iv-text-faint);
+  transform: rotate(-90deg);
+  transition: transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-tasks-sheet__chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.iv-tasks-sheet__list {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: var(--iv-space-1) 0 var(--iv-space-2);
+  max-height: min(240px, 35vh);
+  overflow-y: auto;
+}
+
+.iv-tasks-sheet__line + .iv-tasks-sheet__list {
+  margin-top: 2px;
 }
 
 .iv-task {
   display: flex;
+  flex: none;
   flex-direction: column;
 }
 
@@ -73,18 +114,17 @@
   flex: 1;
 }
 
+/* Not drawn at rest, so a long name takes their room. */
 .iv-task__actions {
-  display: flex;
+  display: none;
   position: relative;
   flex: none;
-  gap: var(--iv-space-1);
-  opacity: 0;
 }
 
 .iv-task__row:hover .iv-task__actions,
 .iv-task__row:focus-within .iv-task__actions,
 .iv-task[data-active] .iv-task__actions {
-  opacity: 1;
+  display: flex;
 }
 
 .iv-task__stopping {
@@ -120,6 +160,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .iv-tasks-sheet__chevron,
   .iv-task__chevron {
     transition: none;
   }

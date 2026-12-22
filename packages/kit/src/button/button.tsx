@@ -31,7 +31,7 @@ export function Button({
       onClick={onClick}
       className={`iv-button iv-button--${variant} iv-button--${size}`}
     >
-      {icon === undefined ? null : <Icon name={icon} size={size === "sm" ? 12 : 14} />}
+      {icon === undefined ? null : <Icon name={icon} size={size === "md" ? 14 : 12} />}
       {children}
     </button>
   )
@@ -59,7 +59,7 @@ export function IconButton({
         onClick={onClick}
         className={`iv-button iv-button--icon iv-button--${variant} iv-button--${size}`}
       >
-        {icon === undefined ? drawn : <Icon name={icon} size={size === "sm" ? 14 : 16} />}
+        {icon === undefined ? drawn : <Icon name={icon} size={size === "md" ? 16 : 14} />}
       </button>
     </Tooltip>
   )

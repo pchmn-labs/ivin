@@ -1,10 +1,12 @@
 import type { ComposerFrameProps } from "@ivin/plugin-api/ui"
 import { ExternalPluginSheets } from "../../plugin/ui/external-plugin-sheets.tsx"
 import { ProjectPluginSheets } from "../../plugin/ui/project-plugin-sheets.tsx"
+import { BackgroundTasksSheet } from "../../transcript/ui/background-tasks-sheet.tsx"
 import "./composer-frame.css"
 
 export function ComposerFrame({
   area,
+  sessionId,
   alert,
   sheets,
   location,
@@ -23,6 +25,7 @@ export function ComposerFrame({
         <ExternalPluginSheets />
         <ProjectPluginSheets />
         {sheets}
+        {sessionId !== undefined && <BackgroundTasksSheet sessionId={sessionId} />}
       </div>
       {children}
       {announce === undefined ? null : (
