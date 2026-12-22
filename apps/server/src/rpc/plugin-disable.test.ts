@@ -68,7 +68,7 @@ test("a disabled plugin leaves the window and the plugin host, shows disabled, a
       off: true,
       group: "shared",
       folder: join(home, "plugins", "greeter"),
-      permissions: { harness: [], exec: [], fetch: [], sessions: [] },
+      permissions: { harness: [], exec: [], fetch: [], sessions: [], methods: [] },
     },
   ])
   expect(first.unknown).toMatchObject({ _tag: "PluginNotFound", id: "nope" })
@@ -159,7 +159,7 @@ test("safe mode loads only the built-in plugins, and ignores the list of disable
         ui: "none",
         server: "active",
         group: "builtin",
-        permissions: { harness: [], exec: [], fetch: [], sessions: [] },
+        permissions: { harness: [], exec: [], fetch: [], sessions: [], methods: [] },
       },
     ],
     projects: [],

@@ -22,6 +22,7 @@ const withHost = <A>(
   }) => Effect.Effect<A, never, PluginBridge>,
   // What happens while a plugin handles an event.
   whileHandling: (id: string, call: Call) => Effect.Effect<unknown> = () => Effect.void,
+  protection: () => string | null = () => null,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -40,6 +41,7 @@ const withHost = <A>(
       yield* serveHost(host, {
         order: () => ["a", "b"],
         permissions: () => NO_PERMISSIONS,
+        protection,
         callLimit: "1 second",
       })
       const bridge = yield* PluginBridge
@@ -134,4 +136,22 @@ test("a plugin's method gets the plugin's own id, and a name that holds another 
     { method: "a.hi", plugin: "a" },
     { method: "b.stays", plugin: "b" },
   ])
+})
+
+test("a protected method stays so while the version that protects it runs, though the next one's manifest does not", async () => {
+  let manifest: string | null = "Open the vault"
+  const refused = await withHost(
+    ({ call }) =>
+      Effect.gen(function* () {
+        const bridge = yield* PluginBridge
+        yield* call("a", "methods.register", { name: "open", description: null, agentTool: false })
+        manifest = null
+        return yield* bridge
+          .callMethod("a.open", null, { kind: "window" })
+          .pipe(Effect.flip, Effect.orDie)
+      }),
+    undefined,
+    () => manifest,
+  )
+  expect(refused).toMatchObject({ code: "not_permitted" })
 })

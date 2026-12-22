@@ -59,7 +59,7 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
         unreadable.push({ ...folder, name: key, label: folder.name })
         continue
       }
-      const { id, name, permissions } = reading.manifest
+      const { id, name } = reading.manifest
       // Before trust is decided: full trust adopts a plugin with no permissions without a question.
       const refusal = taken.get(id)
       if (refusal !== undefined) {
@@ -79,7 +79,8 @@ const resolveProject = (project: string, seenOnAdopt: boolean) =>
       if (decision.adopt) {
         yield* store.trust(project, id, {
           hash: tree.hash,
-          permissions: permissionList(permissions),
+          // From the same read as the hash: the folder may have changed since `reading`.
+          permissions: permissionList(found.plugin.permissions),
         })
         yield* store.addChange(project, {
           id,

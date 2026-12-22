@@ -1,4 +1,5 @@
 import { Effect, Stream } from "effect"
+import { describeMethods } from "./describe-methods.ts"
 import { resolveExternalPlugins } from "./external-plugins-resolved.ts"
 import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 
@@ -6,8 +7,11 @@ import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 export const watchExternalPlugins = Stream.unwrap(
   Effect.gen(function* () {
     const updates = yield* (yield* ProjectPluginUpdates).subscribe
-    const snapshot = Effect.map(resolveExternalPlugins, ({ plugins }) =>
-      plugins.map(({ plugin }) => plugin),
+    const snapshot = Effect.flatMap(resolveExternalPlugins, ({ plugins }) =>
+      describeMethods(
+        plugins.map(({ plugin }) => plugin),
+        ({ permissions }) => permissions.methods,
+      ),
     )
     return Stream.fromEffect(snapshot).pipe(
       Stream.concat(updates.pipe(Stream.mapEffect(() => snapshot))),

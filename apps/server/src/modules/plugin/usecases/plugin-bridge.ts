@@ -89,6 +89,8 @@ type CallMethod = (
   method: string,
   args: Schema.Json,
   caller: MethodCaller,
+  // The protected methods a mini-app lists; a plugin's come from its own manifest.
+  listed?: ReadonlyArray<string>,
 ) => Effect.Effect<Schema.Json, CallFailed>
 
 type CallTool = (
@@ -182,11 +184,11 @@ export const layerPluginBridge = Layer.effect(PluginBridge)(
             ? Effect.succeed(NO_SPAWN_CHANGE)
             : runner.beforeSpawn(sessionId, harness),
         ),
-      callMethod: (method, args, caller) =>
+      callMethod: (method, args, caller, listed) =>
         Effect.suspend(() =>
           runner === null
             ? Effect.fail(callNotFound(method))
-            : runner.callMethod(method, args, caller),
+            : runner.callMethod(method, args, caller, listed),
         ),
       callTool: (method, args, sessionId) =>
         Effect.suspend(() =>

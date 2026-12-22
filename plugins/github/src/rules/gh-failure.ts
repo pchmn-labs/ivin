@@ -95,6 +95,22 @@ export const referencesFailure = (failure: GhFailure): string => {
   }
 }
 
+// `login`: the account the query ran as, null for gh's active one.
+export const queryFailure = (failure: GhFailure, login: string | null): string => {
+  switch (failure.kind) {
+    case "missing":
+      return "gh is not installed, or not on the PATH ivin reads, so GitHub cannot be queried."
+    case "not-logged-in":
+      return login === null
+        ? "gh is not logged in. Run gh auth login."
+        : `gh is not logged in as ${login}, the project's account. Run gh auth login.`
+    case "network":
+      return "GitHub could not be reached."
+    default:
+      return failure.detail === "" ? "gh failed to run the query." : `gh failed: ${failure.detail}`
+  }
+}
+
 export const issuesDisabled = (failure: GhFailure) => /disabled issues/i.test(failure.detail)
 
 export class GhError extends Error {

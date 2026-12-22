@@ -43,21 +43,17 @@ test("an open pull request gets its checks, review and merge; a draft shows only
     ]),
     "pr",
   )
-  const statuses = readPrStatuses(
-    JSON.stringify({
-      data: {
-        repository: {
-          p9: pr(9, { reviewDecision: "REVIEW_REQUIRED", mergeStateStatus: "BLOCKED" }, [
-            run("test", "SUCCESS", "2026-11-04T10:00:00Z"),
-            run("lint", "FAILURE", "2026-11-04T10:00:00Z"),
-            { __typename: "StatusContext", state: "SUCCESS" },
-          ]),
-          p10: pr(10, { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }),
-          p8: pr(8, {}),
-        },
-      },
-    }),
-  )
+  const statuses = readPrStatuses({
+    repository: {
+      p9: pr(9, { reviewDecision: "REVIEW_REQUIRED", mergeStateStatus: "BLOCKED" }, [
+        run("test", "SUCCESS", "2026-11-04T10:00:00Z"),
+        run("lint", "FAILURE", "2026-11-04T10:00:00Z"),
+        { __typename: "StatusContext", state: "SUCCESS" },
+      ]),
+      p10: pr(10, { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }),
+      p8: pr(8, {}),
+    },
+  })
   const [open, draft, merged] = withStatuses(
     list.map((reference) => ({ ...reference, repository: "acme/web" })),
     statusesByKey({
@@ -74,19 +70,15 @@ test("an open pull request gets its checks, review and merge; a draft shows only
 })
 
 test("a check run again keeps only its latest run, as the session card counts it", () => {
-  const [status] = readPrStatuses(
-    JSON.stringify({
-      data: {
-        repository: {
-          p9: pr(9, {}, [
-            run("test", "FAILURE", "2026-11-04T10:00:00Z"),
-            run("test", "SUCCESS", "2026-11-04T11:00:00Z"),
-            run("test", "SUCCESS", "2026-11-04T10:00:00Z", "Deploy"),
-          ]),
-        },
-      },
-    }),
-  )
+  const [status] = readPrStatuses({
+    repository: {
+      p9: pr(9, {}, [
+        run("test", "FAILURE", "2026-11-04T10:00:00Z"),
+        run("test", "SUCCESS", "2026-11-04T11:00:00Z"),
+        run("test", "SUCCESS", "2026-11-04T10:00:00Z", "Deploy"),
+      ]),
+    },
+  })
   expect(status!.status).toMatchObject({
     checks: "passing",
     checkCounts: { passed: 2, failed: 0, pending: 0 },
@@ -97,5 +89,5 @@ test("the numbers are asked in batches, each by name", () => {
   expect(batches([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
   expect(prStatusQuery([7, 9])).toContain("p7: pullRequest(number: 7)")
   expect(prStatusQuery([7, 9])).toContain("p9: pullRequest(number: 9)")
-  expect(readPrStatuses("not json")).toEqual([])
+  expect(readPrStatuses(null)).toEqual([])
 })

@@ -91,7 +91,7 @@ test("ivin plugin list shows each plugin's halves, description and folder, and a
         server: "disabled",
         group: "shared",
         folder,
-        permissions: { harness: [], exec: [], fetch: [], sessions: [] },
+        permissions: { harness: [], exec: [], fetch: [], sessions: [], methods: [] },
       },
     ],
   })

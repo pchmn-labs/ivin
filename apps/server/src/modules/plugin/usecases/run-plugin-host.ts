@@ -1,10 +1,11 @@
 import type { PluginGroup } from "@ivin/contracts/plugin"
 import { Clock, Deferred, Duration, Effect, Queue, Stream } from "effect"
-import { readManifest } from "../rules/manifest.ts"
+import { readManifest, type UiManifest } from "../rules/manifest.ts"
 import { NO_PERMISSIONS, type Permissions } from "../rules/permissions.ts"
 import { PLUGIN_GROUPS, isQuarantine, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins, type BuiltinPlugin } from "./builtin-plugins.ts"
 import { PluginHost } from "./plugin-host.ts"
+import { ProjectPluginUpdates } from "./project-plugin-updates.ts"
 import { PluginReloads, builtinKey, builtinKeyId, type ReloadRequest } from "./plugin-reloads.ts"
 import { PluginSwitches, disabledPlugins } from "./plugin-switches.ts"
 import { pluginFolders } from "./project-plugins.ts"
@@ -70,6 +71,7 @@ type Compiled =
       readonly id: string
       readonly file: string
       readonly permissions: Permissions
+      readonly protectedMethods: UiManifest["protectedMethods"]
     }
   | { readonly kind: "failed"; readonly id: string; readonly reason: string }
 
@@ -84,7 +86,7 @@ const compileHalf = (
     if (reading.kind === "invalid" || reading.manifest.server === null) {
       return { kind: "none" } as const
     }
-    const { id, server, permissions } = reading.manifest
+    const { id, server, permissions, protectedMethods } = reading.manifest
     if (disabled.has(id)) return { kind: "none" } as const
     return yield* plugins.compile({ id, path: folder.path, entry: server, half: "server" }).pipe(
       Effect.map((file): Compiled => ({
@@ -92,6 +94,7 @@ const compileHalf = (
         id,
         file: plugins.bundlePath(file),
         permissions,
+        protectedMethods,
       })),
       Effect.catchTag("PluginNotCompiled", ({ reason }) =>
         Effect.succeed<Compiled>({ kind: "failed", id, reason }),
@@ -109,6 +112,7 @@ interface Registry {
   // In load order: the built-in plugins first.
   readonly files: Map<string, string>
   readonly permissions: Map<string, Permissions>
+  readonly protectedMethods: Map<string, UiManifest["protectedMethods"]>
   readonly groups: Map<string, PluginGroup>
   readonly idOfFolder: Map<string, string>
   readonly disabled: Set<string>
@@ -136,12 +140,12 @@ const builtinHalf = (
   if (builtin?.server == null) return { kind: "none" }
   const reading = readManifest(builtin.manifest)
   if (reading.kind === "invalid" || disabled.has(reading.manifest.id)) return { kind: "none" }
-  const { id, permissions } = reading.manifest
+  const { id, permissions, protectedMethods } = reading.manifest
   // A plugin with this id from a folder replaces the built-in one.
   const heldByFolder = [...registry.idOfFolder].some(([name, held]) => held === id && name !== key)
   return heldByFolder
     ? { kind: "none" }
-    : { kind: "compiled", id, file: bundlePath(builtin.server), permissions }
+    : { kind: "compiled", id, file: bundlePath(builtin.server), permissions, protectedMethods }
 }
 
 const resolve = (registry: Registry, { folder: folderName, force }: ReloadRequest) =>
@@ -199,6 +203,7 @@ const resolve = (registry: Registry, { folder: folderName, force }: ReloadReques
     registry.idOfFolder.set(folderName, compiled.id)
     registry.files.set(compiled.id, compiled.file)
     registry.permissions.set(compiled.id, compiled.permissions)
+    registry.protectedMethods.set(compiled.id, compiled.protectedMethods)
     if (folder === undefined) {
       registry.groups.set(compiled.id, "builtin")
     } else {
@@ -279,6 +284,10 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
     const served = yield* serveHost(host, {
       order: () => [...registry.files.keys()],
       permissions: (id) => registry.permissions.get(id) ?? NO_PERMISSIONS,
+      protection: (id, name) => {
+        const methods = registry.protectedMethods.get(id) ?? {}
+        return Object.hasOwn(methods, name) ? methods[name]! : null
+      },
       callLimit: timings.callLimit,
     })
     const startedAt = yield* Clock.currentTimeMillis
@@ -531,6 +540,8 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
           yield* activate(change.start)
         }
         yield* reloads.complete(request.folder)
+        // The descriptions of protected methods are those of the version that runs from now on.
+        yield* (yield* ProjectPluginUpdates).publish
         for (const group of groups.keys()) {
           if (isQuarantine(group) && membersOf(group).length === 0) yield* closeGroup(group)
         }
@@ -609,6 +620,7 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
     const registry: Registry = {
       files: new Map(),
       permissions: new Map(),
+      protectedMethods: new Map(),
       groups: new Map(),
       idOfFolder: new Map(),
       disabled: new Set(),
@@ -657,6 +669,7 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
       if (userIds.has(reading.manifest.id) || disabled.has(reading.manifest.id)) continue
       registry.files.set(reading.manifest.id, builtins!.bundlePath(builtin.server))
       registry.permissions.set(reading.manifest.id, reading.manifest.permissions)
+      registry.protectedMethods.set(reading.manifest.id, reading.manifest.protectedMethods)
       registry.groups.set(reading.manifest.id, "builtin")
       registry.idOfFolder.set(builtinKey(reading.manifest.id), reading.manifest.id)
     }
@@ -672,6 +685,7 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
       if (compiled.kind === "compiled") {
         registry.files.set(compiled.id, compiled.file)
         registry.permissions.set(compiled.id, compiled.permissions)
+        registry.protectedMethods.set(compiled.id, compiled.protectedMethods)
         registry.groups.set(compiled.id, "shared")
         registry.idOfFolder.set(folder.name, compiled.id)
       } else if (compiled.kind === "failed") {

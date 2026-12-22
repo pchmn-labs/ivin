@@ -23,7 +23,7 @@ test("a server half hears of the annotations of the kind it asked for, with the 
     seen.push(["written"])
   })
   ctx.events.on("annotation.removed", ({ annotation: { ns, kind, data } }) => seen.push(["removed", ns, kind, data]))
-  ctx.commands.register("listener.seen", () => seen)
+  ctx.methods.register("seen", {}, () => seen)
 }`,
   })
   type Line = ReadonlyArray<unknown>
@@ -34,7 +34,7 @@ test("a server half hears of the annotations of the kind it asked for, with the 
       const target = { _tag: "session", sessionId } as const
       const heard = (done: (seen: ReadonlyArray<Line>) => boolean) =>
         until(
-          client["plugin.run"]({ command: "listener.seen", args: null }).pipe(
+          client["plugin.run"]({ method: "listener.seen", args: null }).pipe(
             Effect.map((seen) => seen as unknown as ReadonlyArray<Line>),
             Effect.orElseSucceed((): ReadonlyArray<Line> => []),
           ),

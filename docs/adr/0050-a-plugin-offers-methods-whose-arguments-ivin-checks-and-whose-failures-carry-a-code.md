@@ -16,5 +16,5 @@ What a mini-app declares in `app.json` stays a command, because the palette list
 
 - **A schema library in the plugin API**: rejected because agent tools and mini-app commands already describe their arguments in JSON Schema, which needs no library in the plugin.
 - **Checking the result**: rejected because it would check the called plugin against its own schema, not against what the caller expects.
-- **A permission to call a method**: left out; a method runs with its own plugin's permissions, as before ([ADR-0011](0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
+- **A permission to call any method**: left out; a method runs with its own plugin's permissions, and only one its plugin protects needs a permission ([ADR-0011](0011-a-plugin-declares-the-harness-exec-and-fetch-calls-it-makes.md)).
 - **Keeping `ctx.commands` as an alias**: rejected because the API would have two ways to do one thing once it is frozen.

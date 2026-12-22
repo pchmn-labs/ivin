@@ -1,4 +1,9 @@
-import { defineServer, type ServerContext, type Session } from "@ivin/plugin-api/server"
+import {
+  defineServer,
+  MethodError,
+  type ServerContext,
+  type Session,
+} from "@ivin/plugin-api/server"
 import { followToolCalls } from "./usecases/follow-tool-calls.ts"
 import { listAccounts } from "./usecases/list-accounts.ts"
 import { listReferences } from "./usecases/list-references.ts"
@@ -9,6 +14,7 @@ import { readReference } from "./usecases/read-reference.ts"
 import { refresh } from "./usecases/refresh.ts"
 import { spawnEnv } from "./usecases/spawn-env.ts"
 import { newState, report } from "./usecases/state.ts"
+import { runQuery } from "./usecases/run-query.ts"
 import { sweepOnce } from "./usecases/sweep.ts"
 
 const SWEEP_EVERY = 60_000
@@ -109,7 +115,8 @@ export const activate = defineServer(async (ctx: ServerContext) => {
   ctx.methods.register<"github.setProjectAccount">(
     "setProjectAccount",
     {
-      description: "Sets the project's gh account, null for gh's active one; returns { login }.",
+      description:
+        "Sets the project's gh account, null for gh's active one; returns { login }. Refuses a plugin or a mini-app with not_allowed: the choice is the user's.",
       args: {
         type: "object",
         properties: {
@@ -120,7 +127,31 @@ export const activate = defineServer(async (ctx: ServerContext) => {
         required: ["projectPath", "login"],
       },
     },
-    (args) => setProjectAccount(github, args),
+    (args, { caller }) => {
+      // `github.query` reads as this account: its caller must not pick another one.
+      if (caller.kind === "plugin" || caller.kind === "miniApp") {
+        throw new MethodError("not_allowed", "Only the user chooses a project's GitHub account.")
+      }
+      return setProjectAccount(github, args)
+    },
+  )
+
+  ctx.methods.register<"github.query">(
+    "query",
+    {
+      description:
+        "Runs a GraphQL query as the project's gh account and returns its data. Refuses a mutation or a subscription. Fails with rate_limited and { until } (epoch milliseconds) while the account has no GraphQL points left.",
+      args: {
+        type: "object",
+        properties: {
+          projectPath: { type: "string", minLength: 1 },
+          query: { type: "string", minLength: 1 },
+          variables: { type: "object" },
+        },
+        required: ["projectPath", "query"],
+      },
+    },
+    (args) => runQuery(github, args),
   )
 
   ctx.harness.beforeSpawn(({ sessionId }) => spawnEnv(github, sessionId))

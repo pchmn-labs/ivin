@@ -1,16 +1,18 @@
-import type { PluginPermissions as Permissions } from "@ivin/contracts/plugin"
+import type { MethodDescriptions, PluginPermissions as Permissions } from "@ivin/contracts/plugin"
 import { Text } from "../../../core/components/text/text.tsx"
 import { declaredPermissions } from "../rules/declared-permissions.ts"
 import "./plugin-review.css"
 
 export function PluginPermissions({
   permissions,
+  methodDescriptions,
   hasServer,
 }: {
   permissions: Permissions
+  methodDescriptions: MethodDescriptions | undefined
   hasServer: boolean
 }) {
-  const declared = declaredPermissions(permissions)
+  const declared = declaredPermissions(permissions, methodDescriptions)
   return (
     <section className="iv-plugin-review__section">
       <Text size="xs" tone="faint" weight="medium">
@@ -23,7 +25,7 @@ export function PluginPermissions({
       ) : (
         <ul className="iv-plugin-review__permissions">
           {declared.map(({ key, values }) => (
-            <li key={key}>
+            <li key={`${key} ${values}`}>
               <span className="iv-plugin-review__permission-key">{key}</span>
               <span>{values}</span>
             </li>

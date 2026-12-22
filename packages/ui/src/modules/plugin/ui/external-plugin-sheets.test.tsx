@@ -16,7 +16,7 @@ const installed: ExternalPlugin = {
   files: [{ path: "src/ui.tsx", status: "A" }],
   diff: "",
   permissionsChanged: false,
-  permissions: { harness: [], exec: [], fetch: ["example.com"], sessions: [] },
+  permissions: { harness: [], exec: [], fetch: ["example.com"], sessions: [], methods: [] },
   hasServer: false,
   source: { url: "https://example.com/hello.git", path: null, ref: null, commit: "c0ffee" },
 }

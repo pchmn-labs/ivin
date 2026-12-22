@@ -54,7 +54,7 @@ const run = async (shot: Shot) => {
       icon: "hard-drives",
       description: "The staging cluster's pods, their restarts and their last logs.",
       start: "node server.mjs",
-      permissions: ["composer.propose"],
+      permissions: { composer: ["propose"], methods: ["call", "github.query"] },
     },
     { "server.mjs": SERVER },
   )

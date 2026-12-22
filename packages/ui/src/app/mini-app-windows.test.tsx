@@ -45,6 +45,7 @@ const bundle = {
   display: "window",
   accent: null,
   permissions: [],
+  methods: [],
   commands: [],
   hasEdit: false,
   trust: "trusted",

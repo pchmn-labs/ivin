@@ -25,6 +25,7 @@ const app = {
   display: "page",
   accent: null,
   permissions: [],
+  methods: [],
   commands: [],
   hasEdit: false,
   trust: "new",

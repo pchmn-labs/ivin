@@ -56,12 +56,14 @@ test("permissions are compared as sorted lists of kind and entry", () => {
       exec: ["gh", "git"],
       fetch: ["a.com"],
       sessions: ["send", "create"],
+      methods: ["github.query"],
     }),
   ).toEqual([
     "exec: gh",
     "exec: git",
     "fetch: a.com",
     "harness: beforeSpawn",
+    "methods: github.query",
     "sessions: create",
     "sessions: send",
   ])

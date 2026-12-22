@@ -45,7 +45,7 @@ src/server.ts   the server half, runs in the plugin host process
 }
 ```
 
-`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. The id may not be `session`, `tab`, `transcript`, `setting` or `annotation`, which start the names of ivin's own events. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
+`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. The id may not be `session`, `tab`, `transcript`, `setting` or `annotation`, which start the names of ivin's own events. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `protectedMethods` (see "Methods"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
 
 Imports: relative files, `react`, `react-dom`, `@ivin/plugin-api/ui`, `@ivin/plugin-api/server` and `@ivin/plugin-api/editor` are the only ones that need nothing. Any other package goes under `dependencies` in `package.json`, then `ivin plugin lock <id>` writes the `pnpm-lock.yaml` ivin installs from; a plugin with dependencies loads only with a lockfile that matches them. Run it after each change to the dependencies. The plugin's own sources go in `src/`; put one component per file in `src/ui/`, one hook per file in `src/hooks/` and pure logic in `src/rules/`, and keep `ui.tsx` to `activate`.
 
@@ -197,7 +197,15 @@ declare module "@ivin/plugin-api/server" {
 ctx.methods.register<"my-plugin.status">("status", options, ({ id }) => ({ state: id }));
 ```
 
-To call GitHub, run `gh` as the project's account, as the `github` plugin does: `github.projectAccount` with `{ projectPath }` returns the login, `gh auth token --user <login>` its token, and `GH_TOKEN` in `ctx.exec`'s `env` makes `gh` use it.
+To read GitHub, call `github.query` with `{ projectPath, query, variables? }`: it runs a GraphQL query as the project's account and returns its data. It is protected, so list it (see "Permissions"), and call it from the server half. It fails with `rate_limited` and `details.until` (epoch milliseconds) while the account has no points left, with `graphql_errors`, or with `failed` and a message to show. It refuses mutations: to write to GitHub, run `gh` as the project's account under `exec`. `github.projectAccount` with `{ projectPath }` returns the login, `gh auth token --user <login>` its token, and `GH_TOKEN` in `ctx.exec`'s `env` makes `gh` use it.
+
+To let only the plugins and mini-apps that say so call a method, protect it: name it in the manifest, without your id, and say what it does. The user reads that text when asked to trust a caller:
+
+```json
+"ivin": { "id": "my-plugin", "server": "src/server.ts", "protectedMethods": { "query": "Read the team's tracker" } }
+```
+
+A caller lists it as `"permissions": { "methods": ["my-plugin.query"] }`. ivin refuses any other with `not_permitted`, and always the window (a UI half's `useCallMethod` too), `ivin run` and the agent, so a protected method is never an agent tool. Your own server half can call it. To test it, call it from a method of your own.
 
 To give the agent a tool, add `agentTool: true`, which needs `args`: ivin serves the method to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's `signal` aborts when the agent cancels the call or its `ivin mcp` closes: stop what the handler started on `abort`, since its result reaches no one. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
 
@@ -259,13 +267,15 @@ Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep a
 
 ## Permissions
 
-`ctx.exec`, `ctx.harness.beforeSpawn`, `ctx.sessions.send` and `ctx.sessions.create` in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:
+Permissions limit `ctx` only: a server half is Node code and can bypass them. Always go through `ctx`, so that the user sees what the plugin uses.
+
+`ctx.exec`, `ctx.harness.beforeSpawn`, `ctx.sessions.send` and `ctx.sessions.create` in the server half, `ctx.methods.call` of a protected method in the server half, and `ctx.fetch` in either half, fail unless `ivin.permissions` declares the call, with the missing permission in `ivin plugin logs <id>`:
 
 ```json
-"permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"], "sessions": ["send", "create"] }
+"permissions": { "harness": ["beforeSpawn"], "exec": ["gh", "git"], "fetch": ["api.github.com", "*.example.com"], "sessions": ["send", "create"], "methods": ["github.query"] }
 ```
 
-`exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees them as written in the manifest, in Settings > Installed for every plugin and when asked to trust a project or external plugin, who is asked again when they change.
+`ctx.exec(program, args, { cwd?, env?, timeout?, input? })` writes `input` to the program's standard input. `exec` names a program as passed to `ctx.exec` (a path matches only itself), `fetch` a host, both take `"*"` for any. `sessions` lists `send` and `create`, which reach the sessions of every project, a project plugin's too. `methods` lists the protected methods of other plugins, by full id (`ivin plugin methods` marks them `protected`); any other method needs no permission. The UI half reaches no other origin with the window's own `fetch`: use `ctx.fetch`. The user sees them as written in the manifest, in Settings > Installed for every plugin and when asked to trust a project or external plugin, who is asked again when they change.
 
 ## When something fails
 

@@ -31,6 +31,8 @@ export interface ExecOptions {
   readonly env?: { readonly [name: string]: string }
   // Milliseconds before the program is killed and the call rejects; 30 s when absent.
   readonly timeout?: number
+  // Written to the program's standard input, which then closes.
+  readonly input?: string
 }
 
 export interface ExecResult {

@@ -14,9 +14,14 @@ export const runGh = async (
   github: GithubState,
   args: ReadonlyArray<string>,
   session: Session,
-  { named = false }: { readonly named?: boolean } = {},
+  { named = false, token }: { readonly named?: boolean; readonly token?: string } = {},
 ): Promise<ExecResult> => {
-  const env = await envFor(github, session.projectPath)
+  const env =
+    token === undefined
+      ? await envFor(github, session.projectPath)
+      : token === ""
+        ? undefined
+        : { GH_TOKEN: token }
   try {
     return await github.ctx.exec("gh", args, {
       cwd:
@@ -37,9 +42,13 @@ export const runGhWithToken = async (
   github: GithubState,
   args: ReadonlyArray<string>,
   token: string,
+  input?: string,
 ): Promise<ExecResult> => {
   try {
-    return await github.ctx.exec("gh", args, token === "" ? {} : { env: { GH_TOKEN: token } })
+    return await github.ctx.exec("gh", args, {
+      ...(token !== "" && { env: { GH_TOKEN: token } }),
+      ...(input !== undefined && { input }),
+    })
   } catch (error) {
     throw new GhError(
       classifyGhFailure({ rejected: error instanceof Error ? error.message : String(error) }),

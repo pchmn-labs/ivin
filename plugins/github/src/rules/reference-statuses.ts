@@ -50,17 +50,8 @@ export interface PrStatus {
   readonly status: GithubReferenceStatus
 }
 
-export const readPrStatuses = (output: string): ReadonlyArray<PrStatus> => {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(output)
-  } catch {
-    return []
-  }
-  const repository =
-    isRecord(parsed) && isRecord(parsed.data) && isRecord(parsed.data.repository)
-      ? parsed.data.repository
-      : {}
+export const readPrStatuses = (data: Record<string, unknown> | null): ReadonlyArray<PrStatus> => {
+  const repository = isRecord(data?.repository) ? data.repository : {}
   return Object.values(repository).flatMap((pr): ReadonlyArray<PrStatus> => {
     if (!isRecord(pr) || typeof pr.number !== "number") return []
     const review = reviewOf(pr.reviewDecision)

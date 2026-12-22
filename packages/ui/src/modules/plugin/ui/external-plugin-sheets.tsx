@@ -76,6 +76,7 @@ function TrustSheet({ plugin, moreWaiting }: { plugin: ExternalPlugin; moreWaiti
             files={plugin.files}
             diff={plugin.diff}
             permissions={plugin.permissions}
+            methodDescriptions={plugin.methodDescriptions}
             hasServer={plugin.hasServer}
           />
         )}

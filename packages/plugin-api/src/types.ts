@@ -98,6 +98,9 @@ export interface MiniApp {
   readonly display: MiniAppDisplay
   readonly accent: MiniAppAccent | null
   readonly permissions: ReadonlyArray<MiniAppPermission>
+  // The protected methods of plugins it lists, by full id, and what they do; one whose plugin is missing has no description.
+  readonly methods: ReadonlyArray<string>
+  readonly methodDescriptions?: Readonly<Record<string, string>>
   readonly commands: ReadonlyArray<{ readonly id: string; readonly title: string }>
   readonly hasEdit: boolean
   readonly trust: MiniAppTrust

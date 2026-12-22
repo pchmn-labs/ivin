@@ -109,6 +109,7 @@ type Attempt =
 export class MiniApps extends Context.Service<
   MiniApps,
   {
+    // May repeat a snapshot.
     readonly watch: (projectPath: string | null) => Stream.Stream<MiniAppsSnapshot>
     readonly list: (folder: string) => Effect.Effect<MiniAppsSnapshot>
     // The `.ivin/apps` folder a new mini-app made from `folder` goes in; null outside every project.
@@ -438,6 +439,7 @@ export const layerMiniApps = Layer.effect(MiniApps)(
               display: manifest.display,
               accent: manifest.accent,
               permissions: manifest.permissions,
+              methods: manifest.methods,
               commands: manifest.commands,
               hasEdit: manifest.edit !== null,
               trust: decision.state,
@@ -1015,7 +1017,6 @@ export const layerMiniApps = Layer.effect(MiniApps)(
                   Stream.mapEffect(() => snapshot(projectPath)),
                 ),
               ),
-              Stream.changesWith(sameJson),
             )
           }),
         ),

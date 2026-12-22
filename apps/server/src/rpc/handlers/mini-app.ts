@@ -1,4 +1,4 @@
-import { MiniAppRpcs } from "@ivin/contracts/mini-app"
+import { MiniAppRpcs, type MiniApps as MiniAppsSnapshot } from "@ivin/contracts/mini-app"
 import { Effect, Layer, Stream } from "effect"
 import { layerSqliteMiniAppTrust } from "../../modules/mini-app/adapters/sqlite-mini-app-trust.ts"
 import { MiniAppChannels } from "../../modules/mini-app/usecases/mini-app-channels.ts"
@@ -6,6 +6,7 @@ import {
   layerMiniAppsWithSessionPort,
   MiniApps,
 } from "../../modules/mini-app/usecases/mini-apps.ts"
+import { describeMethods } from "../../modules/plugin/usecases/describe-methods.ts"
 import { PluginServices } from "../../modules/plugin/usecases/plugin-services.ts"
 import { PluginMiniAppCommands } from "../plugin-mini-app-commands.ts"
 import { layerPluginServices } from "../plugin-services.ts"
@@ -52,12 +53,24 @@ export const layerMiniAppServices = layerMiniAppConnectServices.pipe(
   ),
 )
 
+const withMethodDescriptions = (listed: MiniAppsSnapshot) =>
+  Effect.map(
+    describeMethods(listed.apps, ({ methods }) => methods),
+    (apps) => ({ ...listed, apps }),
+  )
+
 export const miniAppHandlers = MiniAppRpcs.toLayer(
   logFailures(
     MiniAppRpcs.of({
       "miniApp.watch": ({ projectPath }) =>
-        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.watch(projectPath))),
-      "miniApp.list": ({ folder }) => Effect.flatMap(MiniApps, (apps) => apps.list(folder)),
+        Stream.unwrap(Effect.map(MiniApps, (apps) => apps.watch(projectPath))).pipe(
+          Stream.mapEffect(withMethodDescriptions),
+          Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+        ),
+      "miniApp.list": ({ folder }) =>
+        Effect.flatMap(MiniApps, (apps) => apps.list(folder)).pipe(
+          Effect.flatMap(withMethodDescriptions),
+        ),
       "miniApp.appsFolder": ({ folder }) =>
         Effect.flatMap(MiniApps, (apps) => apps.appsFolder(folder)),
       "miniApp.start": ({ appId, folder, projectPath }) =>

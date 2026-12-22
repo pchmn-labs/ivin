@@ -12,7 +12,8 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       description: null,
       ui: "src/ui.tsx",
       server: null,
-      permissions: { harness: [], exec: [], fetch: [], sessions: [] },
+      permissions: { harness: [], exec: [], fetch: [], sessions: [], methods: [] },
+      protectedMethods: {},
       settings: [],
       views: [],
       settingsSection: null,
@@ -106,6 +107,7 @@ test("a manifest carries its declared permissions", () => {
     exec: ["gh"],
     fetch: ["*.github.com"],
     sessions: ["send", "create"],
+    methods: ["github.query"],
   }
   const reading = readManifest(manifest({ id: "x", ui: "src/ui.tsx", permissions }))
   expect(reading.kind === "valid" && reading.manifest.permissions).toEqual(permissions)
@@ -155,4 +157,15 @@ test("a manifest may have a server half alone, or both halves", () => {
     kind: "valid",
     manifest: { ui: "src/ui.tsx", server: "src/server.ts" },
   })
+})
+
+test("protected methods are names without the plugin's id, each with a description", () => {
+  const read = (protectedMethods: unknown) =>
+    readManifest(JSON.stringify({ ivin: { id: "a", server: "s.ts", protectedMethods } }))
+  expect(read({ query: "Read it" })).toMatchObject({
+    manifest: { protectedMethods: { query: "Read it" } },
+  })
+  for (const wrong of [["query"], { "a.query": "Read it" }, { query: "" }, { query: true }]) {
+    expect(read(wrong).kind).toBe("invalid")
+  }
 })

@@ -379,7 +379,13 @@ test("Installed lists what a user plugin's manifest lets it do", async () => {
     ui: "active",
     server: "active",
     group: "shared",
-    permissions: { harness: [], exec: ["*"], fetch: ["api.example.com"], sessions: ["send"] },
+    permissions: {
+      harness: [],
+      exec: ["*"],
+      fetch: ["api.example.com"],
+      sessions: ["send"],
+      methods: [],
+    },
   })
   await openSection("installed", "Installed")
 

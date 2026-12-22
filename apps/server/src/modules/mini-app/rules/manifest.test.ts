@@ -20,6 +20,7 @@ test("a manifest with only name and start takes the defaults", () => {
       start: "node server.js",
       edit: null,
       permissions: [],
+      methods: [],
       commands: [],
     },
   })
@@ -49,6 +50,7 @@ test("a full manifest is read as written", () => {
       accent: "hue-1",
       edit: "vite",
       permissions: ["notify.show", "sessions.read", "sessions.send"],
+      methods: [],
       commands: [
         { id: "open", title: "Open" },
         { id: "find", title: "Find", description: "{ q }", input: { type: "object" } },
@@ -150,4 +152,17 @@ test("the permission list is sorted and has no duplicates", () => {
   if (result.kind !== "valid") throw new Error("invalid")
 
   expect(permissionList(result.manifest)).toEqual(["notify.show", "sessions.read", "sessions.send"])
+})
+
+test("permissions.methods lists protected methods beside call, and each counts as a permission", () => {
+  const read = (methods: unknown) =>
+    readMiniAppManifest(JSON.stringify({ name: "A", start: "x", permissions: { methods } }))
+  const result = read(["call", "github.query"])
+  if (result.kind !== "valid") throw new Error(result.message)
+  expect(result.manifest).toMatchObject({
+    permissions: ["methods.call"],
+    methods: ["github.query"],
+  })
+  expect(permissionList(result.manifest)).toEqual(["methods.call", "methods.github.query"])
+  expect(read(["query"]).kind).toBe("invalid")
 })

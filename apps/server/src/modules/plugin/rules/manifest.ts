@@ -13,6 +13,8 @@ export interface UiManifest {
   readonly ui: string | null
   readonly server: string | null
   readonly permissions: Permissions
+  // By name, without the plugin's id: the methods only a caller that lists them can call, with what they do.
+  readonly protectedMethods: Readonly<Record<string, string>>
   // The declared settings, then one placement setting per view with several placements.
   readonly settings: ReadonlyArray<PluginSettingDeclaration>
   readonly views: ReadonlyArray<ViewDeclaration>
@@ -44,6 +46,8 @@ export const reservedIdReason = (id: string): string | null =>
 
 const invalid = (reason: string): ManifestReading => ({ kind: "invalid", reason })
 
+const METHOD_NAME = /^[^\s.*]+$/
+
 const SLOT_NAME = /^[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$/
 
 const readSlots = (id: string, slots: unknown): ReadonlyArray<string> | string => {
@@ -60,6 +64,22 @@ const readSlots = (id: string, slots: unknown): ReadonlyArray<string> | string =
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
+
+const readProtectedMethods = (value: unknown): Readonly<Record<string, string>> | string => {
+  if (value === undefined) return {}
+  if (!isRecord(value)) {
+    return 'ivin.protectedMethods in package.json must be an object of method names and their descriptions, such as { "query": "Read GitHub" }.'
+  }
+  for (const [name, description] of Object.entries(value)) {
+    if (!METHOD_NAME.test(name)) {
+      return `ivin.protectedMethods in package.json: ${JSON.stringify(name)} is not a method's name, which has no dot, space or * and leaves the plugin's id out.`
+    }
+    if (typeof description !== "string" || description.trim() === "") {
+      return `ivin.protectedMethods.${name} in package.json must be a text that says what the method does.`
+    }
+  }
+  return value as Readonly<Record<string, string>>
+}
 
 // The id a manifest gives, valid or not, so a command can name a plugin whose manifest it refuses.
 export const declaredId = (text: string | null): string | null => {
@@ -88,6 +108,7 @@ export const readManifest = (text: string | null): ManifestReading => {
     ui,
     server,
     permissions,
+    protectedMethods,
     settings,
     views,
     settingsSection,
@@ -127,6 +148,8 @@ export const readManifest = (text: string | null): ManifestReading => {
   }
   const reading = readPermissions(permissions)
   if (reading.kind === "invalid") return invalid(reading.reason)
+  const declaredMethods = readProtectedMethods(protectedMethods)
+  if (typeof declaredMethods === "string") return invalid(declaredMethods)
   if (settingsSection !== undefined && typeof settingsSection !== "string") {
     return invalid("ivin.settingsSection in package.json must be a string.")
   }
@@ -157,6 +180,7 @@ export const readManifest = (text: string | null): ManifestReading => {
       ui: (ui as string | undefined) ?? null,
       server: (server as string | undefined) ?? null,
       permissions: reading.permissions,
+      protectedMethods: declaredMethods,
       settings: [...declared.settings, ...placementSettings(id, name ?? id, declaredViews.views)],
       views: declaredViews.views,
       settingsSection: settingsSection ?? null,

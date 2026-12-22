@@ -139,9 +139,21 @@ export interface PluginMethods {
     readonly args: { readonly projectPath: string }
     readonly result: { readonly login: string | null }
   }
+  // Fails with `not_allowed` for a plugin or a mini-app: the user chooses the account.
   readonly "github.setProjectAccount": {
     readonly args: { readonly projectPath: string; readonly login: string | null }
     readonly result: { readonly login: string | null }
+  }
+  // Protected: a caller lists it in its permissions. Runs as the project's account; `result` is the query's data.
+  // Fails with `rate_limited` and `{ until }` (epoch milliseconds), `not_a_query` for a mutation or a subscription,
+  // `graphql_errors` and `{ errors, data }`, or `failed`.
+  readonly "github.query": {
+    readonly args: {
+      readonly projectPath: string
+      readonly query: string
+      readonly variables?: { readonly [name: string]: Json }
+    }
+    readonly result: { readonly [field: string]: Json }
   }
   readonly "pins.add": {
     readonly args: { readonly sessionId: string; readonly pins: ReadonlyArray<PinData> }
@@ -229,6 +241,7 @@ export type MethodParameters<K extends string> =
   null extends MethodArgs<K> ? [args?: MethodArgs<K>] : [args: MethodArgs<K>]
 
 // `not_found`: no running plugin has the method. `invalid_args`: the arguments do not match its schema, and `details` holds `{ fields: [{ field, message }] }`.
+// `not_permitted`: the method is protected, and the caller does not list it in its permissions.
 // `failed`: its handler threw, or its plugin stopped. A method can also fail with a code of its own.
 export type MethodErrorCode =
   | "not_found"

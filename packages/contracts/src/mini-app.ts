@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { CallFailed } from "./plugin.ts"
+import { CallFailed, MethodDescriptions } from "./plugin.ts"
 import { SessionNotFound, WorkingFolderDeleted } from "./session.ts"
 
 export const MiniAppDisplay = Schema.Literals(["page", "window", "background"])
@@ -74,6 +74,9 @@ export const MiniApp = Schema.Struct({
   display: MiniAppDisplay,
   accent: Schema.NullOr(MiniAppAccent),
   permissions: Schema.Array(MiniAppPermission),
+  // The protected methods `permissions.methods` lists beside `call`, by full id.
+  methods: Schema.Array(Schema.String),
+  methodDescriptions: Schema.optionalKey(MethodDescriptions),
   commands: Schema.Array(MiniAppCommand),
   hasEdit: Schema.Boolean,
   trust: MiniAppTrust,

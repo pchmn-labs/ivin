@@ -5,6 +5,7 @@ import {
   type MiniAppDisplay,
 } from "@ivin/contracts/mini-app"
 import * as Schema from "effect/Schema"
+import { isMethodId } from "../../plugin/rules/permissions.ts"
 
 export interface MiniAppManifest {
   readonly name: string
@@ -15,6 +16,8 @@ export interface MiniAppManifest {
   readonly start: string
   readonly edit: string | null
   readonly permissions: ReadonlyArray<MiniAppPermission>
+  // The protected methods it lists, by full id.
+  readonly methods: ReadonlyArray<string>
   readonly commands: ReadonlyArray<MiniAppCommand>
 }
 
@@ -34,30 +37,41 @@ const isAccent = Schema.is(MiniAppAccent)
 
 const GROUPS = [...new Set(MiniAppPermission.literals.map((name) => name.split(".")[0]!))]
 
+interface Permissions {
+  readonly permissions: ReadonlyArray<MiniAppPermission>
+  readonly methods: ReadonlyArray<string>
+}
+
 // `{ "sessions": ["read", "send"] }` → `["sessions.read", "sessions.send"]`, or why it cannot.
-const readPermissions = (value: unknown): MiniAppPermission[] | string => {
-  if (value === undefined) return []
+const readPermissions = (value: unknown): Permissions | string => {
+  if (value === undefined) return { permissions: [], methods: [] }
   if (!isRecord(value)) {
     return 'permissions must be an object of groups and their calls, such as { "sessions": ["read"] }.'
   }
   const read: MiniAppPermission[] = []
+  const methods: string[] = []
   for (const [group, calls] of Object.entries(value)) {
     if (!GROUPS.includes(group)) {
       return `permissions: ${JSON.stringify(group)} is not a group (${GROUPS.join(", ")}).`
     }
     if (!Array.isArray(calls)) return `permissions.${group} must be an array of strings.`
     for (const call of calls) {
+      if (group === "methods" && typeof call === "string" && isMethodId(call)) {
+        if (!methods.includes(call)) methods.push(call)
+        continue
+      }
       const name = typeof call === "string" ? `${group}.${call}` : null
       if (name === null || !isPermission(name)) {
         const known = MiniAppPermission.literals
           .filter((literal) => literal.startsWith(`${group}.`))
           .map((literal) => literal.slice(group.length + 1))
-        return `permissions.${group}: ${JSON.stringify(call)} is not a call (${known.join(", ")}).`
+        const others = group === "methods" ? ", or a protected method's id" : ""
+        return `permissions.${group}: ${JSON.stringify(call)} is not a call (${known.join(", ")}${others}).`
       }
       if (!read.includes(name)) read.push(name)
     }
   }
-  return read
+  return { permissions: read, methods }
 }
 
 export const readMiniAppManifest = (text: string | null): ManifestReading => {
@@ -136,7 +150,7 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
       accent: accent ?? null,
       start,
       edit: typeof edit === "string" && edit.trim() !== "" ? edit : null,
-      permissions: readPermissionList,
+      ...readPermissionList,
       commands: readCommands,
     },
   }
@@ -144,4 +158,6 @@ export const readMiniAppManifest = (text: string | null): ManifestReading => {
 
 // Sorted, to compare two manifests' permissions and to store them.
 export const permissionList = (manifest: MiniAppManifest): ReadonlyArray<string> =>
-  [...new Set(manifest.permissions)].toSorted()
+  [
+    ...new Set([...manifest.permissions, ...manifest.methods.map((id) => `methods.${id}`)]),
+  ].toSorted()
