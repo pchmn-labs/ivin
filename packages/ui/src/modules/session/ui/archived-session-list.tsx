@@ -132,7 +132,13 @@ export function ArchivedSessionList({
       }}
     >
       <div className="iv-archived-session-list__head">
-        <IconButton icon="arrow-left" label="Back to sessions" size="sm" onClick={onBack} />
+        <IconButton
+          icon="arrow-left"
+          label="Back to sessions"
+          tooltipSide="bottom"
+          size="sm"
+          onClick={onBack}
+        />
         <h1 className="iv-archived-session-list__title">Archived sessions</h1>
         {loaded && <span className="iv-archived-session-list__count">{sessions.length}</span>}
       </div>

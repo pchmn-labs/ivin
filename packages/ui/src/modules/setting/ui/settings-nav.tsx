@@ -73,6 +73,7 @@ export function SettingsNav({ onClose }: { onClose: () => void }) {
           icon="arrow-left"
           label="Back to sessions"
           tooltip={backHint}
+          tooltipSide="bottom"
           size="sm"
           onClick={onClose}
         />
