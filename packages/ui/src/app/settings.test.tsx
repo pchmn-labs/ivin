@@ -61,7 +61,9 @@ test("the keyboard alone reaches each section and changes its setting", async ()
 
   await userEvent.keyboard("{ArrowUp}")
   await expect.element(sections().getByRole("button", { name: "Sessions" })).toHaveFocus()
+  await expect.element(removeWorktree()).toBeEnabled()
   ;(removeWorktree().element() as HTMLElement).focus()
+  await expect.element(removeWorktree()).toHaveFocus()
   await userEvent.keyboard(" ")
   await expect.element(removeWorktree()).not.toBeChecked()
 
@@ -490,6 +492,26 @@ test("a refused or duplicate name shows next to the variable, keeps what was typ
   await variablesOfClaude().click()
   await expect.element(name).toHaveValue("TAKEN")
   expect(server.userSettings().claude.env).toEqual({ TAKEN: "1" })
+})
+
+test("a variable removed from the file while it is edited keeps what was typed, and Done adds it back", async () => {
+  const server = await mountAgents()
+  const withVariables = (env: Record<string, string>) =>
+    server.setUserSettings({
+      settings: { ...defaultSettings, claude: { ...defaultSettings.claude, env } },
+      problem: null,
+    })
+  withVariables({ EDITED: "old", OTHER: "1" })
+  await variablesOfClaude().click()
+  await page.getByRole("button", { name: "Edit EDITED: old" }).click()
+  await page.getByRole("textbox", { name: "Value" }).fill("typed")
+
+  withVariables({})
+  await expect.element(page.getByRole("button", { name: "Edit OTHER: 1" })).not.toBeInTheDocument()
+  await expect.element(page.getByRole("textbox", { name: "Value" })).toHaveValue("typed")
+
+  await page.getByRole("button", { name: "Done" }).click()
+  await vi.waitFor(() => expect(server.userSettings().claude.env).toEqual({ EDITED: "typed" }))
 })
 
 test("a failed save of the variables shows its message, keeps them, and Retry saves them", async () => {

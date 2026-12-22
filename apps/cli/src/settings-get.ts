@@ -1,3 +1,4 @@
+import { defaultSettings } from "@ivin/contracts/setting"
 import { Effect } from "effect"
 import { type Command } from "./command.ts"
 import { Server } from "./connection.ts"
@@ -6,8 +7,12 @@ import { settingFailed } from "./settings-failure.ts"
 const isSection = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-// Below its section, a setting is one line even when its value is an object, such as `claude.env`.
-const isSetting = (path: string) => path.includes(".")
+// A setting of ivin's own is one line even when its value is an object, such as an agent's variables; a plugin's dotted key nests.
+const isSetting = (path: string) => {
+  const [section = "", key = "", ...rest] = path.split(".")
+  const own: Readonly<Record<string, object>> = defaultSettings
+  return rest.length === 0 && Object.hasOwn(own, section) && Object.hasOwn(own[section]!, key)
+}
 
 const linesOf = (value: unknown, path: string): string[] =>
   isSection(value) && !isSetting(path)

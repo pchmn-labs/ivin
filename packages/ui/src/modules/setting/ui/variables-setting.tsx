@@ -205,21 +205,41 @@ export function VariablesSetting({
     setEditing(null)
     setFocusAfter(index)
   }
-  const editor = editing !== null && (
-    <li key="editor" className="iv-variables-setting__item">
-      <VariableEditor
-        variable={variables[at] ?? { name: editing.name ?? "", value: "" }}
-        others={variables.filter((_, index) => index !== at).map(({ name }) => name)}
-        focus={editing.focus}
-        disabled={disabled}
-        onSave={(next) => {
-          save(replacedItem(variables, at, next))
-          finish(at)
-        }}
-        onCancel={() => finish(adding ? "add" : at)}
-      />
-    </li>
+  const editor =
+    editing === null ? null : (
+      <li key="editor" className="iv-variables-setting__item">
+        <VariableEditor
+          variable={variables[at] ?? { name: editing.name ?? "", value: "" }}
+          others={variables.filter((_, index) => index !== at).map(({ name }) => name)}
+          focus={editing.focus}
+          disabled={disabled}
+          onSave={(next) => {
+            save(replacedItem(variables, at, next))
+            finish(at)
+          }}
+          onCancel={() => finish(adding ? "add" : at)}
+        />
+      </li>
+    )
+  const lines = variables.map((variable, index) =>
+    index === found ? (
+      editor
+    ) : (
+      <li key={`variable ${variable.name}`} className="iv-variables-setting__item">
+        <VariableLine
+          variable={variable}
+          disabled={disabled || editing !== null}
+          onEdit={(focus) => setEditing({ name: variable.name, focus })}
+          onRemove={() => {
+            save(variables.filter((_, other) => other !== index))
+            setFocusAfter(index)
+          }}
+        />
+      </li>
+    ),
   )
+  // In the same array, so the editor keeps what is typed when its variable leaves the file.
+  if (adding) lines.push(editor)
   const failed = failure !== null && (
     <div className="iv-variables-setting__failure">
       <ErrorMessage message={failure} onRetry={() => save(variables)} />
@@ -261,24 +281,7 @@ export function VariablesSetting({
         <div ref={body} id={bodyId} className="iv-variables-setting__body" hidden={!open}>
           {(variables.length > 0 || adding) && (
             <ul className="iv-variables-setting__list" aria-label={setting.label}>
-              {variables.map((variable, index) =>
-                index === found ? (
-                  editor
-                ) : (
-                  <li key={`variable ${variable.name}`} className="iv-variables-setting__item">
-                    <VariableLine
-                      variable={variable}
-                      disabled={disabled || editing !== null}
-                      onEdit={(focus) => setEditing({ name: variable.name, focus })}
-                      onRemove={() => {
-                        save(variables.filter((_, other) => other !== index))
-                        setFocusAfter(index)
-                      }}
-                    />
-                  </li>
-                ),
-              )}
-              {adding && editor}
+              {lines}
             </ul>
           )}
           {failed}
