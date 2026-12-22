@@ -462,7 +462,7 @@
         "packages/ui/src/modules/session/ui/workspace-folder-picker.tsx",
         "packages/ui/src/modules/setting/ui/list-setting.tsx",
         "packages/ui/src/modules/transcript/ui/attached-file.tsx",
-        "packages/ui/src/modules/transcript/ui/background-fold.tsx",
+        "packages/ui/src/modules/transcript/ui/background-tasks-sheet.tsx",
         "packages/ui/src/modules/transcript/ui/earlier-steps-line.tsx",
         "packages/ui/src/modules/transcript/ui/image-marker.tsx",
         "packages/ui/src/modules/transcript/ui/image-thumbnail.tsx",

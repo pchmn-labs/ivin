@@ -175,7 +175,7 @@ export interface ComposerFrameProps {
   // The keybinding area of the whole frame, such as "composer".
   readonly area?: string
   readonly alert?: ReactNode
-  // Sheets that sit on the field's top edge.
+  // Sheets that sit on the field's top edge, above the one ivin draws for the background tasks.
   readonly sheets?: ReactNode
   // The start of the status line.
   readonly location?: ReactNode
