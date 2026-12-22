@@ -7,7 +7,7 @@ Find what the diff between `HEAD` and a fixed point would break once merged. Sty
 
 1. **Fixed point**: the one the user gave (a SHA, branch, tag, `main`); ask if there is none. Stop when it does not resolve or `git diff <fixed-point>...HEAD` is empty. A diff of docs only gets no review: say so and stop. Config is reviewed, since it can break the build.
 2. **Ticket**: the issue the commits reference, fetched through the tracker doc, or a path the user passed. With none, skip the ticket check; do not ask the user for one.
-3. **Spawn one sub-agent** on Opus (`model: "opus"` in Claude Code), whatever model this session runs on, with a fresh context. Give it the diff command, the commit list, the ticket, and the review notes the repo keeps (`docs/agents/review.md`, `CODING_STANDARDS.md`) when they exist. Its brief:
+3. **Spawn one sub-agent** on the strongest available model (e.g. `model: "opus"` in Claude Code), with a fresh context. Give it the diff command, the commit list, the ticket, and the repo's review notes (e.g. `docs/agents/review.md`) when they exist. Its brief:
    - Look for bugs, regressions in what depends on the change (callers, contracts, public and plugin APIs, stored data), drift from the ticket (missing, built wrong, or added unasked), and the risks in the review notes. UI that neither the app, the design of record, the ticket nor its prototype shows or describes is a finding: "UI the user has not seen or agreed to".
    - Then read each changed function once more for what a first reading misses:
      - **Time**: what if the state it read changes while it waits, or a second call, a stop or a late answer arrives while it runs?

@@ -12,7 +12,7 @@ The design does without dense dashboards, IDE chrome and decoration.
 
 - **Tokens carry everything.** Every colour, size, radius and duration is a `--iv-` custom property, so a theme changes the app by overriding variables. The built-in theme, "forest", has a dark and a light variant and follows `prefers-color-scheme`, which the `window.colorScheme` setting keeps on the system appearance or forces to light or dark; `data-theme` also forces one. Reasons: [ADR-0002](docs/adr/0002-design-system-on-base-ui-and-css-custom-properties.md).
 - **Plugins get the same components as the app.** Only through `@ivin/plugin-api`; a plugin imports no UI library and no icon set.
-- **Flat or slight relief, tinted neutrals.** Depth comes from the ground tones (`--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`) and hairlines; in Relief, also from the `--iv-depth-*` shadows. Reasons: [ADR-0031](docs/adr/0031-flat-and-relief-are-a-setting-whose-tokens-every-control-and-surface-always-uses.md).
+- **Flat or slight relief, tinted neutrals.** Depth comes from the ground tones (`--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`) and hairlines; in Relief, also from the `--iv-depth-*` shadows. Reasons: [ADR-0046](docs/adr/0046-flat-and-relief-are-a-setting-whose-tokens-every-control-and-surface-always-uses.md).
 - **One accent, two signals,** each with a single job: amber for "the user must answer", red for "something failed".
 - **Native type.** System UI type with mono for code, commands and paths.
 - **Transcript rows are cheap.** Every loaded row is in the page and the browser draws only those near the view, so a row's look stays a block, text, a disclosure or a code block.
@@ -137,89 +137,14 @@ Pick by what the user does.
 - **Failures and empty states.** Every list that can fail shows an `ErrorMessage` with Retry in place of the list, or above a list that already has rows ("may be out of date"). A list that is empty or cut says why, in plain words, through `EmptyMessage`. A failed action shows its message under the thing it acted on, with Retry when a second try can work.
 - **Unsaved edits and running agents.** Anything that would stop a running agent or drop unsaved edits (close, archive, delete, close project, discard) asks first in a `Dialog` that lists what is lost.
 
-### Session mark and status
+## Screen designs
 
-The session mark is the signature of the session list: the harness mark with a small overlay for the status, always with a hidden label for screen readers. Working is a spinner, waiting a disc with "!" (an approval) or "?" (the agent's questions), failed a hollow red ring, in background a breathing grey disc, an unseen idle session a green disc with a check cut out (popping in from half size, and never on the session on screen in a focused window), idle no overlay. On a tab and a sidebar session row the project's icon leads instead, so the project reads at a glance: the harness mark sits in a circle at its bottom-right corner while idle, the status takes that corner otherwise, every corner centred on the same point whatever its size, and while it works a spinner as large as the idle icon rings a smaller one. The icon is cut around the corner, so nothing shows through it. A tab's icon sits as far from its left edge as from its top and bottom. A session waiting on the user takes the waiting row style (dashed amber outline and wash, unless selected).
+Read only the file for the area you are changing:
 
-### Message bubble and blocks
-
-Only the user's message is a bubble, and a subagent's prompt at the top of its detail. A user message that starts a turn is a bubble as wide as its text, on the right; it stops short of the room an answer's row of actions takes, except in a narrow column, where it keeps three quarters of it. A message sent while the agent works stays on the left, in the turn's steps. The working folder line ("Started in a new worktree on…") sits on the right too, ending where the bubble ends, since the user picked the folder before sending; the other session lines (a run option change, a compaction) stay on the left. The agent's answer is plain Markdown with no speaker label and no bubble. A `Block` is the box for a transcript item: plain, subtle (the default), accent, danger (for errors), or bubble.
-
-### Composer
-
-- The composer is one surface; sheets (action sheet, completion sheet, view sheet) dock on its top edge and share it, the composer's top corners going square. In an attention sheet the dashed amber edge runs between the sheets. Plugins dock a sheet on it through `composer.above`.
-- While the agent works (not while it waits on the user or rests on background tasks), the border shows the working animation; it stands still under reduced motion.
-- A draft (text, images, pasted texts, attached files) survives a session switch. Text the user removed stays removed when they come back.
-- Run options show by the names the harness gives them, never by what the harness takes. Picking a model whose effort levels leave out the current one moves the effort to the closest lower level.
-- The run options menu starts with the agent, which changes only before the first message. Each column is as wide as its longest name, except a model column that can be searched, which keeps one width while the search filters it. Models are listed under their provider, and from ten models on, typing in the menu searches them.
-- The status line ends on the context's tokens, then the account's usage: a pie slice and the fullest limit of the last read of the harness's account, kept across sessions and restarts, or "Usage" before the first read. A click reads it again in a popup, which shows the last read's limits until the new one comes; a harness without `/usage` shows no pie slice.
-- Send is the primary button and is disabled while the field is empty; Stop replaces it while the session works and the field is empty.
-- Background tasks sit in a neutral sheet right on the field, under every other sheet, as long as one runs. One task is its own row; several are one line, "N tasks in background", folded until the user opens it, whose list scrolls inside the sheet. While the agent waits for an approval or an answer, the list and the tasks' steps start folded. A task's actions show on its row under the pointer or the focus, as small round buttons with no background until hovered; a subagent's Details in the transcript is the same button.
-- Messages sent during a turn wait in an action sheet ("Sent to the agent") until the agent reads them; Edit and Interrupt (Esc) take them back into the field, with their images, before what the user typed.
-- A first message after a change of run options that fails gets a danger action sheet: the message comes back in the field once, or, when the field holds a draft, the sheet shows it with Copy message and keeps the draft; the user picks another value or goes back to the previous one.
-- Pasted text above the size limit, pasted or dropped images and attached files become one-character markers in the text (for the caret and Backspace), with a thumbnail, a tile or, for an attached file, a one-line chip above the text (its type's icon, its name, its size). Files dropped anywhere on the session's panel, or picked with the + button in the composer's footer (⌘U), join the draft. While files are dragged over the panel, a sheet with a dashed border docks above the composer and says what a drop attaches ("Drop to attach 1 image and 2 files"). Every image takes its own number in the session, in the order pasted. An image deleted from Storage keeps its place as an empty tile.
-- Completion sheets (`/`, `@`, `#`) never take the focus out of the field. Enter picks and never sends while the sheet shows a list; with nothing listed, Enter sends the text as typed. The trigger character inside a word (an email address, `C#`) or a path opens nothing.
-- A `/command` chosen at the start of the draft is drawn in the accent, once the word is exactly a listed name.
-- When the session's worktree was deleted, a panel in place of the composer asks where the agent continues; the status line shows the old branch struck through.
-
-### Transcript
-
-- **A turn's work** sits under one faint line ("Worked for 1m 42s · 12 tool calls"), from the agent's first item to its last tool call or thinking. While the turn runs it is unfolded and shows only its last steps behind an "N earlier steps" line; once it ends and answered, it folds, so only the user's message and the answer stay in view. A turn that ends without an answer stays unfolded. What is folded survives a session switch, and unfolding or folding never moves the view.
-- **A step** is one agent sentence with a faint summary of its calls, in the past tense once done and in the present tense while it runs. A tool call is one row with no chevron; its icon says what it does. A failed call says "failed" in red and nothing is said once it succeeds.
-- **A to-do list** gives the turn its headings: each to-do stands on the turn's line with its mark (pending, in progress, completed, cancelled) above the steps made for it, which are smaller and closer than in a turn without a list. While the turn runs the to-do in progress is open and the others folded, and the turn's line adds the count ("1/5 to-dos"). To-dos checked off together stack above the steps they share. A list of more than 7 shows those around the current one and counts the others. A heading never moves when it is clicked, and what a new step moves slides once to its place. The calls that change the list never show, unless they failed. An ended turn that left to-dos undone keeps one line under it ("2 to-dos left 3/5"), which opens the list and can be closed. A subagent's list is a foldable card at the top of its task view.
-- **Thinking** from a harness whose thoughts head steps (OpenCode, Antigravity) heads its own step, as the agent's sentence does: a brain icon, then on one line in the sentence's color the title its text opens on (a bold or heading line), or else its first sentence, which shimmers while it streams, and a chevron on hover and while open; unfolded, the rest of the text, smaller, starting where the title does, with no rule. Any other thinking (Claude) is a folded row among the step's calls, at their level: the dash, a brain icon that turns into a chevron on hover and while open, then its title or first sentence on one line in muted text, which shimmers while it streams; unfolded, the whole text, starting where that line does. Thinking is never in italics, and thinking with no text shows nothing.
-- An approval leaves a trace only when denied ("Denied:") or left unanswered ("Not answered:").
-- **A subagent's steps and a background task never show among the turns:** a subagent's steps show in the task view and under the call the turn waits for, background tasks in the tasks sheet above the composer. Stopping the agent stops its tasks, and asks first while a turn is running; with only background tasks left, Escape stops them without asking.
-- **Code blocks** show at most a fixed number of lines, then say how many are cut; Copy still copies all. A folded disclosure's content is not in the page until unfolded.
-- **A path in an agent's answer** opens its file beside the chat. Inline code naming a file, and a link whose text is its path, show as a chip on the line's baseline: the file's icon, then its name in the inline code box, with its lines (`a.ts:12-20`) and the full path in its tooltip. Two files of the same name in one answer show the parent folders that tell them apart (`ui/index.ts`). A selection copied with the mouse gives each path as the agent wrote it. Inline code naming a folder opens it, and a domain opens as a web link.
-- **A tool row that names a file** shows it as the same chip, with its folder dimmed after the name, since a row lists files the agent read one after another. The row checks nothing, so the chip shows whether or not the file exists.
-- **After a call of the harness's edit or write tool** (a shell command that writes a file shows nothing), the row shows its file as a chip with the counts, and an ended turn with such calls closes on a "Changed N files" card. A stopped or failed turn shows no card.
-- **Compaction** is one faint line, not an error, even when it did not happen.
-
-### Notification
-
-A temporary message for what has no place on screen: a command run from a key that failed with its target hidden, a folder whose watch failed (once per folder while the session's tab stays open), or something a plugin tells the user. It stacks centred on the session's chat above the composer, the newest in front. The pointer or the focus on the stack holds every timer. A failure is announced to screen readers at once, the other kinds politely. F6 puts the focus on the stack and Escape closes the focused one.
-
-Two things are announced through live regions with nothing drawn: the start of the agent's last message when a turn ends in the session on screen (never while it streams), and a session of the selected project asking for an approval, once per approval.
-
-### Files, changes and review
-
-- **The file icon theme's icons** (from the `file-icons` plugin) are the only icons drawn in their own colours. A changed file's name takes its git status colour (`--iv-git-*`); a folder takes the colour of the most pressing change inside it.
-- **The tree** follows the disk and keeps its keys in the `tree` area as keybindings. A click or Enter on a file opens it in the files card and leaves the focus in the tree.
-- **The code view** is editable, and a file outside the working folder opens read-only. A shown file follows the disk; with unsaved edits, a bar offers to reload or overwrite, and Save does nothing while it shows. A file git ignores is not followed. An edited file's tab shows a dot in place of its close button.
-- **Changes** has two groups, Uncommitted (against HEAD) and Committed (since the merge base with a base branch: the pull request's target, else the default branch, or one the user picks under its heading); the badge counts each file once. In a working folder of several repositories, Committed is one group per repository with commits, each with that repository's branch, base and pull request, and a base picked there applies to that repository alone. Discard always asks first.
-- **Review drafts** are comments on diff lines, kept per session, sent as one message with Send review, and shown as outdated when their lines are no longer in the diff.
-- **Quick picks** (go to file, the palette) are one `QuickPick` centred in the window, about 620px wide and its top at about a sixth of the window's height, over a window dimmed with `--iv-backdrop` and a light blur. Its filters show as chips at the start of the field; Backspace in the empty field removes the last one and widens the search. ⌘K opens the palette with Sessions and the selected project (Sessions alone when no project is selected), ⇧⌘P on Commands, and `>` typed first sets Commands. It searches the sessions of every open project and the commands that can run at that moment; with no filter and nothing typed, it lists the three recent sessions then the commands, with the area that had the focus first. A typed query lists its best matches grouped by kind, Sessions then Commands. A session row shows its project's icon with the harness or status in the corner, the title, its `session.badge` contributions and its age; sessions with an open tab come first, and inactive sessions are dimmed as in the sidebar. Picking one of another project selects that project and opens its tab.
-
-### Worktrees dialog
-
-- "Worktrees" in Project actions, or "Show worktrees" in the palette, opens a dialog that lists the project's worktrees on the left and the detail of the row under the pointer or the focus on the right. The groups are Can go (checked at opening), Needs a decision (unchecked) and In use (cannot be checked). A worktree with submodules is in Needs a decision, and cannot be checked either.
-- A row shows the branch, or the folder of a detached HEAD, one line of reason (what deleting it loses first, at full strength), its pull request's state icon and the age of its last activity. The check boxes are one Tab stop, and the arrows move between them.
-- Refresh and the time of the last read sit on the title's line. The list shows at once and is read again when `origin` is fetched; when it cannot be, an `ErrorMessage` with Retry above the columns takes Refresh's place.
-- The footer says what deleting the checked worktrees loses, so there is no second confirmation. When some are not deleted, the dialog stays open with them in a Not deleted group at the top, still checked, the short reason in red on the row and the full one, with git's own output, in the detail.
-
-### Plugins and trust
-
-- A project's plugin that is new or changed asks for trust in an attention action sheet above the composer, one plugin at a time; until it is trusted, ivin keeps running the version trusted before. "Trust all changes" is full trust for the project and is not offered for a plugin whose declared permissions changed. Changes that ran under full trust are shown as a neutral sheet that never blocks the composer.
-- A window that started with plugins off says why once, in a strip that stays until dismissed; it is not a notification.
-
-### Mini-apps
-
-- The Mini-apps page is a tab, opened from Project actions and the palette ("Mini-apps"); "Open mini-app…" in the palette opens one directly. It shows a card per mini-app, the project's first, then the user's (`~/.ivin/apps/`): icon, name, two lines of description, and a footer with the state and how it displays. A failed card takes a danger outline and an Output button; one waiting for trust a dashed `--iv-attention-outline` border. A card opens its mini-app on a click; its ⋯ menu starts, stops, restarts, shows the output in a panel docked at the bottom of the page, and for a project's mini-app lists the project's sessions for edit mode.
-- A mini-app's page looks like ivin by default: `ivin app create` draws it with `@ivin/kit`, and the `ivin-app` skill's `STYLE.md` carries this file's rules for it. A mini-app made with `--bare` has a style of its own.
-- A mini-app opens in its own tab, titled with its name, with its state as the tab's icon. Its page shows in the tab when it runs; while it waits for trust, the tab shows the attention sheet in its place, listing what it may ask of ivin; when it failed, the error with Retry and its output.
-
-### Settings page
-
-The settings take the whole window and the sidebar becomes the list of sections: the App group, then the Plugins group (a plugin with settings adds a section with the icon its manifest names). A control applies its value at once and is disabled until `settings.json` has been read; a failed write shows an `ErrorMessage` with Retry and the control keeps the user's choice. A file ivin cannot read puts a danger block above the title and disables the controls until the file is valid. Nothing is deleted from Storage without the user asking.
-
-A plugin's list setting shows one line per item, its fields joined by arrows. A click on a field turns its line into fields in place, without moving any text; Enter or Done saves the item and Escape drops the change. Items reorder by drag and by ⌥↑ ⌥↓, and an invalid regex shows its error under its line. A regex field with a `tryLabel` adds a field above the list that marks the first item matching the text typed in it.
-
-An agent's environment variables are folded under its row: the title line, which alone is clickable, shows how many there are. Unfolded, it shows the warning about secrets and a table of names and values, edited in place as a list setting is. Folding keeps what is being typed.
-
-### Onboarding
-
-On a first launch the onboarding takes the place of the screen with no project, with a miniature of the window that follows the user's choices. Each step is a `SetupCheck` or settings written as the settings page writes them; the agent step lists every agent and offers the default one when two are installed, and Continue becomes "Continue without it" when a step's program is missing, or when no agent is installed.
+- [Chat](docs/design/chat.md): session mark and status, message bubble and blocks, composer, transcript, notifications
+- [Workspace](docs/design/workspace.md): files, changes, review drafts, quick picks, Worktrees dialog
+- [Extensions](docs/design/extensions.md): plugins and trust, mini-apps
+- [Settings and onboarding](docs/design/settings-and-onboarding.md): settings page, onboarding
 
 ## Pending designs
 

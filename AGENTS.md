@@ -10,7 +10,7 @@ A change with no decision to record and no work to defer, that fits in one commi
 
 ### Triage labels
 
-The default vocabulary: `needs-triage`, `ready-for-agent`, `wontfix`, `bug`, `enhancement`. See `docs/agents/triage-labels.md`.
+State: `needs-triage`, `ready-for-agent`, `wontfix`. Category: `bug`, `enhancement`. Every issue carries one of each; an issue settled in conversation is born `ready-for-agent`.
 
 ### Domain docs
 
@@ -44,15 +44,9 @@ One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a
 
 ### Pull requests
 
-One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays.
+One PR per ticket, against `main`, titled as a conventional commit, following `.github/pull_request_template.md`. Before opening or reviewing one, read `docs/agents/pr.md` (code review, e2e labels, review bots).
 
 Everything written to the tracker, the code, the commits and the docs is in English.
-
-### Review and end-to-end tests
-
-The packaged app's end-to-end tests run on a pull request only with the `e2e:linux` or `e2e:macos` label: add it when the change can break what only the packaged app shows, or behaves differently on macOS.
-
-The review bots run only when asked. Once a PR is ready, ask for one review when it touches concurrency, permissions or input from outside, stored data, or the plugin API: comment `@coderabbitai review`, with nothing else in the comment. It takes about 15 minutes. Comment `@macroscope-app review` instead, which takes about 2 minutes but is paid, only when the user is in a hurry or CodeRabbit does not answer or has reached its limit. Fix what breaks the ticket's behaviour, answer the rest in its thread and resolve it, and open a ticket for a real problem outside the ticket. Push the fixes together, and ask for one more review only if they changed more than the lines a finding pointed at.
 
 ### Design
 
@@ -62,4 +56,4 @@ Build a component on `@ivin/kit` or Base UI, whatever library a skill suggests.
 
 ### Code comments
 
-A comment says what the code cannot (a constraint, a gotcha, a why), in English, on the line it protects, in one line by default, two at most. The reason for a design choice goes in an ADR, not a comment. Nothing already in an ADR, the glossary, the schema or a test name is repeated in one. Declarative config (YAML, JSON, TOML) gets none, unless it hides a coupling with another file, a setting left out on purpose, or a dependency on something outside the file. When in doubt, delete.
+Write a comment only for what the code cannot express (a constraint, a gotcha, a why), in English, in one line (two at most) directly on the line it protects. Design rationales belong in an ADR; delete any comment that repeats code, types, an ADR or a test name.
