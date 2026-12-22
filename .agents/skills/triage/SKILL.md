@@ -6,73 +6,29 @@ disable-model-invocation: true
 
 # Triage
 
-Move issues on the project issue tracker through a small state machine of triage roles. Triage turns a `needs-triage` issue (a raw idea, a bug noticed in passing) into a ticket an agent can pick up, or closes it with a recorded reason.
+Turn `needs-triage` issues into agent-ready tickets (`ready-for-agent`) or close them as `wontfix`. Use the tracker and label mapping from the repo's docs (defaults: states `needs-triage`, `ready-for-agent`, `wontfix`; categories `bug`, `enhancement`).
 
-## Reference docs
+Every issue carries one category and one state. Treat unlabeled issues as `needs-triage`; flag conflicting states or unusual transitions before acting.
 
-- [AGENT-BRIEF.md](AGENT-BRIEF.md): how to write a durable agent brief, when the tracker doc names no ticket template
+## Listing what needs attention
 
-## Roles
+Query the tracker and show three buckets, oldest first, with counts and a one-line summary each:
+1. **Unlabeled**
+2. **`needs-triage`**
+3. **Closed but still `needs-triage`** (stale label to remove)
 
-Two **category** roles:
+## Triaging an issue
 
-- `bug`: something is broken
-- `enhancement`: new feature or improvement
-
-Three **state** roles:
-
-- `needs-triage`: an idea not yet grilled into a ticket
-- `ready-for-agent`: the issue body is an agent brief with every gap settled
-- `wontfix`: will not be actioned
-
-Every issue carries exactly one category role and one state role, both set by whoever creates it. If state roles conflict, flag it and ask the maintainer before doing anything else.
-
-These are canonical role names. The actual label strings used in the issue tracker may differ. The mapping should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
-
-State transitions: `needs-triage` moves to `ready-for-agent` or `wontfix`. An unlabeled issue is treated as `needs-triage`. The maintainer can override at any time; flag transitions that look unusual and ask before proceeding.
-
-## Invocation
-
-The maintainer invokes `/triage` and describes what they want in natural language. Interpret the request and act. Examples:
-
-- "Show me anything that needs my attention"
-- "Let's look at #42"
-- "Move #42 to ready-for-agent"
-- "What's ready for agents to pick up?"
-
-## Show what needs attention
-
-Query the issue tracker and present three buckets, oldest first:
-
-1. **Unlabeled**: never given a state.
-2. **`needs-triage`**: waiting to become a ticket.
-3. **Closed but still `needs-triage`**: a stale label to remove.
-
-Show counts and a one-line summary per item. Let the maintainer pick.
-
-## Triage a specific issue
-
-1. **Gather context.** Read the full issue (body, comments, labels, dates). Explore the codebase using the project's domain glossary, respecting ADRs in the area. Search for an existing implementation of the requested behavior by domain concept (not just the request's wording), and report where you looked. If found, it's an already-implemented `wontfix` (step 6). Search closed `wontfix` issues the same way, and surface any that resembles this request with its closing reason.
-
-2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request (including whether it's already implemented). Wait for direction.
-
-3. **Verify the claim.** Before any grilling, check that the claim holds up. For a bug, reproduce it from the steps in the issue. Report what happened: confirmed (with code path), failed, or insufficient detail (a gap to grill). A confirmed verification makes a much stronger agent brief.
-
-4. **Grill (if needed).** If the request needs fleshing out, call the Skill tool twice, for "grilling" and "domain-modeling", and grill it into shape a round of questions at a time, sharpening domain terms and updating `GLOSSARY.md`/ADRs inline as decisions land. The maintainer is in the session, so every open question is settled here; none is parked on the issue.
-
-5. **Check the prototype.** Before `ready-for-agent`, tell the maintainer what the ticket adds on screen that neither the app, the design of record nor its prototype shows, and agree on each: a prototype, or a copy of something that exists. Write what was agreed on the ticket.
-
+1. **Gather context.** Read the issue (body, comments, labels). If an earlier triage comment settled questions, resume from it and don't re-ask them. Explore the codebase using the domain glossary and ADRs. Search by domain concept for an existing implementation and for closed `wontfix` issues resembling this request; report what you found.
+2. **Recommend.** Give your category and state recommendation with a brief codebase summary, then wait for direction.
+3. **Verify the claim.** For bugs, reproduce from the issue's steps and report whether confirmed (with code path), failed, or missing detail.
+4. **Grill (if needed).** If gaps remain, invoke `grilling` and `domain-modeling` to settle every open question in this session (updating `GLOSSARY.md` and ADRs inline). Park nothing unresolved on the issue.
+5. **UI gate.** Before `ready-for-agent`, list anything the ticket adds on screen that neither the app, the design of record nor a prototype shows, agree on each (prototype or copy of existing UI), and record it on the ticket.
 6. **Apply the outcome:**
-   - `ready-for-agent`: rewrite the issue's body as an agent brief ([AGENT-BRIEF.md](AGENT-BRIEF.md)), then swap the state label. The body is the brief, so post no comment.
-   - For `wontfix`, close the issue with a one-line comment that depends on *why*:
-     - **Already implemented**: point to where it lives.
-     - **Rejected**: give the reason, so a later request for the same thing finds it.
-   - `needs-triage`: the session ended with gaps open. Leave the label, and record what was settled in a comment so the next session starts from it.
+   - `ready-for-agent`: rewrite the issue body in place following the repo's ticket template (with none, state current/desired behavior, key interfaces, testable acceptance criteria and out-of-scope — behavioral, no file paths or line numbers), then swap the state label. Post no comment.
+   - `wontfix`: close with a one-line comment (where it already lives, or why it was rejected).
+   - `needs-triage` (stopped with gaps): keep the label and record what was settled in a comment.
 
-## Quick state override
+## Quick override
 
-If the maintainer says "move #42 to ready-for-agent", trust them and apply the role directly. Confirm what you're about to do (role change, body rewrite, close), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want the body rewritten as an agent brief.
-
-## Resuming a previous session
-
-If a comment on the issue records what an earlier triage session settled, read it and present an updated picture before continuing. Don't re-ask resolved questions.
+If the user asks directly to change an issue's state (e.g. "move #42 to ready-for-agent"), confirm the action and apply it without grilling; ask whether to rewrite the body as a ticket brief if skipping grilling.
