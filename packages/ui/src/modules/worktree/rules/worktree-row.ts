@@ -14,7 +14,7 @@ export const groupOf = (worktree: ListedWorktree): WorktreeGroup => {
 }
 
 export const canBeChecked = (worktree: ListedWorktree): worktree is WorktreeState =>
-  isRead(worktree) && worktree.use === null
+  isRead(worktree) && worktree.use === null && !worktree.holdsSubmodules
 
 export const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`
 
@@ -45,6 +45,7 @@ const USE = { agent: "Agent running", tab: "Tab open", terminal: "Terminal open"
 export const reasonOf = (worktree: ListedWorktree): string => {
   if (!isRead(worktree)) return "Git could not read it"
   if (worktree.use !== null) return USE[worktree.use]
+  if (worktree.holdsSubmodules) return "Holds submodules"
   const loss = lossParts(worktree.loss)
   if (loss.length > 0) return loss.join(" · ")
   if (worktree.holdsWorktree) return "Holds another worktree"

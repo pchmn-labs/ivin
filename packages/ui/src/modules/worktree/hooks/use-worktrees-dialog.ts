@@ -1,5 +1,10 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { WorktreeDeletion, WorktreeLoss, WorktreeState } from "@ivin/contracts/worktree"
+import type {
+  WorktreeDeletion,
+  WorktreeLoss,
+  WorktreeState,
+  WorktreeStates,
+} from "@ivin/contracts/worktree"
 import { Cause, Exit } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { useRef, useState } from "react"
@@ -39,12 +44,19 @@ export function useWorktreesDialog(projectPath: string, close: () => void) {
   const [kept, setKept] = useState<ReadonlyMap<string, KeptWorktree>>(new Map())
   // A list read before a deletion can arrive after it.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
+  // The list a refresh replaces: what the deletions left on it holds until the new one arrives.
+  const [replaced, setReplaced] = useState<WorktreeStates | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [shownPath, setShownPath] = useState<string | null>(null)
   const closed = useRef(false)
 
   const states = AsyncResult.getOrElse(result, () => null)
   const fetching = result.waiting || AsyncResult.isInitial(result)
+  if (replaced !== null && states !== replaced) {
+    setReplaced(null)
+    setKept(new Map())
+    setGone(new Set())
+  }
   const list = (states?.worktrees ?? [])
     .filter(({ path }) => !gone.has(path))
     .map((worktree): ListedWorktree => kept.get(worktree.path)?.worktree ?? worktree)
@@ -61,8 +73,7 @@ export function useWorktreesDialog(projectPath: string, close: () => void) {
   const refresh = () => {
     if (fetching || deleting) return
     pickOnly(new Set(list.filter(isPicked).map(({ path }) => path)))
-    setKept(new Map())
-    setGone(new Set())
+    setReplaced(states)
     readAgain()
   }
 
@@ -80,15 +91,19 @@ export function useWorktreesDialog(projectPath: string, close: () => void) {
       const worktree = left.get(answer.path)
       if (worktree === undefined) return
       left.delete(answer.path)
+      if (answer.branchesKept.length > 0)
+        notify({
+          message: `The worktree was deleted, but git kept its branch ${answer.branchesKept[0]}.`,
+        })
       if (answer._tag === "kept") {
         keep(worktree, answer.reason, answer.worktree)
         setKept(new Map(keptNow))
         return
       }
       setGone((all) => new Set(all).add(answer.path))
-      if (answer.branchesKept.length > 0)
+      if (answer.folderLeft)
         notify({
-          message: `The worktree was deleted, but git kept its branch ${answer.branchesKept[0]}.`,
+          message: `The worktree was deleted, but some of its files could not be. They are in ${answer.path}.`,
         })
     }
     const exit = await runDeletion({ projectPath, worktrees: chosen, onAnswer })

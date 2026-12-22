@@ -193,7 +193,7 @@ Two things are announced through live regions with nothing drawn: the start of t
 
 ### Worktrees dialog
 
-- "Worktrees" in Project actions, or "Show worktrees" in the palette, opens a dialog that lists the project's worktrees on the left and the detail of the row under the pointer or the focus on the right. The groups are Can go (checked at opening), Needs a decision (unchecked) and In use (cannot be checked).
+- "Worktrees" in Project actions, or "Show worktrees" in the palette, opens a dialog that lists the project's worktrees on the left and the detail of the row under the pointer or the focus on the right. The groups are Can go (checked at opening), Needs a decision (unchecked) and In use (cannot be checked). A worktree with submodules is in Needs a decision, and cannot be checked either.
 - A row shows the branch, or the folder of a detached HEAD, one line of reason (what deleting it loses first, at full strength), its pull request's state icon and the age of its last activity. The check boxes are one Tab stop, and the arrows move between them.
 - Refresh and the time of the last read sit on the title's line. The list shows at once and is read again when `origin` is fetched; when it cannot be, an `ErrorMessage` with Retry above the columns takes Refresh's place.
 - The footer says what deleting the checked worktrees loses, so there is no second confirmation. When some are not deleted, the dialog stays open with them in a Not deleted group at the top, still checked, the short reason in red on the row and the full one, with git's own output, in the detail.

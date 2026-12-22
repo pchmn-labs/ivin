@@ -5,7 +5,7 @@ import { TabRpcs } from "@ivin/contracts/tab"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
 import { WorktreeRpcs, type WorktreeState } from "@ivin/contracts/worktree"
 import { Effect, Layer, Stream } from "effect"
-import { existsSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
 import { WorktreeCleanup } from "../modules/session/usecases/worktree-cleanup.ts"
@@ -91,7 +91,7 @@ const readStates = (client: Client, project: string) =>
 const remove = (client: Client, project: string, worktrees: readonly WorktreeState[]) =>
   client["worktree.delete"]({
     projectPath: project,
-    worktrees: worktrees.map(({ path, branch, loss }) => ({ path, branch, loss })),
+    worktrees,
   }).pipe(Stream.runCollect)
 
 const branches = (project: string) =>
@@ -208,7 +208,7 @@ test("deleting a worktree with changes deletes its local branch and keeps the re
     }),
   )
 
-  expect(answers).toEqual([{ _tag: "deleted", path, branchesKept: [] }])
+  expect(answers).toEqual([{ _tag: "deleted", path, branchesKept: [], folderLeft: false }])
   expect(existsSync(path)).toBe(false)
   expect(git(project, "worktree", "list")).not.toContain(path)
   expect(branches(project)).toEqual(["main"])
@@ -220,7 +220,7 @@ test("a file added since the list was read keeps its worktree, and a locked one 
   const changed = addWorktree(project, "changed")
   const locked = addWorktree(project, "locked")
   const gone = addWorktree(project, "gone")
-  git(project, "worktree", "lock", locked)
+  git(project, "worktree", "lock", "--reason", "on a USB disk", locked)
 
   const { answers, retried } = await withServer(project, (client) =>
     Effect.gen(function* () {
@@ -240,7 +240,10 @@ test("a file added since the list was read keeps its worktree, and a locked one 
     reason: { _tag: "losesMore" },
     worktree: { loss: { uncommittedFiles: 1 } },
   })
-  expect(of(locked)).toMatchObject({ _tag: "kept", reason: { _tag: "refused", locked: true } })
+  expect(of(locked)).toMatchObject({
+    _tag: "kept",
+    reason: { _tag: "locked", lockReason: "on a USB disk" },
+  })
   expect(of(gone)).toMatchObject({ _tag: "deleted" })
   expect(retried).toMatchObject([{ _tag: "deleted", path: changed }])
   expect(branches(project)).toEqual(["locked", "main"])
@@ -272,7 +275,12 @@ test("a worktree whose session's tab opened since is kept, and one on the defaul
   // The branch stays, so its commit is not lost.
   expect(state).toMatchObject({ loss: { commits: 0 }, commitsNotInBase: 1 })
   expect(answers).toHaveLength(2)
-  expect(answers).toContainEqual({ _tag: "deleted", path: onMain, branchesKept: [] })
+  expect(answers).toContainEqual({
+    _tag: "deleted",
+    path: onMain,
+    branchesKept: [],
+    folderLeft: false,
+  })
   expect(answers).toContainEqual(
     expect.objectContaining({ _tag: "kept", path: used, reason: { _tag: "inUse", use: "tab" } }),
   )
@@ -309,4 +317,82 @@ test("deleting a worktree marks its session, and a worktree inside another goes 
     ["deleted", outer],
   ])
   expect(sessions).toMatchObject([{ workingFolderDeleted: true }])
+})
+
+test("a worktree with submodules never goes, and one whose changes were replaced is kept", async () => {
+  const { root, project } = clone()
+  const withSubmodule = addWorktree(project, "with-submodule")
+  git(
+    withSubmodule,
+    "-c",
+    "protocol.file.allow=always",
+    "submodule",
+    "add",
+    "--quiet",
+    join(root, "origin.git"),
+    "lib",
+  )
+  git(withSubmodule, "commit", "--quiet", "-m", "lib")
+  const edited = addWorktree(project, "edited")
+  writeFileSync(join(edited, "first-draft.txt"), "a")
+
+  const { state, answers } = await withServer(project, (client) =>
+    Effect.gen(function* () {
+      const states = yield* readStates(client, project)
+      rmSync(join(edited, "first-draft.txt"))
+      writeFileSync(join(edited, "second-draft.txt"), "b")
+      const answers = yield* remove(client, project, [...states.values()])
+      return { state: states.get(withSubmodule), answers }
+    }),
+  )
+
+  expect(state).toMatchObject({ canGo: false, holdsSubmodules: true })
+  const reasonOf = (path: string) => answers.find((answer) => answer.path === path)
+  expect(reasonOf(withSubmodule)).toMatchObject({ reason: { _tag: "holdsSubmodules" } })
+  expect(reasonOf(edited)).toMatchObject({ reason: { _tag: "changed" } })
+  expect(existsSync(join(edited, "second-draft.txt"))).toBe(true)
+})
+
+test("a worktree git deletes only partly loses its branch, and the answer says its folder is left", async () => {
+  const { project } = clone()
+  const path = addWorktree(project, "stuck")
+  const folder = join(path, "folder")
+  mkdirSync(folder)
+  commit(path, "folder/file.txt")
+  chmodSync(folder, 0o555)
+  try {
+    const answers = await withServer(project, (client) =>
+      Effect.gen(function* () {
+        const states = yield* readStates(client, project)
+        return yield* remove(client, project, [states.get(path)!])
+      }),
+    )
+    expect(answers).toEqual([{ _tag: "deleted", path, branchesKept: [], folderLeft: true }])
+    expect(branches(project)).toEqual(["main"])
+  } finally {
+    chmodSync(folder, 0o755)
+  }
+})
+
+test("a session of a project opened through a link keeps the worktree, which that project does not list", async () => {
+  const { root, project } = clone()
+  const path = addWorktree(project, "linked")
+  mkdirSync(join(path, "app"))
+  const link = join(root, "link")
+  symlinkSync(join(path, "app"), link)
+
+  const { fromProject, fromLink } = await withServer(project, (client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: link })
+      const session = yield* startSession(client, link, { kind: "checkout" })
+      yield* client["tab.open"]({ sessionId: session.id })
+      return {
+        fromProject: yield* readStates(client, project),
+        fromLink: yield* readStates(client, link),
+      }
+    }),
+  )
+
+  expect(fromProject.get(path)).toMatchObject({ use: "tab", canGo: false })
+  expect([...fromLink.keys()]).toEqual([])
 })

@@ -3,8 +3,12 @@ import { DateTime, Effect, Stream } from "effect"
 import { logError } from "../../log/usecases/log-error.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import { OriginFetch } from "../../worktree/usecases/origin-fetch.ts"
-import { basesOf, deletableFolders, readWorktreeState } from "./read-worktree-state.ts"
-import { sessionActivities } from "./session-activities.ts"
+import {
+  basesOf,
+  deletableFolders,
+  placedActivities,
+  readWorktreeState,
+} from "./read-worktree-state.ts"
 
 // Each one runs about ten git commands.
 const READ_AT_ONCE = 4
@@ -13,7 +17,7 @@ const readStates = (projectPath: string, fetch: WorktreeStates["fetch"]) =>
   Effect.gen(function* () {
     const folders = yield* deletableFolders(projectPath)
     const bases = yield* basesOf(folders.flatMap((f) => f.worktrees.map((w) => w.repository)))
-    const activities = yield* sessionActivities()
+    const activities = yield* placedActivities()
     const worktrees = yield* Effect.forEach(
       folders,
       (folder) =>

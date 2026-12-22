@@ -2,7 +2,12 @@ import { Effect, Layer } from "effect"
 import { constants, existsSync } from "node:fs"
 import { copyFile, lstat, mkdir, readdir, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
-import { FileNotCopied, WorkingFolders } from "../usecases/working-folders.ts"
+import {
+  FileNotCopied,
+  FolderNotRead,
+  FolderNotRemoved,
+  WorkingFolders,
+} from "../usecases/working-folders.ts"
 
 const STAT_BATCH = 64
 
@@ -15,40 +20,43 @@ export const layerFsWorkingFolders = Layer.succeed(WorkingFolders)({
     }),
   entries: (path) => Effect.promise(() => readdir(path).catch(() => [])),
   filesOutside: (path, skipped) =>
-    Effect.promise(async () => {
-      const files: string[] = []
-      for (const entry of await readdir(path, { withFileTypes: true }).catch(() => [])) {
-        if (skipped.has(entry.name)) continue
-        if (!entry.isDirectory()) {
-          files.push(entry.name)
-          continue
+    Effect.tryPromise({
+      try: async () => {
+        const files: string[] = []
+        for (const entry of await readdir(path, { withFileTypes: true })) {
+          if (skipped.has(entry.name)) continue
+          if (!entry.isDirectory()) {
+            files.push(entry.name)
+            continue
+          }
+          const inside = await readdir(join(path, entry.name), {
+            recursive: true,
+            withFileTypes: true,
+          })
+          for (const file of inside)
+            if (!file.isDirectory()) files.push(relative(path, join(file.parentPath, file.name)))
         }
-        const inside = await readdir(join(path, entry.name), {
-          recursive: true,
-          withFileTypes: true,
-        }).catch(() => [])
-        for (const file of inside)
-          if (!file.isDirectory()) files.push(relative(path, join(file.parentPath, file.name)))
-      }
-      return files
+        return files
+      },
+      catch: (cause) => new FolderNotRead({ path, cause }),
     }),
-  lastChangeAt: (folder, files) =>
+  changeTimes: (folder, files) =>
     Effect.promise(async () => {
-      let latest: number | null = null
+      const times: (number | null)[] = []
       for (let start = 0; start < files.length; start += STAT_BATCH) {
         const batch = files.slice(start, start + STAT_BATCH)
-        const times = await Promise.all(
+        const read = await Promise.all(
           batch.map((file) =>
             lstat(join(folder, file)).then(
-              (stats) => stats.mtimeMs,
+              (stats) => Math.round(stats.mtimeMs),
               // A deleted file is an uncommitted change with no time of its own.
               () => null,
             ),
           ),
         )
-        for (const time of times) if (time !== null && time > (latest ?? 0)) latest = time
+        times.push(...read)
       }
-      return latest === null ? null : Math.round(latest)
+      return times
     }),
   write: (path, content) => Effect.promise(() => writeFile(path, content).catch(() => undefined)),
   copyKeepingExisting: (from, to) =>
@@ -61,5 +69,9 @@ export const layerFsWorkingFolders = Layer.succeed(WorkingFolders)({
       },
       catch: (cause) => new FileNotCopied({ path: from, cause }),
     }),
-  remove: (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
+  remove: (path) =>
+    Effect.tryPromise({
+      try: () => rm(path, { recursive: true, force: true }),
+      catch: (cause) => new FolderNotRemoved({ path, cause }),
+    }),
 })

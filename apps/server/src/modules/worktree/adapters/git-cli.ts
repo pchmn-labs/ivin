@@ -3,7 +3,8 @@ import { parseChanges } from "../rules/changes.ts"
 import { parseGitStatus } from "../rules/git-status.ts"
 import { Cause, Context, Effect, Layer, Queue, Stream } from "effect"
 import { execFile, spawn } from "node:child_process"
-import { realpathSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
+import { join } from "node:path"
 import {
   parseBranches,
   parseDivergence,
@@ -479,6 +480,13 @@ const methods: Untrusted = {
         return yield* new GitError({ message: `${branch} moved to ${tip} from ${commit}` })
       // `-d` refuses a squash-merged branch.
       yield* git(repo, ["branch", "--quiet", "-D", "--", branch])
+    }),
+  holdsSubmodules: (folder) =>
+    Effect.gen(function* () {
+      const gitDir = yield* methods.gitDir(folder)
+      if (gitDir !== null && existsSync(join(gitDir, "modules"))) return true
+      const isSubmodule = (entry: string) => entry.startsWith("160000 ")
+      return (yield* streamPaths(folder, ["ls-files", "-z", "--stage"], 1, isSubmodule)).length > 0
     }),
   commitsOnNoOtherBranch: (folder, branch) =>
     git(folder, [

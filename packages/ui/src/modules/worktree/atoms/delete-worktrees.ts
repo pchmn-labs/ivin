@@ -11,7 +11,13 @@ export const deleteWorktreesAtom = serverRuntime.fn<{
     const client = yield* rpcClient(WorktreeRpcs)
     yield* client["worktree.delete"]({
       projectPath,
-      worktrees: worktrees.map(({ path, branch, loss }) => ({ path, branch, loss })),
+      worktrees: worktrees.map(({ path, branch, repositories, loss, version }) => ({
+        path,
+        branch,
+        ...(repositories !== undefined && { repositories }),
+        loss,
+        version,
+      })),
     }).pipe(Stream.runForEach((answer) => Effect.sync(() => onAnswer(answer))))
   }),
 )

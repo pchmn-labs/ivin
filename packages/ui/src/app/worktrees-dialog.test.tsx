@@ -15,11 +15,13 @@ const worktree = (branch: string, state: Partial<WorktreeState> = {}): WorktreeS
   use: null,
   canGo: false,
   loss: { uncommittedFiles: 0, commits: 0 },
+  version: "1",
   base: "origin/main",
   commitsNotInBase: 1,
   hasCommits: true,
   merged: false,
   holdsWorktree: false,
+  holdsSubmodules: false,
   sessions: [],
   // Listed in the order they are made.
   lastActivityAt: DateTime.makeUnsafe(Date.now() - ++hour * 3_600_000),
@@ -84,6 +86,7 @@ test("a kept worktree stays checked with its reason, and Delete sends what it lo
   server.keepOnDelete({
     _tag: "kept",
     path: lossy.path,
+    branchesKept: [],
     reason: { _tag: "losesMore" },
     worktree: { ...lossy, loss: { uncommittedFiles: 5, commits: 0 } },
   })
@@ -98,6 +101,15 @@ test("a kept worktree stays checked with its reason, and Delete sends what it lo
   await expect.element(box("lossy")).toBeChecked()
   await expect.element(box("lossy")).toHaveFocus()
   await expect.element(dialog.getByText("Loses 5 uncommitted files")).toBeVisible()
+
+  const fetch = server.holdNextFetch()
+  server.states.push(worktree("new"))
+  await button("Refresh").click()
+  await expect.element(box("new")).toBeVisible()
+  await expect.element(box("done")).not.toBeInTheDocument()
+  await expect.element(kept).not.toBeInTheDocument()
+  await expect.element(box("lossy")).toBeChecked()
+  fetch.release()
   await button("Delete 1 worktree").click()
 
   await expect.element(dialog).not.toBeInTheDocument()

@@ -3,6 +3,8 @@ export interface WorktreeEntry {
   // Null on a detached HEAD.
   readonly branch: string | null
   readonly prunable: boolean
+  // Empty when the user gave no reason; null when it is not locked.
+  readonly lockReason: string | null
 }
 
 export interface Branches {
@@ -27,6 +29,7 @@ export const parseWorktreeList = (output: string): WorktreeEntry[] =>
         path: value("worktree") ?? "",
         branch: ref?.startsWith(HEADS) === true ? ref.slice(HEADS.length) : null,
         prunable: value("prunable") !== undefined,
+        lockReason: value("locked") ?? null,
       }
     })
 

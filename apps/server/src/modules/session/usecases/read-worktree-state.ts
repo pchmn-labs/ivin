@@ -25,31 +25,74 @@ import {
 import { newWorktreeBase } from "../../worktree/usecases/new-worktree-base.ts"
 import { OpenTerminals } from "../../worktree/usecases/open-terminals.ts"
 import { WorkingFolders } from "../../worktree/usecases/working-folders.ts"
-import type { SessionActivity } from "./session-activities.ts"
+import { type SessionActivity, sessionActivities } from "./session-activities.ts"
 
 // What the user deletes as one: a worktree, or a workspace's working folder with all of its own.
 export interface DeletableFolder extends WorkingFolder {
+  readonly realPath: string
   readonly ofWorkspace: boolean
   readonly holdsWorktree: boolean
 }
 
+const realPathOf = (path: string) =>
+  Effect.gen(function* () {
+    return (yield* (yield* WorkingFolders).realFolder(path)) ?? path
+  })
+
+// A project opened through a symlink works in the same folder under another path.
+export interface PlacedActivity extends SessionActivity {
+  readonly realFolder: string
+}
+
+export const placedActivities = () =>
+  Effect.gen(function* () {
+    const activities = (yield* sessionActivities()).filter(
+      ({ session }) => !session.workingFolderDeleted,
+    )
+    const paths = [...new Set(activities.map(({ session }) => session.workingFolder))]
+    const realPaths = new Map(
+      yield* Effect.forEach(
+        paths,
+        (path) => realPathOf(path).pipe(Effect.map((real) => [path, real] as const)),
+        { concurrency: 16 },
+      ),
+    )
+    return activities.map((activity): PlacedActivity => ({
+      ...activity,
+      realFolder: realPaths.get(activity.session.workingFolder)!,
+    }))
+  })
+
 export const deletableFolders = (projectPath: string) =>
   Effect.gen(function* () {
     if (isWorkspaceFile(projectPath))
-      return (yield* workspaceWorkingFolders(projectPath)).map((folder): DeletableFolder => ({
-        ...folder,
-        ofWorkspace: true,
-        holdsWorktree: false,
-      }))
+      return yield* Effect.forEach(yield* workspaceWorkingFolders(projectPath), (folder) =>
+        realPathOf(folder.path).pipe(
+          Effect.map((realPath): DeletableFolder => ({
+            ...folder,
+            realPath,
+            ofWorkspace: true,
+            holdsWorktree: false,
+          })),
+        ),
+      )
     const worktrees = yield* linkedWorktreesOf(projectPath)
     const paths = worktrees.map(({ path }) => path)
-    return worktrees.map(({ path, branch }): DeletableFolder => ({
-      path,
-      branch,
-      worktrees: [{ repository: projectPath, path, branch }],
-      ofWorkspace: false,
-      holdsWorktree: holdsAnother(path, paths),
-    }))
+    const realProject = yield* realPathOf(projectPath)
+    const folders = yield* Effect.forEach(worktrees, ({ path, branch }) =>
+      realPathOf(path).pipe(
+        Effect.map((realPath): DeletableFolder => ({
+          path,
+          realPath,
+          branch,
+          worktrees: [{ repository: projectPath, path, branch }],
+          ofWorkspace: false,
+          holdsWorktree: holdsAnother(path, paths),
+        })),
+      ),
+    )
+    // The project may be a folder inside one of its repository's worktrees.
+    return folders.filter(({ realPath }) => !isInside(realProject, realPath))
   })
 
 // The branch each repository's new worktrees start from; null without an origin.
@@ -63,13 +106,23 @@ export const basesOf = (repositories: Iterable<string>) =>
     return bases
   })
 
+const latestOf = (times: readonly (number | null)[]) =>
+  times.reduce<number | null>(
+    (latest, time) => (time !== null && time > (latest ?? 0) ? time : latest),
+    null,
+  )
+
 const readWorktree = (worktree: WorkingFolderWorktree, base: string | null) =>
   Effect.gen(function* () {
     const git = yield* Git
     const { path, branch } = worktree
     // Read first, so a commit made since keeps the branch from being deleted.
     const tip = yield* git.headCommit(path)
-    const files = (yield* git.statusOf(path)).map((entry) => entry.path)
+    const status = yield* git.statusOf(path)
+    const times = yield* (yield* WorkingFolders).changeTimes(
+      path,
+      status.map((entry) => entry.path),
+    )
     const unmerged = { merged: false, hasCommits: true }
     const { merged, hasCommits } =
       base === null
@@ -89,15 +142,23 @@ const readWorktree = (worktree: WorkingFolderWorktree, base: string | null) =>
       tip,
       merged,
       hasCommits,
-      uncommittedFiles: files.length,
+      version: [branch, tip, status, times],
+      holdsSubmodules: yield* git.holdsSubmodules(path),
+      uncommittedFiles: status.length,
       lostCommits: merged || branchStays ? 0 : yield* git.commitsOnNoOtherBranch(path, branch),
       commitsNotInBase: base === null ? null : (yield* git.divergence(path, "HEAD", base)).ahead,
-      changedAt: yield* (yield* WorkingFolders).lastChangeAt(path, files),
+      changedAt: latestOf(times),
       committedAt: yield* git.lastCommitAt(path),
     }
   })
 
 export type WorktreeRead = Effect.Success<ReturnType<typeof readWorktree>>
+
+const digest = (value: unknown) =>
+  Effect.promise(async () => {
+    const bytes = new TextEncoder().encode(JSON.stringify(value))
+    return Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex")
+  })
 
 const sum = (numbers: readonly number[]) => numbers.reduce((total, n) => total + n, 0)
 
@@ -124,21 +185,25 @@ const isWorking = ({ session }: SessionActivity) =>
 
 const lastEventAt = ({ session }: SessionActivity) => DateTime.toEpochMillis(session.lastActivityAt)
 
-const sessionsIn = (path: string, activities: readonly SessionActivity[]) =>
+const sessionsIn = ({ realPath }: DeletableFolder, activities: readonly PlacedActivity[]) =>
   activities
-    .filter(({ session }) => !session.workingFolderDeleted && isInside(session.workingFolder, path))
+    .filter(({ realFolder }) => isInside(realFolder, realPath))
     .map((activity) => ({ ...activity, working: isWorking(activity) }))
 
-export const useOf = (path: string, activities: readonly SessionActivity[]) =>
+export const useOf = (folder: DeletableFolder, activities: readonly PlacedActivity[]) =>
   Effect.gen(function* () {
-    const terminalOpen = yield* (yield* OpenTerminals).isOpenIn(path)
-    return worktreeUse(sessionsIn(path, activities), terminalOpen)
+    const terminals = yield* OpenTerminals
+    const sessions = sessionsIn(folder, activities)
+    // A terminal opens in its session's folder, under the path that session has.
+    const paths = new Set([folder.path, ...sessions.map(({ session }) => session.workingFolder)])
+    const open = yield* Effect.forEach(paths, (path) => terminals.isOpenIn(path))
+    return worktreeUse(sessions, open.includes(true))
   })
 
 export const readWorktreeState = (
   folder: DeletableFolder,
   bases: ReadonlyMap<string, string | null>,
-  activities: readonly SessionActivity[],
+  activities: readonly PlacedActivity[],
 ) =>
   Effect.gen(function* () {
     const { path, branch, worktrees } = folder
@@ -155,7 +220,9 @@ export const readWorktreeState = (
           ]),
         )
       : []
-    const sessions = sessionsIn(path, activities).toSorted(
+    const outsideTimes = yield* files.changeTimes(path, outside)
+    const holdsSubmodules = reads.some((read) => read.holdsSubmodules)
+    const sessions = sessionsIn(folder, activities).toSorted(
       (a, b) =>
         Number(b.working || b.tabOpen) - Number(a.working || a.tabOpen) ||
         lastEventAt(b) - lastEventAt(a),
@@ -166,7 +233,7 @@ export const readWorktreeState = (
         store.list({ _tag: "session", sessionId: session.id }, kind),
       ).pipe(Effect.map((lists) => lists.flat()))
 
-    const use = yield* useOf(path, activities)
+    const use = yield* useOf(folder, activities)
     const uncommittedFiles = sum(reads.map((read) => read.uncommittedFiles)) + outside.length
     const judged = workingFolderState(
       reads.map((read) => ({ ...read, clean: read.uncommittedFiles === 0 })),
@@ -177,7 +244,7 @@ export const readWorktreeState = (
     const times = [
       ...sessions.map(lastEventAt),
       ...reads.flatMap((read) => [read.changedAt, read.committedAt]),
-      yield* files.lastChangeAt(path, outside),
+      latestOf(outsideTimes),
     ].filter((time) => time !== null)
 
     const state: WorktreeState = {
@@ -195,16 +262,19 @@ export const readWorktreeState = (
         use === null &&
         !detached &&
         !folder.holdsWorktree &&
+        !holdsSubmodules &&
         isRemovable(sessions.length > 0 ? "closedSession" : "sweep", {
           ...judged,
           clean: uncommittedFiles === 0,
         }),
       loss: { uncommittedFiles, commits: sum(reads.map((read) => read.lostCommits)) },
+      version: yield* digest([reads.map((read) => read.version), outside, outsideTimes]),
       base: sharedBase ? (reads[0]?.base ?? null) : null,
       commitsNotInBase: notInBase.includes(null) ? null : sum(notInBase.map((n) => n ?? 0)),
       hasCommits: judged.hasCommits,
       merged: judged.merged,
       holdsWorktree: folder.holdsWorktree,
+      holdsSubmodules,
       sessions: sessions.map(({ session, tabOpen, working }) => ({
         id: session.id,
         title: session.title,
@@ -215,5 +285,5 @@ export const readWorktreeState = (
       pullRequests: linksOf(yield* annotationsOf("pr"), decodePr),
       issues: linksOf(yield* annotationsOf("issue"), decodeIssue),
     }
-    return { state, reads }
+    return { state, reads, sessions: sessions.map(({ session }) => session) }
   })

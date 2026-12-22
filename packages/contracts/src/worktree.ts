@@ -65,9 +65,11 @@ export const WorktreeState = Schema.Struct({
   detached: Schema.Boolean,
   // Null when nothing uses it: it cannot be deleted otherwise.
   use: Schema.NullOr(WorktreeUse),
-  // Deleting it loses nothing: clean, merged, and with a commit or a session of its own.
+  // Clean, merged, and with a commit or a session of its own.
   canGo: Schema.Boolean,
   loss: WorktreeLoss,
+  // Opaque; changes with its commits and the content of its uncommitted files.
+  version: Schema.String,
   // The branch new worktrees start from, such as `origin/main`; null without an origin, and in a
   // workspace's working folder whose repositories have different ones.
   base: Schema.NullOr(Schema.String),
@@ -78,6 +80,8 @@ export const WorktreeState = Schema.Struct({
   merged: Schema.Boolean,
   // Another worktree is inside its folder, and would be deleted with it.
   holdsWorktree: Schema.Boolean,
+  // Git deletes such a worktree only by force, with the submodules' own commits.
+  holdsSubmodules: Schema.Boolean,
   // Those in use first, then the latest; archived ones included.
   sessions: Schema.Array(
     Schema.Struct({
@@ -108,25 +112,39 @@ export const WorktreeStates = Schema.Struct({
 })
 export type WorktreeStates = typeof WorktreeStates.Type
 
-// `refused`: git refused, such as on a locked worktree; `gitMessage` is its own output.
 export const WorktreeKeptReason = Schema.Union([
   Schema.TaggedStruct("inUse", { use: WorktreeUse }),
   Schema.TaggedStruct("losesMore", {}),
+  // What it loses is no longer what the user was shown, though not more of it.
+  Schema.TaggedStruct("changed", {}),
   Schema.TaggedStruct("branchChanged", {}),
   Schema.TaggedStruct("holdsWorktree", {}),
+  Schema.TaggedStruct("holdsSubmodules", {}),
+  // `lockReason` is what the user gave git, empty when they gave none.
+  Schema.TaggedStruct("locked", { lockReason: Schema.String }),
   Schema.TaggedStruct("unread", {}),
-  Schema.TaggedStruct("refused", { gitMessage: Schema.String, locked: Schema.Boolean }),
+  Schema.TaggedStruct("refused", {
+    // Git's own output.
+    gitMessage: Schema.String,
+    // In a workspace's working folder, the subfolders deleted before git refused.
+    deletedWorktrees: Schema.Array(Schema.String),
+  }),
 ])
 export type WorktreeKeptReason = typeof WorktreeKeptReason.Type
 
+// Local branches git refused to delete, or that moved meanwhile, though their worktree is gone.
+const BranchesKept = Schema.Array(Schema.String)
+
 export const WorktreeDeletion = Schema.Union([
-  // `branchesKept`: local branches git refused to delete, or that moved meanwhile.
   Schema.TaggedStruct("deleted", {
     path: Schema.String,
-    branchesKept: Schema.Array(Schema.String),
+    branchesKept: BranchesKept,
+    // Some files could not be deleted, though git no longer knows the worktree.
+    folderLeft: Schema.Boolean,
   }),
   Schema.TaggedStruct("kept", {
     path: Schema.String,
+    branchesKept: BranchesKept,
     reason: WorktreeKeptReason,
     // As it is now; null when it could not be read.
     worktree: Schema.NullOr(WorktreeState),
@@ -169,8 +187,8 @@ export const WorktreeRpcs = RpcGroup.make(
     error: WorktreeGitFailed,
     stream: true,
   }),
-  // Deletes each worktree and its local branch, unless it is in use, or would lose more than `loss`,
-  // what the user agreed to. One answer per worktree, as it is done; a client that stops listening
+  // Deletes each worktree and its local branch, unless it is in use, or would lose something other
+  // than what the user agreed to. One answer per worktree, as it is done; a client that stops listening
   // stops the deletion after the worktree in progress.
   Rpc.make("worktree.delete", {
     payload: {
@@ -179,7 +197,9 @@ export const WorktreeRpcs = RpcGroup.make(
         Schema.Struct({
           path: Schema.String,
           branch: Schema.NullOr(Schema.String),
+          repositories: Worktree.fields.repositories,
           loss: WorktreeLoss,
+          version: Schema.String,
         }),
       ),
     },

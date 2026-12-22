@@ -86,7 +86,7 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
     const undo = Effect.gen(function* () {
       for (const done of created)
         yield* git.removeWorktree(done.repository, done.path).pipe(Effect.ignore)
-      yield* files.remove(path)
+      yield* files.remove(path).pipe(Effect.ignore)
     })
     // Also on interruption and on a defect, not only on a git error.
     yield* Effect.gen(function* () {

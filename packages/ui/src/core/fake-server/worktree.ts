@@ -100,7 +100,7 @@ export const fakeWorktreeSlice = () => {
             return kept
           }
           states.splice(at, 1)
-          return { _tag: "deleted", path, branchesKept: [] }
+          return { _tag: "deleted", path, branchesKept: [], folderLeft: false }
         }),
       ),
   })

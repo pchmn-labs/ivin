@@ -5,6 +5,16 @@ export class FileNotCopied extends Data.TaggedError("FileNotCopied")<{
   readonly cause: unknown
 }> {}
 
+export class FolderNotRead extends Data.TaggedError("FolderNotRead")<{
+  readonly path: string
+  readonly cause: unknown
+}> {}
+
+export class FolderNotRemoved extends Data.TaggedError("FolderNotRemoved")<{
+  readonly path: string
+  readonly cause: unknown
+}> {}
+
 export class WorkingFolders extends Context.Service<
   WorkingFolders,
   {
@@ -17,17 +27,17 @@ export class WorkingFolders extends Context.Service<
     readonly filesOutside: (
       path: string,
       skipped: ReadonlySet<string>,
-    ) => Effect.Effect<readonly string[]>
-    // Epoch milliseconds of the latest change among the files; null when none is on disk.
-    readonly lastChangeAt: (
+    ) => Effect.Effect<readonly string[], FolderNotRead>
+    // Epoch milliseconds of each file's last change; null for one that is not on disk.
+    readonly changeTimes: (
       folder: string,
       files: readonly string[],
-    ) => Effect.Effect<number | null>
+    ) => Effect.Effect<readonly (number | null)[]>
     // Replaces the file; a failure to write it is not an error.
     readonly write: (path: string, content: string) => Effect.Effect<void>
     // Creates the missing folders above `to`; a file already at `to` is kept.
     readonly copyKeepingExisting: (from: string, to: string) => Effect.Effect<void, FileNotCopied>
     // The folder and what is in it; no-op when it is gone.
-    readonly remove: (path: string) => Effect.Effect<void>
+    readonly remove: (path: string) => Effect.Effect<void, FolderNotRemoved>
   }
 >()("ivin/server/WorkingFolders") {}

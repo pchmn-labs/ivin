@@ -71,7 +71,7 @@ function Facts({ worktree }: { worktree: WorktreeState }) {
             ? "Nothing"
             : plural(commitsNotInBase, "commit")}
         {worktree.merged && commitsNotInBase !== 0 && (
-          <span className="iv-worktree-detail__faint"> · merged as one</span>
+          <span className="iv-worktree-detail__faint"> · already merged</span>
         )}
         {loss.commits > 0 && <span> · {loss.commits} on no other branch</span>}
       </dd>
@@ -136,7 +136,17 @@ export function WorktreeDetail({
               {reasonOf(worktree)}: it cannot be deleted now.
             </p>
           )}
-          {worktree.canGo && <p className="iv-worktree-detail__note">Deleting it loses nothing.</p>}
+          {worktree.use === null && worktree.holdsSubmodules && (
+            <p className="iv-worktree-detail__note">
+              Deleting it would also delete the commits made in its submodules, which ivin does not
+              check. Push them, then run git worktree remove --force on it yourself.
+            </p>
+          )}
+          {worktree.canGo && (
+            <p className="iv-worktree-detail__note">
+              Deleting it loses no commit and no uncommitted file. Files git ignores go with it.
+            </p>
+          )}
         </>
       ) : (
         <p className="iv-worktree-detail__note">

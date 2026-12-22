@@ -167,9 +167,9 @@ test("the palette lists only the commands that can run and are not hidden; a plu
     .toBeVisible()
   expect(options().some((row) => row.includes("Hidden demo"))).toBe(false)
   expect(options().some((row) => row.includes("Unhandled demo"))).toBe(false)
-  await field().fill("tree")
-  await expect.element(page.getByText("No command matches “tree”.")).toBeVisible()
-  await expect.poll(() => options().some((row) => /tree/i.test(row))).toBe(false)
+  await field().fill("the tree")
+  await expect.element(page.getByText("No command matches “the tree”.")).toBeVisible()
+  await expect.poll(() => options().some((row) => /the tree/i.test(row))).toBe(false)
 })
 
 test("a command runs from the palette, then shows under Recently used and in its group", async () => {

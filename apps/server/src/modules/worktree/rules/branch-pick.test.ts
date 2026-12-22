@@ -2,8 +2,8 @@ import { expect, test } from "vitest"
 import { resolveBranchPick } from "./branch-pick.ts"
 
 const worktrees = [
-  { path: "/repo", branch: "main", prunable: false },
-  { path: "/repo/.worktrees/feat-login", branch: "feat/login", prunable: false },
+  { path: "/repo", branch: "main", prunable: false, lockReason: null },
+  { path: "/repo/.worktrees/feat-login", branch: "feat/login", prunable: false, lockReason: null },
 ]
 const state = {
   workingFolder: "/repo",
@@ -73,7 +73,7 @@ test("a worktree whose folder is gone does not hold its branch", () => {
         ...state,
         worktrees: [
           ...worktrees,
-          { path: "/repo/.worktrees/gone", branch: "fix/typo", prunable: true },
+          { path: "/repo/.worktrees/gone", branch: "fix/typo", prunable: true, lockReason: null },
         ],
       },
     ),

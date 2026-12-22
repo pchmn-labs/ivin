@@ -47,10 +47,28 @@ export const keptMessage = (
         `Kept: ${more(agreed, now.loss)}`,
         `It changed after this list was read. Deleting it now loses ${lossParts(now.loss).join(" and ")}.`,
       )
+    case "changed":
+      return say(
+        "Kept: its changes are not the same",
+        `Its files or commits changed after this list was read. Deleting it now loses ${lossParts(now.loss).join(" and ")}.`,
+      )
     case "branchChanged":
       return say(
         "Kept: its branch changed",
-        `It is now on ${nameOf(now)}. Delete it again to delete that branch with it.`,
+        now.repositories !== undefined
+          ? "One of its repositories is on another branch. Delete it again to delete that branch with it."
+          : `It is now on ${nameOf(now)}. Delete it again to delete that branch with it.`,
+      )
+    case "holdsSubmodules":
+      return say(
+        "Kept: it holds submodules",
+        "Deleting it would also delete the commits made in its submodules, which ivin does not check.",
+      )
+    case "locked":
+      return say(
+        "Not deleted: the worktree is locked",
+        "Git does not delete a locked worktree. Run git worktree unlock on it, then delete it again.",
+        reason.lockReason || null,
       )
     case "holdsWorktree":
       return say(
@@ -63,10 +81,10 @@ export const keptMessage = (
         "Git could not read this worktree, so what deleting it loses is unknown. Refresh to read it again.",
       )
     case "refused":
-      return reason.locked
+      return reason.deletedWorktrees.length > 0
         ? say(
-            "Not deleted: the worktree is locked",
-            "Git refused to delete it because it is locked. Run git worktree unlock on it, then delete it again.",
+            "Partly deleted: git refused",
+            `Its ${reason.deletedWorktrees.join(" and ")} ${reason.deletedWorktrees.length === 1 ? "worktree is" : "worktrees are"} deleted, then git refused. Fix what git reports, then delete it again.`,
             reason.gitMessage,
           )
         : say(
