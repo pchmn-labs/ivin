@@ -14,6 +14,7 @@ export default defineConfig({
             "apps/*/src/**/*.test.ts",
             "packages/*/src/**/*.test.ts",
             "tools/**/*.test.ts",
+            "apps/desktop/bench/**/*.test.ts",
             "plugins/**/*.test.ts",
           ],
           exclude: [...configDefaults.exclude, "**/*.stress.test.ts"],
