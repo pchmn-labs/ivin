@@ -40,7 +40,7 @@ One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a
 
 ### Pull requests
 
-One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays.
+One PR per ticket, against `main`, titled as a conventional commit, since a squash merge takes the title, with a body that follows `.github/pull_request_template.md` when the repo has one. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays. Then run `pnpm test:changed`, once: until there, run only the test files you touch, since the CI runs the same set again.
 
 Everything written to the tracker, the code, the commits and the docs is in English.
 
