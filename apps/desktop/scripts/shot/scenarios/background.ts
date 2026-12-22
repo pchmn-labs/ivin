@@ -36,6 +36,8 @@ const run = async (shot: Shot) => {
   await window.getByTestId("tab").first().click()
   await window.getByTestId("tab").filter({ hasText: "How many files are there?" }).click()
   await settle(window)
+  await shoot("background-tasks-folded")
+  await window.getByTestId("background-line").click()
   await window.getByTestId("background-task").hover()
   await window.getByTestId("task-details").hover()
   await shoot("background-task-before-page")
@@ -70,7 +72,6 @@ const run = async (shot: Shot) => {
   await window.keyboard.press("Escape")
   await sendMessage(window, "Review the branch against the standards")
   await window.getByText("The review is done: two violations to fix.").first().waitFor()
-  await window.getByTestId("background-line").click()
   const reviewRow = window
     .getByTestId("background-task")
     .filter({ hasText: "Standards review of branch" })

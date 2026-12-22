@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { BackgroundTask } from "@ivin/contracts/session"
 import { DateTime, Exit } from "effect"
-import { useContext, useState, type ReactNode } from "react"
+import { useContext, useState } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { Button, Icon } from "@ivin/kit"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
@@ -50,15 +50,7 @@ function TaskMeta({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   )
 }
 
-function TaskRow({
-  sessionId,
-  task,
-  lead = <Icon name={taskIcon(task.kind)} size={14} />,
-}: {
-  sessionId: string
-  task: TaskItem
-  lead?: ReactNode | undefined
-}) {
+function TaskRow({ sessionId, task }: { sessionId: string; task: TaskItem }) {
   const setFold = useAtomSet(setFoldAtom)
   const key = useFoldKey(sessionId, `task:${task.taskId}`)
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
@@ -95,7 +87,7 @@ function TaskRow({
           aria-label={task.description}
           onClick={() => setFold({ sessionId, key, open: !open })}
         />
-        {lead}
+        <Icon name={taskIcon(task.kind)} size={14} />
         <span className="iv-task__name" title={task.description}>
           {task.description}
         </span>
@@ -144,12 +136,6 @@ function TaskRow({
   )
 }
 
-const RunningDot = () => (
-  <span className="iv-tasks-sheet__dot">
-    <LiveDot quiet />
-  </span>
-)
-
 export function BackgroundTasksSheet({ sessionId }: { sessionId: string }) {
   const tasks = useAtomValue(backgroundTasksOf(sessionId)) ?? []
   return tasks.length === 0 ? null : <Sheet sessionId={sessionId} tasks={tasks} />
@@ -169,8 +155,7 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
   const key = useFoldKey(sessionId, FOLD_KEY)
   const open = useAtomValue(foldOf(sessionId)(key)) ?? false
   const running = runningTasks(sessionId, tasks, items)
-  const alone = running.length === 1
-  const label = `${tasks.length} ${alone ? "task" : "tasks"} in background`
+  const label = `${tasks.length} background ${tasks.length === 1 ? "task" : "tasks"}`
 
   return (
     <div
@@ -180,31 +165,25 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
       aria-label={label}
       data-testid="background-tasks-sheet"
     >
-      {!alone && (
-        <button
-          type="button"
-          className="iv-tasks-sheet__line"
-          aria-expanded={open}
-          data-testid="background-line"
-          onClick={() => setFold({ sessionId, key, open: !open })}
-        >
-          <RunningDot />
-          {label}
-          <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
-            <Icon name="chevron-right" size={12} />
-          </span>
-        </button>
-      )}
-      {/* One list for one or many, so a row keeps its focus and "Stopping…" when the others end. */}
-      {(alone || open) && (
+      <button
+        type="button"
+        className="iv-tasks-sheet__line"
+        aria-expanded={open}
+        data-testid="background-line"
+        onClick={() => setFold({ sessionId, key, open: !open })}
+      >
+        <span className="iv-tasks-sheet__dot">
+          <LiveDot quiet />
+        </span>
+        {label}
+        <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
+          <Icon name="chevron-right" size={12} />
+        </span>
+      </button>
+      {open && (
         <div className="iv-tasks-sheet__list">
           {running.map((task) => (
-            <TaskRow
-              key={task.taskId}
-              sessionId={sessionId}
-              task={task}
-              lead={alone ? <RunningDot /> : undefined}
-            />
+            <TaskRow key={task.taskId} sessionId={sessionId} task={task} />
           ))}
         </div>
       )}
