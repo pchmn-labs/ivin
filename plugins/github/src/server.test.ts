@@ -1422,6 +1422,7 @@ test("the composer's statuses are not read while the account is out of points", 
     statuses: [],
   })
   expect(fetches(plugin)).toBe(1)
+  expect(plugin.calls.filter(({ args }) => args[1] === "list")).toEqual([])
 })
 
 test("an explicit related role survives the status copy of a created issue", async () => {
@@ -1489,4 +1490,66 @@ test("a project's account that gh would read as an option is refused by the sche
   const pattern = new RegExp(login.pattern, "u")
   expect(pattern.test("ada-work")).toBe(true)
   expect(pattern.test("--evil")).toBe(false)
+})
+
+test.each([
+  { kind: "plugin", id: "other" },
+  { kind: "miniApp", id: "board" },
+] as const)("a $kind cannot choose the account github.query reads as", async (caller) => {
+  const plugin = await startPlugin()
+  const args = { projectPath: "/shop", login: "bob" }
+  await expect(plugin.callMethodAs(caller, "github.setProjectAccount", args)).rejects.toMatchObject(
+    { code: "not_allowed" },
+  )
+  expect(await plugin.callMethod("github.projectAccount", { projectPath: "/shop" })).toEqual({
+    login: null,
+  })
+})
+
+test("a project given another account during a pause gets its statuses at the next check", async () => {
+  const reset = Math.floor(Date.now() / 1000) + 20 * 60
+  const plugin = await withCreatedPr({
+    replies: [
+      ["gh auth token --hostname github.com --user bob", "tok-bob\n"],
+      [
+        STATUS,
+        `HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\nX-Ratelimit-Reset: ${reset}\n\n{"data":{}}`,
+      ],
+    ],
+  })
+  await plugin.tick(POLL)
+  await tickFor(plugin, 60_000)
+  expect(fetches(plugin)).toBe(1)
+  plugin.reply(STATUS, view())
+  await plugin.callMethod("github.setProjectAccount", { projectPath: "/shop", login: "bob" })
+  await tickFor(plugin, POLL_TICK)
+  expect(fetches(plugin)).toBe(2)
+})
+
+test("a pause set by another read stops the pull request checks between two batches", async () => {
+  const urls = Array.from(
+    { length: 26 },
+    (_, i) => `https://github.com/pchmn-labs/ivin/pull/${i + 1}`,
+  )
+  const plugin = await startPlugin({
+    sessions: [makeSession("s1")],
+    annotations: urls.map((url) => ({
+      ns: "github",
+      sessionId: "s1",
+      kind: "pr",
+      data: { url, relation: "created" },
+    })),
+    replies: [[STATUS, 'HTTP/2.0 200 OK\n\n{"data":{}}']],
+  })
+  await plugin.tick("github:sweep")
+  const poll = plugin.tick(POLL)
+  while (fetches(plugin) === 0) await Promise.resolve()
+  const reset = Math.floor(Date.now() / 1000) + 20 * 60
+  plugin.reply(
+    STATUS,
+    `HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\nX-Ratelimit-Reset: ${reset}\n\n{"data":{}}`,
+  )
+  await plugin.callMethod("github.query", { projectPath: "/shop", query: "{ viewer { login } }" })
+  await poll
+  expect(fetches(plugin)).toBe(2)
 })

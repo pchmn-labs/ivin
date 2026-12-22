@@ -19,10 +19,9 @@ const readStatuses = async (
   session: Session,
   repo: string,
   numbers: ReadonlyArray<number>,
+  account: string,
 ) => {
   const [owner, name] = repo.split("/")
-  const account = await queryToken(github, session.projectPath)
-  if (pauseOf(github, account) !== null) throw new GhError({ kind: "rate-limit", detail: "" })
   const read = await Promise.allSettled(
     batches(numbers, STATUS_BATCH).map(async (batch) => {
       const result = await runGh(
@@ -58,6 +57,9 @@ const readStatuses = async (
 const statusesIn = async (github: GithubState, session: Session, repo: string) => {
   const hit = fresh(github.statuses, repo, REFERENCES_FOR)
   if (hit !== undefined) return hit
+  const account = await queryToken(github, session.projectPath)
+  // Before the list, which costs points too.
+  if (pauseOf(github, account) !== null) return []
   try {
     const open = await readReferenceList(github, session, repo, "pr", "open")
     return await readStatuses(
@@ -65,6 +67,7 @@ const statusesIn = async (github: GithubState, session: Session, repo: string) =
       session,
       repo,
       open.map((pr) => pr.number),
+      account,
     )
   } catch (error) {
     if (!(error instanceof GhError)) throw error

@@ -4,6 +4,7 @@ import type {
   ExecOptions,
   ExecResult,
   Json,
+  MethodCaller,
   MethodParameters,
   MethodResult,
   PluginEvents,
@@ -273,6 +274,8 @@ export const fakeCtx = (start: Start = {}) => {
         caller: { kind: "window" },
         signal: new AbortController().signal,
       })) as MethodResult<K>,
+    callMethodAs: async (caller: MethodCaller, id: keyof PluginMethods, args: Json) =>
+      methods.get(id)!(args, { caller, signal: new AbortController().signal }),
     beforeSpawn: async (sessionId: string) => {
       const patches = await Promise.all(
         spawns.map((handler) => Promise.resolve(handler({ sessionId, harness: "claude" }))),

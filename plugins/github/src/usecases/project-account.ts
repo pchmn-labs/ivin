@@ -38,6 +38,8 @@ export const setProjectAccount = async (
 ) => {
   await github.ctx.storage.set(accountKey(projectPath), { login })
   github.projectAccounts.set(projectPath, { value: login, at: Date.now() })
+  // A pull request may wait for the end of the previous account's pause.
+  for (const pr of github.watched.values()) pr.dueAt = 0
   return { login }
 }
 

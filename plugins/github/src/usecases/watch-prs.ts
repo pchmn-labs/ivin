@@ -178,18 +178,15 @@ const fetchPrs = async (github: GithubState, urls: Iterable<string>) => {
     }
     await Promise.all(
       [...byAccount].map(async ([account, targets]) => {
-        const paused = pauseOf(github, account)
-        if (paused !== null) {
-          for (const target of targets) target.pr.dueAt = paused
-          return
-        }
         for (const batch of batches(targets, PR_BATCH)) {
+          // Another read of the account may have paused it since the last batch.
+          if (pauseOf(github, account) !== null) break
           const until = await readBatch(github, account, batch)
-          if (until === null) continue
-          pauseAccount(github, account, until)
-          for (const target of targets) target.pr.dueAt = Math.max(target.pr.dueAt, until)
-          return
+          if (until !== null) pauseAccount(github, account, until)
         }
+        const paused = pauseOf(github, account)
+        if (paused === null) return
+        for (const { pr } of targets) pr.dueAt = Math.max(pr.dueAt, paused)
       }),
     )
   } finally {

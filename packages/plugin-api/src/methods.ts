@@ -139,6 +139,7 @@ export interface PluginMethods {
     readonly args: { readonly projectPath: string }
     readonly result: { readonly login: string | null }
   }
+  // Fails with `not_allowed` for a plugin or a mini-app: the user chooses the account.
   readonly "github.setProjectAccount": {
     readonly args: { readonly projectPath: string; readonly login: string | null }
     readonly result: { readonly login: string | null }

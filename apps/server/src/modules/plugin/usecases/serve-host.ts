@@ -71,6 +71,8 @@ interface RegisteredMethod {
   // The JSON schema of its arguments, which the plugin worker checks them against.
   readonly args: Json | undefined
   readonly agentTool: boolean
+  // Kept from its registration: a reload changes the manifest before the old version stops.
+  readonly protection: string | null
 }
 
 const argsOf = (value: Json): Args =>
@@ -174,8 +176,6 @@ export const serveHost = (
         ),
       )
 
-    const protectionOf = ({ owner, name }: RegisteredMethod) => plugins.protection(owner, name)
-
     const checkProtected = (
       id: string,
       method: RegisteredMethod,
@@ -184,7 +184,7 @@ export const serveHost = (
     ) => {
       const refuse = (reason: string) =>
         Effect.fail(new CallFailed({ id, code: "not_permitted", reason }))
-      if (protectionOf(method) === null) return Effect.void
+      if (method.protection === null) return Effect.void
       switch (caller.kind) {
         case "plugin":
           return caller.id === method.owner
@@ -275,8 +275,7 @@ export const serveHost = (
     const listMethods = Effect.sync(() =>
       [...methods]
         .map(([method, registered]) => {
-          const { owner, description, args, agentTool } = registered
-          const protection = protectionOf(registered)
+          const { owner, description, args, agentTool, protection } = registered
           return {
             method,
             plugin: owner,
@@ -449,6 +448,7 @@ export const serveHost = (
               description: typeof description === "string" ? description : null,
               args: schema,
               agentTool,
+              protection: plugins.protection(id, name),
             })
             return null
           }).pipe(
