@@ -1,6 +1,7 @@
 import type { Harness } from "@ivin/contracts/harness"
 import { AnnotationTarget } from "@ivin/contracts/annotation"
-import { CommandFailed, CommandNotFound, type HostCall } from "@ivin/contracts/plugin"
+import { CallFailed, callNotFound, type HostCall } from "@ivin/contracts/plugin"
+import type { MethodCaller } from "@ivin/plugin-api/server"
 import { WorkingFolderChoice } from "@ivin/contracts/session"
 import { ApprovalChoice } from "@ivin/contracts/transcript"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
@@ -62,6 +63,16 @@ const objectOf = (event: PluginEvent): object => {
 type Json = Schema.Json
 type Args = { readonly [key: string]: Json }
 
+interface RegisteredMethod {
+  readonly owner: string
+  // Its id without the owner's.
+  readonly name: string
+  readonly description: string | null
+  // The JSON schema of its arguments, which the plugin worker checks them against.
+  readonly args: Json | undefined
+  readonly agentTool: boolean
+}
+
 const argsOf = (value: Json): Args =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Args) : {}
 
@@ -98,15 +109,8 @@ export const serveHost = (
     // By event then plugin id: the filter values the plugin asked for, null for every event.
     const subscriptions = new Map<EventName, Map<string, Set<string | null>>>()
     const spawnHooks = new Set<string>()
-    const commands = new Map<
-      string,
-      {
-        readonly owner: string
-        readonly description: string | null
-        // The JSON schema of an agent tool's arguments.
-        readonly input: Json | undefined
-      }
-    >()
+    // By full id, `<plugin id>.<name>`.
+    const methods = new Map<string, RegisteredMethod>()
 
     const toolCalls = yield* makeAgentToolCalls
 
@@ -153,39 +157,40 @@ export const serveHost = (
       ),
     )
 
-    const dispatchCommand = (
-      owner: string,
-      command: string,
+    const dispatchMethod = (
+      id: string,
+      { owner, name }: RegisteredMethod,
       args: Json,
-      sessionId: string | null,
+      caller: MethodCaller,
       call: string | null = null,
-    ) => dispatch(owner, "command", { command, args, sessionId, call })
+    ) =>
+      dispatch(owner, "method", { name, args, caller, call }).pipe(
+        Effect.catchTag("PluginHandlerFailed", ({ reason, code = "failed", details }) =>
+          Effect.fail(
+            new CallFailed({ id, code, reason, ...(details === undefined ? {} : { details }) }),
+          ),
+        ),
+      )
 
-    const runCommand = (command: string, args: Json, sessionId: string | null) =>
+    const callMethod = (id: string, args: Json, caller: MethodCaller) =>
       Effect.gen(function* () {
-        const owner = commands.get(command)?.owner
-        if (owner === undefined) return yield* new CommandNotFound({ command })
-        return yield* dispatchCommand(owner, command, args, sessionId).pipe(
+        const method = methods.get(id)
+        if (method === undefined) return yield* callNotFound(id)
+        return yield* dispatchMethod(id, method, args, caller).pipe(
           Effect.timeoutOrElse({
             duration: plugins.callLimit,
-            orElse: () => Effect.fail(new CommandFailed({ command, reason: timeLimitReason })),
+            orElse: () =>
+              Effect.fail(new CallFailed({ id, code: "timed_out", reason: timeLimitReason })),
           }),
-          Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
-            Effect.fail(new CommandFailed({ command, reason })),
-          ),
         )
       })
 
-    const callTool = (command: string, args: Json, sessionId: string | null) =>
+    const callTool = (id: string, args: Json, sessionId: string) =>
       Effect.gen(function* () {
-        const tool = commands.get(command)
-        if (tool?.input === undefined) return yield* new CommandNotFound({ command })
+        const tool = methods.get(id)
+        if (tool?.agentTool !== true) return yield* callNotFound(id)
         return yield* toolCalls.run((call) =>
-          dispatchCommand(tool.owner, command, args, sessionId, call).pipe(
-            Effect.catchTag("PluginHandlerFailed", ({ reason }) =>
-              Effect.fail(new CommandFailed({ command, reason })),
-            ),
-          ),
+          dispatchMethod(id, tool, args, { kind: "agent", sessionId }, call),
         )
       })
 
@@ -228,18 +233,19 @@ export const serveHost = (
         return { env, warnings } satisfies SpawnOutcome
       })
 
-    const listCommands = Effect.sync(() =>
-      [...commands]
-        .map(([command, { owner, description, input }]) => ({
-          command,
+    const listMethods = Effect.sync(() =>
+      [...methods]
+        .map(([method, { owner, description, args, agentTool }]) => ({
+          method,
           plugin: owner,
           description,
-          ...(input === undefined ? {} : { input }),
+          ...(args === undefined ? {} : { args }),
+          agentTool,
         }))
-        .toSorted((a, b) => a.command.localeCompare(b.command)),
+        .toSorted((a, b) => a.method.localeCompare(b.method)),
     )
 
-    bridge.connect({ beforeSpawn, runCommand, callTool, listCommands })
+    bridge.connect({ beforeSpawn, callMethod, callTool, listMethods })
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         bridge.connect(null)
@@ -247,9 +253,7 @@ export const serveHost = (
       }),
     )
 
-    const handle = (
-      call: HostCall,
-    ): Effect.Effect<Json, PluginCallFailed | CommandNotFound | CommandFailed> => {
+    const handle = (call: HostCall): Effect.Effect<Json, PluginCallFailed | CallFailed> => {
       const { id, method } = call
       const args = argsOf(call.args)
       switch (method) {
@@ -383,32 +387,41 @@ export const serveHost = (
           return services
             .driveWebPage(args as unknown as WebPageDriverRequest)
             .pipe(Effect.map((result) => (result === undefined ? null : (result as Json))))
-        case "commands.register":
-          return stringArg(args, "command").pipe(
-            Effect.map((command) => {
-              const description = args["description"]
-              const input = args["input"]
-              commands.set(command, {
-                owner: id,
-                description: typeof description === "string" ? description : null,
-                input:
-                  typeof input === "object" && input !== null && !Array.isArray(input)
-                    ? input
-                    : undefined,
-              })
+        case "methods.register":
+          return Effect.gen(function* () {
+            const name = yield* stringArg(args, "name")
+            if (name === "" || name.includes("."))
+              return yield* fail(
+                `"${name}" is not a method's name: ivin adds the plugin's id and the dot.`,
+              )
+            const { description, args: schema } = args
+            const agentTool = args["agentTool"] === true
+            if (agentTool && schema === undefined)
+              return yield* fail(`The method ${name} is an agent tool, which needs args.`)
+            methods.set(`${id}.${name}`, {
+              owner: id,
+              name,
+              description: typeof description === "string" ? description : null,
+              args: schema,
+              agentTool,
+            })
+            return null
+          }).pipe(
+            // `methods.register` returns no promise, so the plugin's code never sees the refusal.
+            Effect.tapError(({ reason }) => reportPluginFailure(id, reason)),
+          )
+        case "methods.unregister":
+          return stringArg(args, "name").pipe(
+            Effect.map((name) => {
+              methods.delete(`${id}.${name}`)
               return null
             }),
           )
-        case "commands.unregister":
-          return stringArg(args, "command").pipe(
-            Effect.map((command) => {
-              if (commands.get(command)?.owner === id) commands.delete(command)
-              return null
-            }),
-          )
-        case "commands.run":
-          return stringArg(args, "command").pipe(
-            Effect.flatMap((command) => runCommand(command, args["args"] ?? null, null)),
+        case "methods.call":
+          return stringArg(args, "method").pipe(
+            Effect.flatMap((method) =>
+              callMethod(method, args["args"] ?? null, { kind: "plugin", id }),
+            ),
           )
         case "approvals.request":
           return Effect.gen(function* () {
@@ -484,15 +497,28 @@ export const serveHost = (
             onFailure: (error) =>
               host.reply({
                 callId: call.callId,
-                failure:
-                  "reason" in error
-                    ? error.reason
-                    : error._tag === "CommandNotFound"
-                      ? `No command named ${error.command}.`
-                      : String(error),
+                failure: {
+                  message: error.reason,
+                  ...(error._tag === "CallFailed" && {
+                    code: error.code,
+                    ...(error.details !== undefined && { details: error.details }),
+                  }),
+                },
                 value: null,
               }),
           }),
+          // Without a reply, the plugin would wait for ever.
+          Effect.catchCause((cause) =>
+            Effect.logWarning("a plugin's call failed", cause).pipe(
+              Effect.andThen(
+                host.reply({
+                  callId: call.callId,
+                  failure: { message: "ivin failed the call.", code: "failed" },
+                  value: null,
+                }),
+              ),
+            ),
+          ),
           Effect.forkScoped,
         ),
       ),
@@ -557,7 +583,7 @@ export const serveHost = (
         Effect.suspend(() => {
           for (const name of subscriptions.keys()) dropPlugin(id, name)
           spawnHooks.delete(id)
-          for (const [command, { owner }] of commands) if (owner === id) commands.delete(command)
+          for (const [method, { owner }] of methods) if (owner === id) methods.delete(method)
           return scheduler.stopPlugin(id)
         }),
     }

@@ -11,7 +11,7 @@ const WORDS: Record<MiniAppPermission, string> = {
   "annotations.read": "Read annotations",
   "annotations.write": "Add and remove its own annotations",
   "approvals.request": "Ask you to approve an action in a session",
-  "commands.run": "Run ivin's and plugins' commands",
+  "methods.call": "Call plugins' methods and run mini-apps' commands",
 }
 
 export const permissionWords = (permission: MiniAppPermission): string => WORDS[permission]

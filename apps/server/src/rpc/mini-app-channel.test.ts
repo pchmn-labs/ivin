@@ -8,7 +8,7 @@ import {
 } from "@ivin/app"
 import { AnnotationRpcs } from "@ivin/contracts/annotation"
 import { MiniAppRpcs, type MiniAppWindowRequest } from "@ivin/contracts/mini-app"
-import { CommandNotFound, PluginRpcs } from "@ivin/contracts/plugin"
+import { CallFailed, callNotFound, PluginRpcs } from "@ivin/contracts/plugin"
 import { ProjectRpcs } from "@ivin/contracts/project"
 import { SessionRpcs } from "@ivin/contracts/session"
 import { TabRpcs } from "@ivin/contracts/tab"
@@ -228,7 +228,7 @@ test("a call of each group whose permission app.json does not declare is refused
           () => app.annotations.list(target),
           () => app.annotations.add(target, { kind: "k", data: null }),
           () => app.approvals.request("s", { title: "t", choices: [{ id: "a", label: "A" }] }),
-          () => app.commands.run("x"),
+          () => app.methods.call("x"),
         ]
         const refused: Array<{ code: number; message: string } | null> = []
         for (const call of calls) {
@@ -249,7 +249,7 @@ test("a call of each group whose permission app.json does not declare is refused
     'annotations.list needs "read" in permissions.annotations of app.json.',
     'annotations.add needs "write" in permissions.annotations of app.json.',
     'approvals.request needs "request" in permissions.approvals of app.json.',
-    'commands.run needs "run" in permissions.commands of app.json.',
+    'methods.call needs "call" in permissions.methods of app.json.',
   ])
 })
 
@@ -305,7 +305,7 @@ test("a declared command is listed while the mini-app is connected and ivin run 
         })
         yield* promise(() => until(() => (lists.at(-1)?.length === 1 ? true : undefined)))
         const answer = yield* client["plugin.run"]({
-          command: "app.demo.greet",
+          method: "app.demo.greet",
           args: { name: "Ada" },
         })
         return { lists, answer }
@@ -328,14 +328,15 @@ test("a command the mini-app does not answer fails after the timeout", async () 
         // The command appears once the connection is accepted.
         for (;;) {
           const outcome = yield* Effect.flip(run)
-          if (outcome._tag !== "CommandNotFound") return outcome
+          if (outcome.code !== "not_found") return outcome
           yield* Effect.sleep("20 millis")
         }
       }),
     ),
   )
   expect(failure).toMatchObject({
-    _tag: "CommandFailed",
+    _tag: "CallFailed",
+    code: "timed_out",
     reason: "The mini-app did not answer in 0.3 s.",
   })
 })
@@ -749,9 +750,9 @@ test("a session a mini-app creates with a first message shows in its project's t
   expect(result.messages).toEqual(["Summarise the logs"])
 })
 
-test("a mini-app runs a plugin's command, annotates its project and asks for an approval", async () => {
+test("a mini-app calls a plugin's method, which can fail with a code and details, annotates its project and asks for an approval", async () => {
   const world = newWorld({
-    permissions: { commands: ["run"], annotations: ["read", "write"], approvals: ["request"] },
+    permissions: { methods: ["call"], annotations: ["read", "write"], approvals: ["request"] },
   })
   const project = realFolder("ivin-ch-project-")
   const result = await withChannel(world, (client, env) =>
@@ -762,12 +763,24 @@ test("a mini-app runs a plugin's command, annotates its project and asks for an 
         const bridge = yield* PluginBridge
         bridge.connect({
           beforeSpawn: () => Effect.succeed({ env: {}, warnings: [] }),
-          runCommand: (command, args) => Effect.succeed({ ran: command, args }),
-          callTool: (command) => Effect.fail(new CommandNotFound({ command })),
-          listCommands: Effect.succeed([]),
+          callMethod: (id, args, caller) =>
+            id === "k8s.pods"
+              ? Effect.succeed({ ran: id, args, caller })
+              : Effect.fail(
+                  new CallFailed({
+                    id,
+                    code: "no_cluster",
+                    reason: "No cluster.",
+                    details: { tried: 2 },
+                  }),
+                ),
+          callTool: (id) => Effect.fail(callNotFound(id)),
+          listMethods: Effect.succeed([]),
         })
         const app = yield* connected(env)
-        const ran = yield* promise(() => app.commands.run("k8s.pods", { ns: "default" }))
+        const ran = yield* promise(() => app.methods.call("k8s.pods", { ns: "default" }))
+        const failed = yield* refusal(() => app.methods.call("k8s.nodes"))
+        const nameless = yield* refusal(() => app.methods.call(""))
         const target = { _tag: "project", projectPath: project } as const
         yield* promise(() => app.annotations.add(target, { kind: "note", data: { n: 1 } }))
         const mine = yield* promise(() => app.annotations.list(target))
@@ -780,11 +793,21 @@ test("a mini-app runs a plugin's command, annotates its project and asks for an 
         const outside = yield* refusal(() =>
           app.annotations.list({ _tag: "project", projectPath: "/elsewhere" }),
         )
-        return { ran, mine, choice, outside }
+        return { ran, failed, nameless, mine, choice, outside }
       }),
     ),
   )
-  expect(result.ran).toEqual({ ran: "k8s.pods", args: { ns: "default" } })
+  expect(result.ran).toEqual({
+    ran: "k8s.pods",
+    args: { ns: "default" },
+    caller: { kind: "miniApp", id: expect.stringMatching(/\/apps\/demo$/) },
+  })
+  expect(result.failed).toMatchObject({
+    message: "No cluster.",
+    methodCode: "no_cluster",
+    details: { tried: 2 },
+  })
+  expect(result.nameless).toMatchObject({ methodCode: "failed" })
   expect(result.mine.map(({ ns, kind, data }) => ({ ns, kind, data }))).toEqual([
     { ns: "app.demo", kind: "note", data: { n: 1 } },
   ])
@@ -807,39 +830,40 @@ test("a declared command with an input schema is an agent tool", async () => {
         yield* connected(env, async (app) => {
           app.onCommand("pods", (args) => ({ pods: [(args as { ns: string }).ns] }))
         })
-        const tools = yield* waitUntil(client["plugin.commands"]({}), (list) => list.length > 0)
+        const tools = yield* waitUntil(client["plugin.methods"]({}), (list) => list.length > 0)
         yield* client["project.open"]({ path: project })
         const { id } = yield* client["session.create"]({ projectPath: project })
         const answer = yield* client["plugin.callTool"]({
-          command: "app.demo.pods",
+          method: "app.demo.pods",
           args: { ns: "kube-system" },
           sessionId: id,
         })
-        const forGone = yield* client["plugin.commands"]({ sessionId: "gone" })
+        const forGone = yield* client["plugin.methods"]({ sessionId: "gone" })
         const fromGone = yield* client["plugin.callTool"]({
-          command: "app.demo.pods",
+          method: "app.demo.pods",
           args: { ns: "kube-system" },
           sessionId: "gone",
         }).pipe(Effect.flip)
         yield* client["project.close"]({ path: project })
-        const forClosed = yield* client["plugin.commands"]({ sessionId: id })
+        const forClosed = yield* client["plugin.methods"]({ sessionId: id })
         return { tools, answer, forGone, fromGone, forClosed }
       }),
     ),
   )
   expect(result.tools).toEqual([
     {
-      command: "app.demo.pods",
+      method: "app.demo.pods",
       plugin: "app.demo",
       description: "{ ns }",
-      input: { type: "object" },
+      args: { type: "object" },
+      agentTool: true,
     },
   ])
   expect(result.answer).toEqual({ pods: ["kube-system"] })
   expect(result.forGone).toEqual([])
   expect(result.forClosed).toEqual([])
   expect(result.fromGone).toMatchObject({
-    _tag: "CommandFailed",
+    _tag: "CallFailed",
     reason: "No session gone in an open project.",
   })
 })
@@ -935,9 +959,9 @@ test("cancelling a mini-app's tool call leaves the approval its handler asked fo
               settled.push({ choice, aborted: signal.aborted })
             })
           })
-          yield* waitUntil(client["plugin.commands"]({}), (list) => list.length > 0)
+          yield* waitUntil(client["plugin.methods"]({}), (list) => list.length > 0)
           const call = yield* client["plugin.callTool"]({
-            command: "app.demo.drop",
+            method: "app.demo.drop",
             args: {},
             sessionId: id,
           }).pipe(Effect.forkChild)

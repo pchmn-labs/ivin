@@ -20,7 +20,7 @@ const writeBuiltins = () => {
   })
   writeFiles(folder, {
     "ui.js": "export const activate = () => {}",
-    "server.mjs": `export const activate = (ctx) => ctx.commands.register("greeter.hi", () => "from the app")`,
+    "server.mjs": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => "from the app")`,
     "index.json": JSON.stringify([{ id: "greeter", manifest, ui: "ui.js", server: "server.mjs" }]),
   })
   return folder
@@ -61,8 +61,11 @@ test("a built-in plugin's server half runs in the plugin host, and a user plugin
       home,
       (client) =>
         until(
-          client["plugin.run"]({ command: "greeter.hi", args: null }).pipe(
-            Effect.catchTag("CommandNotFound", () => Effect.succeed(null)),
+          client["plugin.run"]({ method: "greeter.hi", args: null }).pipe(
+            Effect.catchIf(
+              (error) => error.code === "not_found",
+              () => Effect.succeed(null),
+            ),
           ),
           (value) => value !== null,
         ),
@@ -74,7 +77,7 @@ test("a built-in plugin's server half runs in the plugin host, and a user plugin
   const home = tempDir("home")
   writePlugin(home, "greeter", {
     "package.json": packageJson({ id: "greeter", server: "src/server.ts" }),
-    "src/server.ts": `export const activate = (ctx) => ctx.commands.register("greeter.hi", () => "from the user")`,
+    "src/server.ts": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => "from the user")`,
   })
   expect(await run(home)).toBe("from the user")
 })

@@ -1,9 +1,12 @@
+import type { MethodResult } from "@ivin/plugin-api/server"
 import { isNotLoggedIn, parseAuthStatus } from "../rules/auth-status.ts"
 import { classifyGhFailure, failureMessage } from "../rules/gh-failure.ts"
 import type { GithubState } from "./state.ts"
 
 // The accounts gh is logged in to, for the settings.
-export const listAccounts = async ({ ctx }: GithubState) => {
+export const listAccounts = async ({
+  ctx,
+}: GithubState): Promise<MethodResult<"github.accounts">> => {
   let result
   try {
     result = await ctx.exec("gh", ["auth", "status"])
@@ -19,7 +22,5 @@ export const listAccounts = async ({ ctx }: GithubState) => {
   if (accounts.length === 0 && !isNotLoggedIn(output)) {
     return { error: failureMessage(classifyGhFailure({ stderr: result.stderr })) }
   }
-  return {
-    accounts: accounts.map(({ host, login, active }) => ({ host, login, active })),
-  }
+  return { accounts }
 }

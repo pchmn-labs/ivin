@@ -1,10 +1,8 @@
-import type { Json } from "@ivin/plugin-api/server"
-import { projectPathArg } from "../rules/command-args.ts"
+import type { MethodArgs } from "@ivin/plugin-api/server"
 import { isRecord } from "../rules/is-record.ts"
 import { fresh, type GithubState } from "./state.ts"
 
 const ACCOUNT_SETTING = "ivin.githubUser"
-const LOGIN = /^[A-Za-z0-9_][\w.-]*$/
 
 const accountKey = (projectPath: string) => `account:${projectPath}`
 
@@ -33,12 +31,10 @@ export const readProjectAccount = async (
   return login
 }
 
-export const setProjectAccount = async (github: GithubState, args: Json) => {
-  const projectPath = projectPathArg(args)
-  const login = isRecord(args) ? args.login : undefined
-  if (login !== null && (typeof login !== "string" || !LOGIN.test(login))) {
-    throw new Error("The account must be a gh login or null.")
-  }
+export const setProjectAccount = async (
+  github: GithubState,
+  { projectPath, login }: MethodArgs<"github.setProjectAccount">,
+) => {
   await github.ctx.storage.set(accountKey(projectPath), { login })
   github.projectAccounts.set(projectPath, { value: login, at: Date.now() })
   return { login }

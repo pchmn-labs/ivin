@@ -1,27 +1,23 @@
-import type { CompletionLabel, IconName, Json, PrAnnotationData, Tone } from "@ivin/plugin-api/ui"
+import type {
+  CompletionLabel,
+  GithubListedReference,
+  GithubReferenceStatus,
+  IconName,
+  MethodResult,
+  Tone,
+} from "@ivin/plugin-api/ui"
 import { isRecord } from "./is-record.ts"
 import { labelColor } from "./label-color.ts"
 
-export type ReferenceState = "open" | "closed" | "merged"
-export type ReferenceKind = "issue" | "pr"
+export type ReferenceState = GithubListedReference["state"]
+export type ReferenceKind = GithubListedReference["kind"]
 
-export interface Reference {
-  readonly number: number
-  readonly title: string
-  readonly kind: ReferenceKind
-  readonly state: ReferenceState
-  // A closed issue GitHub marks "not planned", rather than completed.
-  readonly notPlanned: boolean
-  readonly draft: boolean
-  readonly updatedAt: string
-  readonly labels: ReadonlyArray<{ readonly name: string; readonly color: string }>
+export interface Reference extends GithubListedReference {
   // The `owner/name` it was listed from, which the UI adds.
   readonly repository?: string
   // An open pull request's, as the session card shows it, read after the list.
-  readonly status?: ReferenceStatus
+  readonly status?: GithubReferenceStatus
 }
-
-export type ReferenceStatus = Pick<PrAnnotationData, "checks" | "checkCounts" | "review" | "merge">
 
 export const REFERENCE_STATES: ReadonlyArray<ReferenceState> = ["open", "closed", "merged"]
 export const referenceFields = (kind: ReferenceKind) =>
@@ -84,13 +80,6 @@ export const readReferences = (output: string, kind: ReferenceKind): ReadonlyArr
     ]
   })
 }
-
-// Written out, since the optional fields keep a `Reference` from matching `Json`.
-export const referenceJson = ({ labels, status, ...reference }: Reference): Json => ({
-  ...reference,
-  labels: labels.map((label) => ({ ...label })),
-  ...(status !== undefined && { status: JSON.parse(JSON.stringify(status)) as Json }),
-})
 
 const labelsOf = (value: unknown): Reference["labels"] =>
   Array.isArray(value)
@@ -195,30 +184,20 @@ export type Listing =
     }
   | { readonly kind: "failed"; readonly failures: ReadonlyArray<ListingFailure> }
 
-export const readListing = (value: unknown): Listing => {
-  const entries = isRecord(value) && Array.isArray(value.repositories) ? value.repositories : []
-  const listed: Array<{ name: string; items: ReadonlyArray<Reference>; cut: unknown }> = []
-  const failures: Array<ListingFailure> = []
-  for (const entry of entries) {
-    if (!isRecord(entry) || typeof entry.name !== "string") continue
-    const name = entry.name
-    if (typeof entry.error === "string") failures.push({ name, message: entry.error })
-    else if (Array.isArray(entry.items)) {
-      const items = entry.items as ReadonlyArray<Reference>
-      listed.push({
-        name,
-        items: items.map((item) => ({ ...item, repository: name })),
-        cut: entry.cut,
-      })
-    }
-  }
+export const readListing = ({ repositories }: MethodResult<"github.references">): Listing => {
+  const listed = repositories.flatMap((entry) => ("items" in entry ? [entry] : []))
+  const failures = repositories.flatMap((entry) =>
+    "error" in entry ? [{ name: entry.name, message: entry.error }] : [],
+  )
   if (listed.length === 0)
     return failures.length === 0 ? { kind: "none" } : { kind: "failed", failures }
   return {
     kind: "listed",
-    items: byRecentUpdate(listed.flatMap((repository) => repository.items)),
+    items: byRecentUpdate(
+      listed.flatMap(({ name, items }) => items.map((item) => ({ ...item, repository: name }))),
+    ),
     cut: REFERENCE_STATES.filter((state) =>
-      listed.some((repository) => readStates(repository.cut).includes(state)),
+      listed.some((repository) => repository.cut.includes(state)),
     ),
     repositories: listed.map((repository) => repository.name),
     failures,

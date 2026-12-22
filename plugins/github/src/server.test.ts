@@ -562,14 +562,14 @@ test("the first tick after the window was hidden fetches only the PRs that are d
 test("a refresh fetches the session's PR at once, unless it was fetched less than 5 s ago", async () => {
   const plugin = await withCreatedPr({ replies: [[STATUS, view()]] })
   await plugin.tick(POLL)
-  await plugin.runCommand("github.refresh", { sessionId: "s1" })
+  await plugin.callMethod("github.refresh", { sessionId: "s1" })
   expect(fetches(plugin)).toBe(1)
   later(5_000)
-  await plugin.runCommand("github.refresh", { sessionId: "s1" })
+  await plugin.callMethod("github.refresh", { sessionId: "s1" })
   expect(fetches(plugin)).toBe(2)
-  await plugin.runCommand("github.refresh", { sessionId: "other" })
+  await plugin.callMethod("github.refresh", { sessionId: "other" })
   later(5_000)
-  await plugin.runCommand("github.refresh", null)
+  await plugin.callMethod("github.refresh", null)
   expect(fetches(plugin)).toBe(3)
 })
 
@@ -743,7 +743,7 @@ test("once GitHub's points run out, no status is read until they come back", asy
   })
   plugin.reply(STATUS, view())
   later(5_000)
-  await plugin.runCommand("github.refresh", { sessionId: "s1" })
+  await plugin.callMethod("github.refresh", { sessionId: "s1" })
   await tickFor(plugin, 19 * 60_000)
   expect(fetches(plugin)).toBe(1)
   await tickFor(plugin, 60_000)
@@ -864,13 +864,13 @@ test("a closed issue is never read again, and the window focus reads an open one
     "gh api repos/pchmn-labs/ivin/issues/12",
     issueReply({ state: "closed", state_reason: "completed" }),
   )
-  await plugin.runCommand("github.refresh")
+  await plugin.callMethod("github.refresh")
   expect(issueData(plugin)[0]).toMatchObject({ state: "completed" })
   const reads = () => plugin.calls.filter((c) => c.args[1]?.endsWith("/issues/12")).length
   const before = reads()
   later(60 * 60_000)
   await plugin.tick("github:sweep")
-  await plugin.runCommand("github.refresh")
+  await plugin.callMethod("github.refresh")
   expect(reads()).toBe(before)
 })
 
@@ -1049,10 +1049,10 @@ test("a reference to a number runs gh once while its answer is cached, for every
     ],
   ])
   const [first] = await Promise.all([
-    plugin.runCommand("github.reference", { sessionId: "s1", number: 45 }),
-    plugin.runCommand("github.reference", { sessionId: "s1", number: 45 }),
+    plugin.callMethod("github.reference", { sessionId: "s1", number: 45 }),
+    plugin.callMethod("github.reference", { sessionId: "s1", number: 45 }),
   ])
-  await plugin.runCommand("github.reference", { sessionId: "s2", number: 45 })
+  await plugin.callMethod("github.reference", { sessionId: "s2", number: 45 })
   expect(first).toMatchObject({ kind: "issue", state: "open", repo: "pchmn-labs/ivin" })
   expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(1)
 })
@@ -1071,13 +1071,13 @@ test("a pull request URL is read from its own repository and says whether it is 
     ["gh api repos/acme/widgets/issues/3", pull("acme/widgets", 3)],
   ])
   expect(
-    await plugin.runCommand("github.reference", {
+    await plugin.callMethod("github.reference", {
       sessionId: "s1",
       url: "https://github.com/pchmn-labs/ivin/pull/7",
     }),
   ).toMatchObject({ kind: "pr", number: 7, otherRepository: false })
   expect(
-    await plugin.runCommand("github.reference", {
+    await plugin.callMethod("github.reference", {
       sessionId: "s1",
       url: "https://github.com/Acme/Widgets/pull/3",
     }),
@@ -1088,8 +1088,8 @@ test("a number the repository does not have is null, and cached too", async () =
   const plugin = await referenceSession([
     ["gh api", { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }],
   ])
-  expect(await plugin.runCommand("github.reference", { sessionId: "s1", number: 9 })).toBeNull()
-  expect(await plugin.runCommand("github.reference", { sessionId: "s1", number: 9 })).toBeNull()
+  expect(await plugin.callMethod("github.reference", { sessionId: "s1", number: 9 })).toBeNull()
+  expect(await plugin.callMethod("github.reference", { sessionId: "s1", number: 9 })).toBeNull()
   expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(1)
 })
 
@@ -1098,10 +1098,10 @@ test("a failed lookup is not cached, so the next one runs gh again", async () =>
     ["gh api", { exitCode: 1, stderr: "error connecting to api.github.com" }],
   ])
   await expect(
-    plugin.runCommand("github.reference", { sessionId: "s1", number: 9 }),
+    plugin.callMethod("github.reference", { sessionId: "s1", number: 9 }),
   ).rejects.toThrow()
   await expect(
-    plugin.runCommand("github.reference", { sessionId: "s1", number: 9 }),
+    plugin.callMethod("github.reference", { sessionId: "s1", number: 9 }),
   ).rejects.toThrow()
   expect(plugin.calls.filter((c) => c.args[0] === "api")).toHaveLength(2)
 })
@@ -1132,7 +1132,7 @@ test("the references list every state of the repository's issues and pull reques
       ["gh pr list --repo pchmn-labs/ivin --state closed", prs],
     ],
   })
-  expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
+  expect(await plugin.callMethod("github.references", { sessionId: "s1" })).toEqual({
     repositories: [
       {
         name: "pchmn-labs/ivin",
@@ -1172,7 +1172,7 @@ test("the references list every state of the repository's issues and pull reques
       },
     ],
   })
-  await plugin.runCommand("github.references", { sessionId: "s1" })
+  await plugin.callMethod("github.references", { sessionId: "s1" })
   expect(plugin.calls.filter((c) => c.args.includes("list"))).toHaveLength(4)
 })
 
@@ -1181,7 +1181,7 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
     sessions: [makeSession("s1")],
     replies: [["gh repo view", { exitCode: 1, stderr: "none of the git remotes configured" }]],
   })
-  expect(await plugin.runCommand("github.references", { sessionId: "s1" })).toEqual({
+  expect(await plugin.callMethod("github.references", { sessionId: "s1" })).toEqual({
     repositories: [],
   })
   const other = await startPlugin({
@@ -1191,7 +1191,7 @@ test("a folder with no GitHub repository has no references, and a failed gh is a
       ["gh issue list", { exitCode: 1, stderr: "error connecting to api.github.com" }],
     ],
   })
-  expect(await other.runCommand("github.references", { sessionId: "s1" })).toEqual({
+  expect(await other.callMethod("github.references", { sessionId: "s1" })).toEqual({
     repositories: [{ name: "pchmn-labs/ivin", error: "GitHub could not be reached." }],
   })
 })
@@ -1205,7 +1205,7 @@ test("a failed repository lookup is not run again by the sweep for a few minutes
   await plugin.tick("github:sweep")
   await plugin.tick("github:sweep")
   expect(repoViews()).toBe(1)
-  await plugin.runCommand("github.references", { sessionId: "s1" }).catch(() => undefined)
+  await plugin.callMethod("github.references", { sessionId: "s1" }).catch(() => undefined)
   expect(repoViews()).toBe(2)
   later(5 * 60_000)
   await plugin.tick("github:sweep")
@@ -1258,7 +1258,7 @@ test("a session whose working folder is deleted still lists the references of th
     sessions: [makeSession("s1", { workingFolder: "/shop/wt", workingFolderDeleted: true })],
     replies: [REPO, ["gh issue list", "[]"], ["gh pr list", "[]"]],
   })
-  await plugin.runCommand("github.references", {
+  await plugin.callMethod("github.references", {
     sessionId: "s1",
     repositoryFolders: ["/shop/api"],
   })
@@ -1278,7 +1278,7 @@ test("gh lists the references in the folder the composer names", async () => {
     ],
     replies: [REPO, ["gh issue list", "[]"], ["gh pr list", "[]"]],
   })
-  await plugin.runCommand("github.references", {
+  await plugin.callMethod("github.references", {
     sessionId: "s1",
     repositoryFolders: ["/shop/api"],
   })
@@ -1310,7 +1310,7 @@ test("a workspace's references come from each project folder's repository once, 
       ["gh issue list --repo acme/web --state open", listed({ number: 3 })],
     ],
   })
-  const result = (await plugin.runCommand("github.references", {
+  const result = (await plugin.callMethod("github.references", {
     sessionId: "s1",
     repositoryFolders: ["/shop/api", "/shop/api-copy", "/shop/web", "/shop/notes", "/shop/docs"],
   })) as { repositories: ReadonlyArray<Record<string, unknown>> }
@@ -1361,7 +1361,7 @@ test("the open pull requests' statuses are read by number, in batches at once, a
       [`${GRAPHQL}\np26:`, answer(numbers.slice(25))],
     ],
   })
-  const result = (await plugin.runCommand("github.referenceStatuses", { sessionId: "s1" })) as {
+  const result = (await plugin.callMethod("github.referenceStatuses", { sessionId: "s1" })) as {
     statuses: ReadonlyArray<{ number: number; status: unknown }>
   }
   const graphql = plugin.calls.filter((call) => call.args[0] === "api")
@@ -1374,7 +1374,7 @@ test("the open pull requests' statuses are read by number, in batches at once, a
     number: 1,
     status: { review: "approved", merge: "ready" },
   })
-  await plugin.runCommand("github.referenceStatuses", { sessionId: "s1" })
+  await plugin.callMethod("github.referenceStatuses", { sessionId: "s1" })
   expect(plugin.calls.filter((call) => call.args[0] === "api")).toHaveLength(2)
 })
 
@@ -1433,4 +1433,14 @@ test("the status poll writes the issues the PR closes, and those its description
       "https://github.com/pchmn-labs/ivin/issues/8",
     ],
   })
+})
+
+test("a project's account that gh would read as an option is refused by the schema", async () => {
+  const plugin = await startPlugin()
+  const { login } = plugin.schemas.get("github.setProjectAccount")!.properties as {
+    login: { pattern: string }
+  }
+  const pattern = new RegExp(login.pattern, "u")
+  expect(pattern.test("ada-work")).toBe(true)
+  expect(pattern.test("--evil")).toBe(false)
 })

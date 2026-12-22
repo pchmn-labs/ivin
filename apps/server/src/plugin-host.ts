@@ -1,8 +1,13 @@
-import { PluginActivateFailed, PluginHandlerFailed, PluginHostRpcs } from "@ivin/contracts/plugin"
+import {
+  PluginActivateFailed,
+  type PluginHandlerFailed,
+  PluginHostRpcs,
+} from "@ivin/contracts/plugin"
 import { layerProtocolMessagePort } from "@ivin/state/rpc-server-protocol"
 import { Effect, Layer, Stream } from "effect"
 import { RpcServer } from "effect/rpc"
 import { makePluginWorkers } from "./modules/plugin/adapters/plugin-workers.ts"
+import { handlerFailed } from "./modules/plugin/rules/method-failure.ts"
 
 const send = process.send?.bind(process)
 if (send === undefined) throw new Error("The plugin host runs as a child of ivin's server.")
@@ -31,7 +36,7 @@ const handlers = PluginHostRpcs.toLayer(
     "pluginHost.dispatch": (dispatch) =>
       Effect.tryPromise({
         try: (signal) => workers.dispatch(dispatch, signal),
-        catch: (error) => new PluginHandlerFailed({ reason: reason(error) }),
+        catch: handlerFailed,
       }) as Effect.Effect<never, PluginHandlerFailed>,
   }),
 )

@@ -1,5 +1,5 @@
 import { Effect, PubSub, Stream } from "effect"
-import { CommandNotFound } from "@ivin/contracts/plugin"
+import { callNotFound } from "@ivin/contracts/plugin"
 import {
   MiniAppNotFound,
   MiniAppNotTrusted,
@@ -81,8 +81,7 @@ export const fakeMiniAppSlice = () => {
     "miniApp.appsFolder": () => Effect.succeed(null),
     "miniApp.commands": () => Stream.never,
     "miniApp.windowRequests": () => Stream.never,
-    "miniApp.runCommand": ({ command }: { command: string }) =>
-      Effect.fail(new CommandNotFound({ command })),
+    "miniApp.runCommand": ({ command }: { command: string }) => Effect.fail(callNotFound(command)),
     "miniApp.setTheme": () => Effect.void,
     "miniApp.start": ({
       appId,

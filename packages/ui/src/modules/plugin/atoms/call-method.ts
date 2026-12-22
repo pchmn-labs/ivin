@@ -4,30 +4,26 @@ import type { AtomRegistry } from "effect/reactivity"
 import type { Json } from "@ivin/plugin-api/ui"
 import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
 
-interface ServerCommandRun {
-  readonly command: string
+interface MethodCallRequest {
+  readonly method: string
   readonly args: Json
   readonly settle: (exit: Exit.Exit<Json, unknown>) => void
 }
 
-const runCommandAtom = serverRuntime.fn<ServerCommandRun>()(
-  Effect.fnUntraced(function* ({ command, args, settle }) {
+const callMethodAtom = serverRuntime.fn<MethodCallRequest>()(
+  Effect.fnUntraced(function* ({ method, args, settle }) {
     const client = yield* rpcClient(PluginRpcs)
-    yield* client["plugin.run"]({ command, args }).pipe(Effect.exit, Effect.map(settle))
+    yield* client["plugin.callMethod"]({ method, args }).pipe(Effect.exit, Effect.map(settle))
   }),
   { concurrent: true },
 )
 
-export const runServerCommand = (
-  registry: AtomRegistry.AtomRegistry,
-  command: string,
-  args: Json,
-) =>
+export const callMethod = (registry: AtomRegistry.AtomRegistry, method: string, args: Json) =>
   new Promise<Exit.Exit<Json, unknown>>((resolve) => {
-    // An atom nothing mounts is disposed at once, which would interrupt the command.
-    const unmount = registry.mount(runCommandAtom)
-    registry.set(runCommandAtom, {
-      command,
+    // An atom nothing mounts is disposed at once, which would interrupt the call.
+    const unmount = registry.mount(callMethodAtom)
+    registry.set(callMethodAtom, {
+      method,
       args,
       settle: (exit) => {
         unmount()

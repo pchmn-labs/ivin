@@ -12,9 +12,10 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const SITE_PLUGIN = `export const activate = (ctx) => {
   const settled = []
-  ctx.commands.register(
+  ctx.methods.register(
     "visit",
-    async ({ host }, { sessionId, signal }) => {
+    { description: "Visits a site", agentTool: true, args: { type: "object", properties: { host: { type: "string" } } } },
+    async ({ host }, { caller: { sessionId }, signal }) => {
       const choice = await ctx.approvals.request(sessionId, {
         title: "Allow the agent on " + host + "?",
         detail: "It can read and act on its pages.",
@@ -28,10 +29,9 @@ const SITE_PLUGIN = `export const activate = (ctx) => {
       settled.push({ host, choice, aborted: signal.aborted })
       return { sessionId, choice }
     },
-    { description: "Visits a site", input: { type: "object", properties: { host: { type: "string" } } } },
   )
-  ctx.commands.register("plain", () => "plain")
-  ctx.commands.register("settled", () => settled)
+  ctx.methods.register("plain", { args: { type: "object" } }, () => "plain")
+  ctx.methods.register("settled", {}, () => settled)
 }`
 
 const writeSitePlugin = () => {
@@ -44,8 +44,8 @@ const writeSitePlugin = () => {
 }
 
 const untilRegistered = (client: Client) =>
-  until(client["plugin.commands"]({}), (commands) =>
-    ["site.visit", "site.plain"].every((id) => commands.some(({ command }) => command === id)),
+  until(client["plugin.methods"]({}), (methods) =>
+    ["site.visit", "site.plain"].every((id) => methods.some(({ method }) => method === id)),
   )
 
 const approvalsOf = (client: Client, sessionId: string, count: number) =>
@@ -56,12 +56,12 @@ const approvalsOf = (client: Client, sessionId: string, count: number) =>
 
 const settledOf = (client: Client, count: number) =>
   until(
-    client["plugin.run"]({ command: "site.settled", args: null }),
+    client["plugin.run"]({ method: "site.settled", args: null }),
     (settled) => Array.isArray(settled) && settled.length >= count,
   )
 
 const visit = (client: Client, sessionId: string, host: string) =>
-  client["plugin.callTool"]({ command: "site.visit", args: { host }, sessionId }).pipe(
+  client["plugin.callTool"]({ method: "site.visit", args: { host }, sessionId }).pipe(
     Effect.forkChild,
   )
 
@@ -80,29 +80,32 @@ const startTurn = (client: Client) =>
     return session.id
   })
 
-test("an agent tool is listed with its input schema, gives the agent an MCP server, and runs only as a tool when it has one", async () => {
+test("an agent tool is listed with its schema and gives the agent an MCP server, and a method with a schema that is no agent tool is not offered to the agent", async () => {
   const starts: StartInput[] = []
   const outcome = await withPluginServer(
     writeSitePlugin(),
     (client) =>
       Effect.gen(function* () {
-        const commands = yield* untilRegistered(client)
+        const methods = yield* untilRegistered(client)
         const sessionId = yield* startTurn(client)
         const plain = yield* client["plugin.callTool"]({
-          command: "site.plain",
+          method: "site.plain",
           args: null,
           sessionId,
         }).pipe(Effect.flip)
-        return { commands, plain, sessionId }
+        return { methods, plain, sessionId }
       }),
     { scripted: { starts }, turns: [[running]] },
   )
-  expect(outcome.commands.find(({ command }) => command === "site.visit")).toMatchObject({
+  expect(outcome.methods.find(({ method }) => method === "site.visit")).toMatchObject({
     description: "Visits a site",
-    input: { type: "object" },
+    args: { type: "object" },
+    agentTool: true,
   })
-  expect(outcome.commands.find(({ command }) => command === "site.plain")?.input).toBeUndefined()
-  expect(outcome.plain._tag).toBe("CommandNotFound")
+  expect(outcome.methods.find(({ method }) => method === "site.plain")).toMatchObject({
+    agentTool: false,
+  })
+  expect(outcome.plain.code).toBe("not_found")
   expect(starts[0]?.mcpServers).toEqual([
     expect.objectContaining({
       name: "ivin",
@@ -130,7 +133,7 @@ test("an approval a tool asks for waits in the transcript and resolves with the 
         yield* untilRegistered(client)
         const sessionId = yield* startTurn(client)
         const call = yield* client["plugin.callTool"]({
-          command: "site.visit",
+          method: "site.visit",
           args: { host: "example.com" },
           sessionId,
         }).pipe(Effect.forkChild)
@@ -166,7 +169,7 @@ test("an approval still open when the turn ends resolves with no choice", async 
         yield* untilRegistered(client)
         const sessionId = yield* startTurn(client)
         const call = yield* client["plugin.callTool"]({
-          command: "site.visit",
+          method: "site.visit",
           args: { host: "example.com" },
           sessionId,
         }).pipe(Effect.forkChild)
@@ -187,7 +190,7 @@ test("a deny choice is recorded as denied, whatever allow the answer says", asyn
         yield* untilRegistered(client)
         const sessionId = yield* startTurn(client)
         const call = yield* client["plugin.callTool"]({
-          command: "site.visit",
+          method: "site.visit",
           args: { host: "example.com" },
           sessionId,
         }).pipe(Effect.forkChild)

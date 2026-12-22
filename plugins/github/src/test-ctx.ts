@@ -4,7 +4,10 @@ import type {
   ExecOptions,
   ExecResult,
   Json,
+  MethodParameters,
+  MethodResult,
   PluginEvents,
+  PluginMethods,
   ServerContext,
   Session,
   SpawnPatch,
@@ -69,7 +72,8 @@ export const fakeCtx = (start: Start = {}) => {
       harness: "claude"
     }) => SpawnPatch | Promise<SpawnPatch | void> | void
   > = []
-  const commands = new Map<string, Parameters<ServerContext["commands"]["register"]>[1]>()
+  const methods = new Map<string, Parameters<ServerContext["methods"]["register"]>[2]>()
+  const schemas = new Map<string, { readonly [key: string]: Json }>()
   const polls = new Map<string, Poll>()
   const storage = new Map<string, Json>(Object.entries(start.storage ?? {}))
   const annotations: Annotation[] = []
@@ -152,14 +156,13 @@ export const fakeCtx = (start: Start = {}) => {
       get: async (key) => storage.get(key),
       set: async (key, value) => void storage.set(key, JSON.parse(JSON.stringify(value)) as Json),
     },
-    commands: {
-      register: (id, handler) => {
-        commands.set(id, handler)
-        return () => {
-          if (commands.get(id) === handler) commands.delete(id)
-        }
+    methods: {
+      register: (name, { args }, handler) => {
+        if (args !== undefined) schemas.set(`github.${name}`, args)
+        methods.set(`github.${name}`, handler as never)
+        return () => void methods.delete(`github.${name}`)
       },
-      run: async () => null as never,
+      call: async () => null as never,
     },
     approvals: { request: async () => null },
     settings: { get: async () => undefined, set: async () => {} },
@@ -255,6 +258,7 @@ export const fakeCtx = (start: Start = {}) => {
       fullEvents.set(id, { ...base, ...(full ?? event) } as unknown as TranscriptEvent)
       send("transcript.event", { session, event: shown as unknown as TranscriptEvent })
     },
+    schemas,
     pollKeys: () => [...polls.entries()].filter(([, p]) => !p.stopped).map(([key]) => key),
     pollStopped: (key: string) => polls.get(key)?.stopped ?? true,
     pollEvery: (key: string) => getPoll(key).every,
@@ -264,8 +268,11 @@ export const fakeCtx = (start: Start = {}) => {
       const next = await poll.fn()
       if (next !== undefined && next !== null) poll.every = next.every
     },
-    runCommand: async (id: string, args: Json = null) =>
-      commands.get(id)!(args, { sessionId: null, signal: new AbortController().signal }),
+    callMethod: async <K extends keyof PluginMethods>(id: K, ...[args]: MethodParameters<K>) =>
+      (await methods.get(id)!((args ?? null) as Json, {
+        caller: { kind: "window" },
+        signal: new AbortController().signal,
+      })) as MethodResult<K>,
     beforeSpawn: async (sessionId: string) => {
       const patches = await Promise.all(
         spawns.map((handler) => Promise.resolve(handler({ sessionId, harness: "claude" }))),

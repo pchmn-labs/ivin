@@ -26,7 +26,7 @@ export interface PluginHostTimings {
   readonly activateLimit: Duration.Input
   // How long a worker asked to stop may take before the host process is killed, or the built-in plugins' worker abandoned.
   readonly stopLimit: Duration.Input
-  // For a command a plugin runs and for a `ctx.fetch`.
+  // For a method a plugin, the window, a mini-app or the CLI calls and for a `ctx.fetch`.
   readonly callLimit: Duration.Input
   // Reloads after which a group's idle worker is replaced: each one leaves an old module in its memory.
   readonly maxReloads: number

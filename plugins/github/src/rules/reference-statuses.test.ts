@@ -2,10 +2,9 @@ import { expect, test } from "vitest"
 import { referencePills } from "./reference-pills.ts"
 import {
   batches,
-  prStatusJson,
   prStatusQuery,
   readPrStatuses,
-  readStatusList,
+  statusesByKey,
   withStatuses,
 } from "./reference-statuses.ts"
 import { readReferences, referenceLook } from "./references.ts"
@@ -60,8 +59,10 @@ test("an open pull request gets its checks, review and merge; a draft shows only
     }),
   )
   const [open, draft, merged] = withStatuses(
-    list,
-    readStatusList({ statuses: statuses.map(prStatusJson) }),
+    list.map((reference) => ({ ...reference, repository: "acme/web" })),
+    statusesByKey({
+      statuses: statuses.map((status) => ({ repository: "acme/web", ...status })),
+    }),
   )
   expect(referencePills(open!).map((pill) => pill.text)).toEqual([
     "1 failing · 2 passed",

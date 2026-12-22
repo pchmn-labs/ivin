@@ -1,3 +1,4 @@
+import { MethodError, type Json } from "@ivin/plugin-api/server"
 import { expect, test } from "vitest"
 import { makePluginContext } from "./plugin-context.ts"
 
@@ -37,32 +38,87 @@ test("disposing twice runs the disposers once", () => {
   expect(runs).toBe(1)
 })
 
-test("a server command id with no dot is registered and run under the plugin's id, a dotted one as given", async () => {
-  const announced: unknown[] = []
-  const { ctx, dispatch } = makePluginContext(
-    (method, args) => {
-      announced.push({ method, args })
-      return Promise.resolve(null)
-    },
-    "",
-    "copilot",
+const methodContext = () => {
+  const calls: Array<{ method: string; args: unknown }> = []
+  const context = makePluginContext((method, args) => {
+    calls.push({ method, args })
+    return Promise.resolve(null)
+  })
+  const run = (name: string, args: Json) =>
+    context.dispatch("method", { name, args, caller: { kind: "window" }, call: null })
+  return { ...context, calls, run }
+}
+
+const numberArgs = {
+  type: "object",
+  properties: { issue: { type: "object", properties: { number: { type: "integer" } } } },
+  required: ["issue"],
+}
+
+test("a method is registered by its short name and called by its full id", async () => {
+  const { ctx, calls, run } = methodContext()
+  ctx.methods.register("status", {}, (_args, { caller }) => caller.kind)
+  await ctx.methods.call("copilot.status")
+
+  expect(calls).toEqual([
+    { method: "methods.register", args: { name: "status", description: null, agentTool: false } },
+    { method: "methods.call", args: { method: "copilot.status", args: null } },
+  ])
+  expect(await run("status", null)).toBe("window")
+})
+
+test("a name with a dot, an agent tool with no schema and a schema that is not one are refused", () => {
+  const { ctx, calls } = methodContext()
+  expect(() => ctx.methods.register("github.refresh", {}, () => null)).toThrow("github.refresh")
+  expect(() => ctx.methods.register("tool", { agentTool: true } as never, () => null)).toThrow(
+    "needs args",
   )
-  ctx.commands.register("status", () => "short")
-  ctx.commands.register("copilot.refresh", () => "full")
+  expect(() => ctx.methods.register("bad", { args: { type: "nope" } }, () => null)).toThrow(
+    "the method bad",
+  )
+  expect(calls).toEqual([])
+})
 
-  expect(announced).toEqual([
-    { method: "commands.register", args: { command: "copilot.status", description: null } },
-    { method: "commands.register", args: { command: "copilot.refresh", description: null } },
-  ])
-  expect(await dispatch("command", { command: "copilot.status", args: null })).toBe("short")
-  expect(await dispatch("command", { command: "copilot.refresh", args: null })).toBe("full")
+test("wrong arguments fail with invalid_args naming the field, and the handler does not run", async () => {
+  const { ctx, run } = methodContext()
+  let runs = 0
+  ctx.methods.register("read", { args: numberArgs }, () => void (runs += 1))
+  await expect(run("read", { issue: { number: "4" } })).rejects.toMatchObject({
+    code: "invalid_args",
+    details: { fields: [{ field: "issue.number", message: "must be integer" }] },
+  })
+  expect(runs).toBe(0)
+  await run("read", { issue: { number: 4 } })
+  expect(runs).toBe(1)
+})
 
-  await ctx.commands.run("status")
-  await ctx.commands.run("github.refresh")
-  expect(announced.slice(2)).toEqual([
-    { method: "commands.run", args: { command: "copilot.status", args: null } },
-    { method: "commands.run", args: { command: "github.refresh", args: null } },
-  ])
+test("a call with no arguments gives an object to a method whose schema takes one", async () => {
+  const { ctx, run } = methodContext()
+  ctx.methods.register("list", { args: { type: "object" } }, (args) => args)
+  ctx.methods.register("any", {}, (args) => args)
+  expect(await run("list", null)).toEqual({})
+  expect(await run("any", null)).toBeNull()
+})
+
+test("a handler fails with its own code and details, and with failed when it throws ivin's code or a plain error", async () => {
+  const { ctx, run } = methodContext()
+  const throwing = (name: string, error: Error) =>
+    ctx.methods.register(name, {}, () => Promise.reject(error))
+  throwing("own", new MethodError("rate_limited", "Wait.", { seconds: 30 }))
+  throwing("ivins", new MethodError("not_found", "No such pod."))
+  throwing("number", new MethodError(42 as never, "exit 42"))
+  throwing("plain", new Error("boom"))
+  await expect(run("own", null)).rejects.toMatchObject({
+    code: "rate_limited",
+    message: "Wait.",
+    details: { seconds: 30 },
+  })
+  await expect(run("ivins", null)).rejects.toMatchObject({
+    code: "failed",
+    message: "No such pod.",
+  })
+  await expect(run("number", null)).rejects.toMatchObject({ code: "failed", message: "exit 42" })
+  await expect(run("plain", null)).rejects.toMatchObject({ code: "failed", message: "boom" })
 })
 
 const eventContext = () => {

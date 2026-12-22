@@ -1,8 +1,8 @@
-import type { PluginCommand } from "./plugin.ts"
+import type { PluginMethod } from "./plugin.ts"
 
 const MAX_NAME = 64
 
-// The tools `ivin mcp` serves itself, on every session; no plugin command takes their names.
+// The tools `ivin mcp` serves itself, on every session; no plugin's method takes their names.
 export const builtInAgentTools = [
   "link",
   "rename_session",
@@ -11,18 +11,18 @@ export const builtInAgentTools = [
   "send_to_session",
 ] as const
 
-// MCP tool names allow letters, digits, `_` and `-`, up to 64 characters; a command id has dots.
-const baseName = (command: string) => command.replaceAll(/[^A-Za-z0-9_-]/g, "_").slice(0, MAX_NAME)
+// MCP tool names allow letters, digits, `_` and `-`, up to 64 characters; a method id has a dot.
+const baseName = (method: string) => method.replaceAll(/[^A-Za-z0-9_-]/g, "_").slice(0, MAX_NAME)
 
-// The agent tools by the MCP name `ivin mcp` gives them; a name two commands share gets a number, in command order.
-export const agentToolNames = (commands: ReadonlyArray<PluginCommand>) => {
-  const byName = new Map<string, PluginCommand>()
+// The agent tools by the MCP name `ivin mcp` gives them; a name two methods share gets a number, in method order.
+export const agentToolNames = (methods: ReadonlyArray<PluginMethod>) => {
+  const byName = new Map<string, PluginMethod>()
   const taken = (name: string) => byName.has(name) || builtInAgentTools.some((b) => b === name)
-  const tools = commands
-    .filter(({ input }) => input !== undefined)
-    .toSorted((a, b) => (a.command < b.command ? -1 : a.command > b.command ? 1 : 0))
+  const tools = methods
+    .filter(({ agentTool }) => agentTool)
+    .toSorted((a, b) => (a.method < b.method ? -1 : a.method > b.method ? 1 : 0))
   for (const tool of tools) {
-    const base = baseName(tool.command)
+    const base = baseName(tool.method)
     let name = base
     for (let n = 2; taken(name); n += 1) name = `${base.slice(0, MAX_NAME - `_${n}`.length)}_${n}`
     byName.set(name, tool)

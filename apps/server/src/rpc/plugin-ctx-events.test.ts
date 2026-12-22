@@ -15,7 +15,7 @@ test("a server half hears of a session's creation and of each event of its trans
   const seen = []
   ctx.events.on("session.created", () => seen.push("created"))
   ctx.events.on("transcript.event", ({ event }) => seen.push(event.type))
-  ctx.commands.register("listener.seen", () => seen)
+  ctx.methods.register("seen", {}, () => seen)
 }`,
   })
   const seen = await withPluginServer(
@@ -26,7 +26,7 @@ test("a server half hears of a session's creation and of each event of its trans
         const session = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "hi" })
         return yield* until(
-          client["plugin.run"]({ command: "listener.seen", args: null }).pipe(
+          client["plugin.run"]({ method: "listener.seen", args: null }).pipe(
             Effect.orElseSucceed(() => [] as unknown),
           ),
           (value) => Array.isArray(value) && value.includes("tool_result"),
@@ -70,8 +70,8 @@ test("a server half gets a tool call's long input and output shortened on the wa
       seen.push({ type: "result", outputLength: event.output.length, outputSize: event.outputSize })
     }
   })
-  ctx.commands.register("listener.seen", () => seen)
-  ctx.commands.register("listener.full", async () => {
+  ctx.methods.register("seen", {}, () => seen)
+  ctx.methods.register("full", {}, async () => {
     if (resultId === null) return null
     const event = await ctx.transcript.getEvent(resultId)
     return typeof event?.output === "string" ? event.output.length : null
@@ -88,7 +88,7 @@ test("a server half gets a tool call's long input and output shortened on the wa
         const session = yield* client["session.create"]({ projectPath: "/p" })
         yield* client["session.sendMessage"]({ sessionId: session.id, messageId: "m1", text: "hi" })
         const seen = yield* until(
-          client["plugin.run"]({ command: "listener.seen", args: null }).pipe(
+          client["plugin.run"]({ method: "listener.seen", args: null }).pipe(
             Effect.orElseSucceed(() => [] as unknown),
           ),
           (value) =>
@@ -96,7 +96,7 @@ test("a server half gets a tool call's long input and output shortened on the wa
             value.some((event) => (event as { type: string }).type === "result"),
         )
         const fullOutputLength = yield* until(
-          client["plugin.run"]({ command: "listener.full", args: null }).pipe(
+          client["plugin.run"]({ method: "listener.full", args: null }).pipe(
             Effect.orElseSucceed(() => null),
           ),
           (value) => typeof value === "number",

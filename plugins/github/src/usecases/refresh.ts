@@ -1,14 +1,11 @@
-import type { Json } from "@ivin/plugin-api/server"
 import { prUrlOf, sessionTarget } from "../rules/session-annotations.ts"
-import { sessionIdArg } from "../rules/command-args.ts"
 import { openIssueUrls, refreshIssues } from "./refresh-issues.ts"
 import type { GithubState } from "./state.ts"
 import { REFRESH_AFTER, refreshPrs } from "./watch-prs.ts"
 
 // Reads again the pull requests and issues of one session, or of every session.
-export const refresh = async (github: GithubState, args: Json) => {
+export const refresh = async (github: GithubState, sessionId: string | null) => {
   const { ctx } = github
-  const sessionId = sessionIdArg(args)
   if (sessionId === null) {
     await Promise.all([
       refreshPrs(github, github.watched.keys()),

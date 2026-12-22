@@ -82,12 +82,9 @@ export const miniAppCommandsAtom = serverRuntime.atom(
           args: null,
           ...(projectPath !== undefined && { projectPath }),
         }).pipe(
-          Effect.catchTags({
-            CommandFailed: (error) =>
-              Effect.sync(() => notify({ message: miniAppCommandFailure(title, error) })),
-            CommandNotFound: (error) =>
-              Effect.sync(() => notify({ message: miniAppCommandFailure(title, error) })),
-          }),
+          Effect.catchTag("CallFailed", (error) =>
+            Effect.sync(() => notify({ message: miniAppCommandFailure(title, error) })),
+          ),
           Effect.catchCause(() =>
             Effect.sync(() =>
               notify({ message: `${title} failed: ivin's server did not answer.` }),

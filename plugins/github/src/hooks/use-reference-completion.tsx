@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import {
   ErrorMessage,
-  useRunServerCommand,
+  useCallMethod,
   type CompletionFilter,
   type CompletionSourceProps,
+  type GithubReferenceStatus,
   type MessageFieldCompletion,
 } from "@ivin/plugin-api/ui"
 import {
@@ -20,10 +21,9 @@ import {
   type Listing,
   type Reference,
   type ReferenceState,
-  type ReferenceStatus,
 } from "../rules/references.ts"
 import { referencePills } from "../rules/reference-pills.ts"
-import { readStatusList, withStatuses } from "../rules/reference-statuses.ts"
+import { statusesByKey, withStatuses } from "../rules/reference-statuses.ts"
 
 const STATE_OPTIONS: ReadonlyArray<{ id: ReferenceState; label: string }> = [
   { id: "open", label: "Open" },
@@ -61,11 +61,11 @@ export function useReferenceCompletion({
   sessionId,
   repositoryFolders,
 }: CompletionSourceProps): MessageFieldCompletion | undefined {
-  const run = useRunServerCommand()
-  // The host returns a new `run` on each render; the effect must not fire again for it.
-  const latestRun = useRef(run)
+  const call = useCallMethod()
+  // The host returns a new `call` on each render; the effect must not fire again for it.
+  const latestCall = useRef(call)
   useEffect(() => {
-    latestRun.current = run
+    latestCall.current = call
   })
   const folders = repositoryFolders.join("\0")
   const states = useSyncExternalStore(subscribe, () => chosenStates)
@@ -75,13 +75,13 @@ export function useReferenceCompletion({
   // Kept across a re-read of the list, so that its pills do not blink out while they are read again.
   const lastStatuses = useRef<{
     folders: string
-    byKey: ReadonlyMap<string, ReferenceStatus>
+    byKey: ReadonlyMap<string, GithubReferenceStatus>
   }>({ folders, byKey: new Map() })
 
   useEffect(() => {
     let current = true
     const args = { sessionId, repositoryFolders: [...repositoryFolders] }
-    void latestRun.current("github.references", args).then((result) => {
+    void latestCall.current("github.references", args).then((result) => {
       if (!current) return
       const read: Listing =
         "failure" in result
@@ -96,9 +96,9 @@ export function useReferenceCompletion({
           : read,
       )
       if (read.kind !== "listed") return
-      void latestRun.current("github.referenceStatuses", args).then((statuses) => {
+      void latestCall.current("github.referenceStatuses", args).then((statuses) => {
         if (!current || "failure" in statuses) return
-        const byKey = readStatusList(statuses.value)
+        const byKey = statusesByKey(statuses.value)
         lastStatuses.current = { folders, byKey }
         setListing((shown) =>
           shown.kind === "listed" ? { ...shown, items: withStatuses(shown.items, byKey) } : shown,

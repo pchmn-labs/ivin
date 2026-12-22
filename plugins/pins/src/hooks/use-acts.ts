@@ -1,9 +1,17 @@
 import { useEffect } from "react"
-import { useJumpToItem, useRunServerCommand, type Json, type TextRange } from "@ivin/plugin-api/ui"
+import {
+  useCallMethod,
+  useJumpToItem,
+  type MethodParameters,
+  type PluginMethods,
+  type TextRange,
+} from "@ivin/plugin-api/ui"
 import type { Pin } from "../rules/pins.ts"
 
+type PinMethod = Extract<keyof PluginMethods, `pins.${string}`>
+
 export interface Acts {
-  readonly run: (command: string, args: Json) => Promise<void>
+  readonly run: <K extends PinMethod>(method: K, ...args: MethodParameters<K>) => Promise<void>
   readonly jump: (sessionId: string, pin: Pin) => Promise<string | undefined>
 }
 
@@ -19,12 +27,12 @@ export const currentActs = (): Acts => {
 export const lastJumpedPin = (sessionId: string) => lastJumped.get(sessionId)
 
 export const useProvideActs = () => {
-  const runServerCommand = useRunServerCommand()
+  const call = useCallMethod()
   const jumpToItem = useJumpToItem()
   useEffect(() => {
     current = {
-      run: async (command, args) => {
-        const result = await runServerCommand(command, args)
+      run: async (method, ...args) => {
+        const result = await call(method, ...args)
         if ("failure" in result) throw new Error(result.failure)
       },
       jump: async (sessionId, pin) => {

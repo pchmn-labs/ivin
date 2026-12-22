@@ -79,8 +79,18 @@ const line = (message: object) => `${JSON.stringify({ jsonrpc: "2.0", ...message
 export const resultLine = (id: RequestId, result: unknown) =>
   line({ id, result: result === undefined ? null : result })
 
-export const errorLine = (id: RequestId | null, code: number, message: string) =>
-  line({ id, error: { code, message } })
+// What a failed `methods.call` adds to its error: the channel's own codes are numbers.
+export interface MethodFailureData {
+  readonly code: string
+  readonly details?: unknown
+}
+
+export const errorLine = (
+  id: RequestId | null,
+  code: number,
+  message: string,
+  data?: MethodFailureData,
+) => line({ id, error: { code, message, ...(data !== undefined && { data }) } })
 
 export const requestLine = (id: RequestId, method: string, params: unknown) =>
   line({ id, method, params })
@@ -108,7 +118,7 @@ const PERMISSION_OF = new Map<string, MiniAppPermission>([
   ["annotations.add", "annotations.write"],
   ["annotations.remove", "annotations.write"],
   ["approvals.request", "approvals.request"],
-  ["commands.run", "commands.run"],
+  ["methods.call", "methods.call"],
 ])
 
 // The events `events.subscribe` takes, sent as notifications of the same name.
@@ -129,7 +139,12 @@ export const EVENT_PERMISSION = new Map<string, MiniAppPermission>([
 
 export type CallCheck =
   | { readonly kind: "allowed" }
-  | { readonly kind: "refused"; readonly code: number; readonly message: string }
+  | {
+      readonly kind: "refused"
+      readonly code: number
+      readonly message: string
+      readonly data?: MethodFailureData
+    }
 
 const permissionName = (permission: MiniAppPermission) => {
   const [group, call] = permission.split(".")
@@ -180,6 +195,7 @@ export const checkChannelCall = (
       kind: "refused",
       code: ErrorCode.notPermitted,
       message: `${method} needs ${permissionName(permission)} of app.json.`,
+      ...(method === "methods.call" && { data: { code: "not_permitted" } }),
     }
   }
   return { kind: "allowed" }

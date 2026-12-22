@@ -9,7 +9,7 @@ A plugin is a folder in `~/.ivin/plugins/<folder>/`. ivin compiles it when it lo
 
 ## Before you start
 
-Run `ivin plugin spec --json` first. It reads the running app and prints the plugins with their state, description and folder; every slot, the app's and those active plugins declare, with the type of its props, its comment and the contributions the window shows in it (their `id` is what `replaces` takes, such as `tool-calls/default` or `default-sidebar/sidebar.body`; `contributions` is null while no window is connected); the server halves' commands; and the paths of the `@ivin/plugin-api` declaration files. `--slots` prints only the slots, `--plugin <id>` only what concerns one plugin.
+Run `ivin plugin spec --json` first. It reads the running app and prints the plugins with their state, description and folder; every slot, the app's and those active plugins declare, with the type of its props, its comment and the contributions the window shows in it (their `id` is what `replaces` takes, such as `tool-calls/default` or `default-sidebar/sidebar.body`; `contributions` is null while no window is connected); the plugins' methods; and the paths of the `@ivin/plugin-api` declaration files. `--slots` prints only the slots, `--plugin <id>` only what concerns one plugin.
 
 When a plugin listed there already does what the user asks or most of it, change that plugin instead of writing a new one: edit a user plugin in its folder, and copy an external plugin into `~/.ivin/plugins/` first (see "A plugin from a git repository").
 
@@ -20,7 +20,7 @@ When a plugin listed there already does what the user asks or most of it, change
 3. `ivin plugin check <id>` prints the type errors, `file(line,column): error TSxxxx: message`, and exits 1 when there is one. A type error does not stop the plugin from loading, so run it after each edit.
 4. `ivin plugin logs <id>` prints what the plugin logged: its `console` output, an error it threw, a compile error, a line per reload with its type errors. Oldest first, each with its time.
 5. `ivin plugin reload <id>` forces a reload when you need one without an edit. `ivin plugin list` shows each half as `active`, `failed`, `disabled` (ivin stopped it for blocking the plugin host) or `none`, and a server half's worker: `builtin`, `shared`, or `quarantine:<id>`, a worker of its own where a user or project plugin runs for 10 minutes after its latest edit or reload, or after it blocked or stopped the shared worker. It ends with the projects the plugin is on in: `ivin plugin disable <id> --project <path>` and `ivin plugin enable <id> --project <path>` change them for a built-in or user plugin, and a project plugin is on in the projects that ship it.
-6. `ivin run <command> --args '<json>'` runs a server half's command and prints its result: test the server half with it, without the window.
+6. `ivin run <method> --args '<json>'` calls a plugin's method and prints its result: test the server half with it, without the window.
 
 Every command takes `--json`. A failed compile keeps the previous version running: read the log to see why the new one did not load.
 
@@ -71,7 +71,7 @@ export const activate = defineUi((ctx) => {
 - `ctx.commands.register(id, { title, run?, hideInPalette?, choices? })`: the command palette (⇧⌘P) lists it under the plugin's name while it has a handler, unless `hideInPalette` is true. Without `run`, a component runs it with `useCommandHandler`. `choices` returns `{ placeholder, items: [{ id, label, detail?, current? }], pick(id) }`, or null to leave it out of the palette, which then lists the items in place of running it.
 - `ctx.transcript.addFilter(item => "show" | "hide" | "fold")`: decides how the transcript draws each item, and returns a function that removes the filter. It must be pure and synchronous, since it runs on every item each time the list changes. A hidden item is not drawn; a folded one shows as a one-line row the user opens. With several filters, `hide` wins over `fold`, and `fold` over `show`. A filter that throws is turned off and its error goes to `ivin plugin logs <id>`.
 - `ctx.keybindings.add({ key, command, when? })`, `ctx.notify({ kind?, message, action? })`, `ctx.fileIcons.add(row => node | null)`, `ctx.editorExtensions.add(extension)` (build it from `@ivin/plugin-api/editor`), `ctx.fileUrl(path)` for an `<img>` of a file of the plugin's folder.
-- Hooks, imported from `@ivin/plugin-api/ui` and called in components: `useSession`, `useSessions`, `useProjects`, `useTabs`, `useAnnotations`, `useUsage`, `useDraft`, `useSendMessage`, `useOpenFile`, `useOpenView`, `useRunServerCommand` (runs a server half's command) and the others its types list. Read the declarations rather than guessing a name: they are in the folder the plugin's `tsconfig.json` maps `@ivin/plugin-api/*` to, where `ui.ts` lists what a UI half imports, `host-context.ts` says what each hook does, `components/` holds the components and `types.ts` `Session` and the other shapes.
+- Hooks, imported from `@ivin/plugin-api/ui` and called in components: `useSession`, `useSessions`, `useProjects`, `useTabs`, `useAnnotations`, `useUsage`, `useDraft`, `useSendMessage`, `useOpenFile`, `useOpenView`, `useCallMethod` (calls a plugin's method) and the others its types list. Read the declarations rather than guessing a name: they are in the folder the plugin's `tsconfig.json` maps `@ivin/plugin-api/*` to, where `ui.ts` lists what a UI half imports, `host-context.ts` says what each hook does, `components/` holds the components and `types.ts` `Session` and the other shapes.
 - Components such as `Button` and `Slot` also come from `@ivin/plugin-api/ui`; `HostComponents` in `components/host-components.ts` lists them all.
 
 A throw while rendering is contained to the plugin's slot; an error in an event handler goes to `ivin plugin logs <id>`.
@@ -162,20 +162,57 @@ export const activate = defineServer((ctx) => {
 });
 ```
 
-It runs in the plugin host, a process of its own: a plugin that loops, crashes or passes 512 MB of heap takes its worker down, not ivin, and ivin restarts the worker without it (`ivin plugin list` shows it as `disabled`). `console` output and errors go to `ivin plugin logs <id>`. `ctx.commands.register("status", handler)` registers `<id>.status`, the id the UI half passes to `useRunServerCommand()` and `ivin run` takes; an id with a dot is kept as given. `ctx.signal` aborts when the plugin is deactivated, which a reload does before the new version's `activate` runs: anything started outside `ctx` (a timer, a socket) keeps running until you stop it on `abort`. Read the declarations in `@ivin/plugin-api/server` for the rest of `ctx`.
+It runs in the plugin host, a process of its own: a plugin that loops, crashes or passes 512 MB of heap takes its worker down, not ivin, and ivin restarts the worker without it (`ivin plugin list` shows it as `disabled`). `console` output and errors go to `ivin plugin logs <id>`. `ctx.signal` aborts when the plugin is deactivated, which a reload does before the new version's `activate` runs: anything started outside `ctx` (a timer, a socket) keeps running until you stop it on `abort`. Read the declarations in `@ivin/plugin-api/server` for the rest of `ctx`.
 
-Another plugin runs a server command with `ctx.commands.run(id, args)`. Give `register` a third argument, `{ description }`, that says what the command takes and returns: `ivin plugin commands` lists each registered command with its plugin and description. Read that list before writing what a built-in plugin already does. A description reads like `{ projectPath }. Returns { login }.`. To call GitHub, run `gh` as the project's account, as the `github` plugin does: `github.projectAccount` with `{ projectPath }` returns the login, `gh auth token --user <login>` its token, and `GH_TOKEN` in `ctx.exec`'s `env` makes `gh` use it.
+### Methods
 
-To give the agent a tool, add `input`, the JSON schema of the arguments, to that third argument: the command becomes an agent tool, which ivin serves to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's second argument, `{ sessionId, signal }`, names the session whose agent called it; `signal` aborts when the agent cancels the call or its `ivin mcp` closes: stop what the handler started on `abort`, since its result reaches no one. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
+A method is a function the server half offers to the UI half, other plugins, mini-apps, `ivin run` and the agent:
 
 ```ts
-ctx.commands.register(
+ctx.methods.register(
+  "status",
+  {
+    description: "Returns { state }.",
+    args: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  async (args, { caller }) => ({ state: "ready" }),
+);
+```
+
+- ivin registers it as `<id>.status`, the id every caller gives, your own plugin included. A name with a dot is refused.
+- `args` is the JSON Schema (draft 2020-12) of the arguments. ivin checks them before each call, so the handler does not. Without `args`, the handler gets any JSON; a call with no arguments gives null, or `{}` when the schema's `type` is `object`.
+- `caller` says who called: `{ kind: "plugin", id }`, `{ kind: "miniApp", id }`, `{ kind: "window" }`, `{ kind: "cli", sessionId }` (null outside a session) or `{ kind: "agent", sessionId }`.
+- `ivin plugin methods` lists every method with its description and schema. Read that list before writing what a built-in plugin already does.
+
+The server half calls a method with `await ctx.methods.call("github.reference", { sessionId, number })`, which rejects with a `MethodError` (`code`, `message`, `details`). A component calls it with `const call = useCallMethod()`, whose promise gives `{ value }` or `{ failure, code, details }`, where `failure` is a text to show. The codes are `not_found` (the plugin is missing, off or failed: handle it, since plugins declare no dependency on each other), `invalid_args`, `not_permitted`, `timed_out`, `failed`, or one of the method's own: throw `new MethodError("rate_limited", "Wait 30 s.", { seconds: 30 })`, imported from `@ivin/plugin-api/server`. A handler that throws anything else, or one of ivin's codes, fails with `failed`.
+
+`PluginMethods` types the arguments and the result of the built-in plugins' methods, so `ivin plugin check` reports a wrong argument. Type your own by augmenting it, and name the method to type its handler; ivin does not check the result:
+
+```ts
+declare module "@ivin/plugin-api/server" {
+  interface PluginMethods {
+    "my-plugin.status": { readonly args: { readonly id: string }; readonly result: { readonly state: string } };
+  }
+}
+ctx.methods.register<"my-plugin.status">("status", options, ({ id }) => ({ state: id }));
+```
+
+To call GitHub, run `gh` as the project's account, as the `github` plugin does: `github.projectAccount` with `{ projectPath }` returns the login, `gh auth token --user <login>` its token, and `GH_TOKEN` in `ctx.exec`'s `env` makes `gh` use it.
+
+To give the agent a tool, add `agentTool: true`, which needs `args`: ivin serves the method to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's `signal` aborts when the agent cancels the call or its `ivin mcp` closes: stop what the handler started on `abort`, since its result reaches no one. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
+
+```ts
+ctx.methods.register(
   "lookup",
-  async (args, { sessionId }) => {
-    // `input` tells the agent the shape, but `args` is still any JSON.
-    const query = typeof args === "object" && args !== null && "query" in args ? args.query : null;
-    if (typeof query !== "string" || sessionId === null) return "Give a query.";
-    const choice = await ctx.approvals.request(sessionId, {
+  {
+    description: "Looks a word up.",
+    args: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+    agentTool: true,
+  },
+  async (args, { caller }) => {
+    if (caller.kind !== "agent") return "Only an agent can ask.";
+    const { query } = args as { query: string };
+    const choice = await ctx.approvals.request(caller.sessionId, {
       title: `Look up ${query}?`,
       choices: [
         { id: "once", label: "Allow" },
@@ -183,10 +220,6 @@ ctx.commands.register(
       ],
     });
     return choice === "once" ? `Results for ${query}` : "The user denied it.";
-  },
-  {
-    description: "Looks a word up. { query }.",
-    input: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
   },
 );
 ```

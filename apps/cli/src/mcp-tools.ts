@@ -1,5 +1,5 @@
 import { agentToolNames } from "@ivin/contracts/agent-tool"
-import type { PluginCommand } from "@ivin/contracts/plugin"
+import type { PluginMethod } from "@ivin/contracts/plugin"
 
 export interface McpTool {
   readonly name: string
@@ -11,17 +11,17 @@ export type McpContent =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "image"; readonly data: string; readonly mimeType: string }
 
-// The agent tools by MCP name, each with the command it runs.
-export const toolsOf = (commands: ReadonlyArray<PluginCommand>) =>
+// The agent tools by MCP name, each with the method it calls.
+export const toolsOf = (methods: ReadonlyArray<PluginMethod>) =>
   new Map(
-    [...agentToolNames(commands)].map(([name, { command, plugin, description, input }]) => [
+    [...agentToolNames(methods)].map(([name, { method, plugin, description, args }]) => [
       name,
       {
-        command,
+        method,
         tool: {
           name,
-          description: description ?? `The ${plugin} plugin's ${command}.`,
-          inputSchema: input,
+          description: description ?? `The ${plugin} plugin's ${method}.`,
+          inputSchema: args,
         },
       },
     ]),

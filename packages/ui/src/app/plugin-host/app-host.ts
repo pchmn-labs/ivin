@@ -2,8 +2,8 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { Cause, Exit } from "effect"
 import { useCallback, useContext } from "react"
 import type { UiHost } from "@ivin/plugin-api/ui"
-import { runServerCommand } from "../../modules/plugin/atoms/run-command.ts"
-import { commandFailureMessage } from "../../modules/plugin/rules/command-failure.ts"
+import { callMethod } from "../../modules/plugin/atoms/call-method.ts"
+import { methodFailure } from "../../modules/plugin/rules/method-failure.ts"
 import { projectsAtom } from "../../modules/project/atoms/list-projects.ts"
 import { useCommandHandler } from "../../modules/command/hooks/use-command-handler.ts"
 import { runCommand } from "../../modules/command/atoms/run-command.ts"
@@ -15,15 +15,15 @@ import { useWebPageState } from "../../modules/web-page/hooks/use-web-page-state
 // Top-level named hooks so React Compiler infers and memoizes their return values.
 const useProjects: UiHost["useProjects"] = () => useAtomValue(projectsAtom.value)
 
-const useRunServerCommand: UiHost["useRunServerCommand"] = () => {
+const useCallMethod: UiHost["useCallMethod"] = () => {
   const registry = useContext(RegistryContext)
   // Plugins put it in effect dependencies: a new function on each render reruns their gh calls in a loop.
-  return useCallback<ReturnType<UiHost["useRunServerCommand"]>>(
-    async (command, args = null) => {
-      const exit = await runServerCommand(registry, command, args)
+  return useCallback<ReturnType<UiHost["useCallMethod"]>>(
+    async (method, ...[args]) => {
+      const exit = await callMethod(registry, method, args ?? null)
       return Exit.isSuccess(exit)
         ? { value: exit.value as never }
-        : { failure: commandFailureMessage(Cause.squash(exit.cause), command) }
+        : methodFailure(Cause.squash(exit.cause), method)
     },
     [registry],
   )
@@ -40,7 +40,7 @@ const useWebPageAgent: UiHost["useWebPageAgent"] = (pageKey) =>
 
 export const appHost = {
   useProjects,
-  useRunServerCommand,
+  useCallMethod,
   useCommandHandler,
   useKeyHint,
   useRunCommand,

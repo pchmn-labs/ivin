@@ -1,8 +1,8 @@
 import { lazy } from "react"
-import { defineUi, type TranscriptMessage } from "@ivin/plugin-api/ui"
+import { defineUi, type PinData, type TranscriptMessage } from "@ivin/plugin-api/ui"
 import { currentActs } from "./hooks/use-acts.ts"
 import { usePins } from "./hooks/use-pins.ts"
-import { excerptOf, partsOf, pinArgs, wholePin, type PinData } from "./rules/pins.ts"
+import { excerptOf, partsOf, wholePin } from "./rules/pins.ts"
 import { MarkCard } from "./ui/mark-card.tsx"
 import { PinsOverlay } from "./ui/pins-overlay.tsx"
 
@@ -27,7 +27,7 @@ export const activate = defineUi((ctx) => {
     pressed: { title: "Unpin", icon: "pin-fill" },
     usePressed: ({ sessionId, item }) => wholePin(usePins(sessionId), item.id) !== undefined,
     run: (message) =>
-      currentActs().run("pins.toggle", pinArgs(message.sessionId, [wholeOf(message)])),
+      currentActs().run("pins.toggle", { sessionId: message.sessionId, pins: [wholeOf(message)] }),
   })
   ctx.transcriptActions.add({
     on: "selection",
@@ -44,19 +44,16 @@ export const activate = defineUi((ctx) => {
       // The pinned part then shows as pinned, not as selected.
       document.getSelection()?.removeAllRanges()
       const at = Date.now()
-      await currentActs().run(
-        "pins.add",
-        pinArgs(
-          sessionId,
-          parts.map(({ itemId, position, role, start, end, text }) => ({
-            itemId,
-            position,
-            role,
-            at,
-            range: { start, end, text },
-          })),
-        ),
-      )
+      await currentActs().run("pins.add", {
+        sessionId,
+        pins: parts.map(({ itemId, position, role, start, end, text }) => ({
+          itemId,
+          position,
+          role,
+          at,
+          range: { start, end, text },
+        })),
+      })
     },
   })
 

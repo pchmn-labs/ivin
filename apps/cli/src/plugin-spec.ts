@@ -1,5 +1,4 @@
 import type {
-  PluginCommand,
   PluginSpec,
   PluginSpecSlot,
   PluginStatus,
@@ -9,6 +8,7 @@ import { Effect } from "effect"
 import { CommandFailed, type Command } from "./command.ts"
 import { Server } from "./connection.ts"
 import { oneLine } from "./one-line.ts"
+import { methodText } from "./plugin-methods.ts"
 
 // With `plugin`: its own slots with every contribution, and the other slots it adds to with its contributions only.
 export const scopeSpec = (spec: PluginSpec, plugin: string | null): PluginSpec => {
@@ -22,7 +22,7 @@ export const scopeSpec = (spec: PluginSpec, plugin: string | null): PluginSpec =
     ...spec,
     plugins: spec.plugins.filter(({ id }) => id === plugin),
     slots,
-    commands: spec.commands.filter((command) => command.plugin === plugin),
+    methods: spec.methods.filter((method) => method.plugin === plugin),
   }
 }
 
@@ -53,9 +53,6 @@ const slotText = ({ name, plugin, props, doc, contributions }: PluginSpecSlot) =
       : contributions.map((contribution) => `  + ${contributionText(contribution)}`)),
   ].join("\n")
 
-const commandText = ({ command, plugin, description }: PluginCommand) =>
-  `${command}  (${plugin})\n  ${description ?? "no description"}`
-
 const section = (title: string, items: ReadonlyArray<string>, empty: string) =>
   `${title}\n${items.length === 0 ? `  ${empty}` : items.map((item) => `  ${indent(item, "  ")}`).join("\n")}`
 
@@ -75,9 +72,9 @@ export const specText = (spec: PluginSpec, slotsOnly: boolean) =>
         section("Plugins", spec.plugins.map(pluginText), "No plugin."),
         slotsText(spec),
         section(
-          "Server commands",
-          spec.commands.map(commandText),
-          "No command registered, or the plugin host is not running.",
+          "Methods",
+          spec.methods.map(methodText),
+          "No method registered, or the plugin host is not running.",
         ),
         spec.types === null
           ? "Types\n  The server runs without plugins."
@@ -91,10 +88,10 @@ export const specText = (spec: PluginSpec, slotsOnly: boolean) =>
 export const pluginSpec: Command = {
   name: "plugin spec",
   summary:
-    "Print what a plugin can build on in the running app: plugins, slots with their props and contributions, server commands, API type files",
+    "Print what a plugin can build on in the running app: plugins, slots with their props and contributions, methods, API type files",
   usage: "ivin plugin spec [--slots] [--plugin <id>]",
   description:
-    "Prints the plugins with their state, description and folder; every slot, the app's and those active plugins declare, with the type of its props, its comment and the contributions the window shows in it (`id`, plugin, `order`, `tool`, `replaces`), which `replaces` takes; the commands the server halves registered; and the paths of the `@ivin/plugin-api` declaration files to read for hooks and components. Contributions are unknown while no window is connected (null in --json). --slots prints only the slots. --plugin keeps that plugin, its commands, its own slots and the slots it adds to.",
+    "Prints the plugins with their state, description and folder; every slot, the app's and those active plugins declare, with the type of its props, its comment and the contributions the window shows in it (`id`, plugin, `order`, `tool`, `replaces`), which `replaces` takes; the methods the server halves registered; and the paths of the `@ivin/plugin-api` declaration files to read for hooks and components. Contributions are unknown while no window is connected (null in --json). --slots prints only the slots. --plugin keeps that plugin, its methods, its own slots and the slots it adds to.",
   options: {
     slots: { type: "boolean", description: "Print only the slots" },
     plugin: { type: "string", value: "id", description: "Keep only what concerns this plugin" },

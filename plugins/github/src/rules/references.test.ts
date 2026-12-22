@@ -66,8 +66,8 @@ test("several repositories list as one, newest first, each item knowing its repo
   const item = (number: number, updatedAt: string) => ({
     number,
     title: "",
-    kind: "issue",
-    state: "open",
+    kind: "issue" as const,
+    state: "open" as const,
     notPlanned: false,
     draft: false,
     updatedAt,

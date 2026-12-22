@@ -12,7 +12,7 @@ const writeSitePlugin = () => {
   const home = tempDir("home")
   writePlugin(home, "site", {
     "package.json": packageJson({ id: "site", server: "src/server.ts" }),
-    "src/server.ts": `export const activate = (ctx) => ctx.commands.register("visit", () => "visited", { input: { type: "object" } })`,
+    "src/server.ts": `export const activate = (ctx) => ctx.methods.register("visit", { agentTool: true, args: { type: "object" } }, () => "visited")`,
   })
   return home
 }
@@ -25,13 +25,16 @@ const onlyIn = (client: Client) =>
   )
 
 const toolsOf = (client: Client, sessionId: string) =>
-  client["plugin.commands"]({ sessionId }).pipe(
-    Effect.map((commands) => commands.map(({ command }) => command)),
+  client["plugin.methods"]({ sessionId }).pipe(
+    Effect.map((methods) => methods.map(({ method }) => method)),
   )
 
 const visit = (client: Client, sessionId: string) =>
-  client["plugin.callTool"]({ command: "site.visit", args: {}, sessionId }).pipe(
-    Effect.catchTag("CommandNotFound", () => Effect.succeed("not found")),
+  client["plugin.callTool"]({ method: "site.visit", args: {}, sessionId }).pipe(
+    Effect.catchIf(
+      (error) => error.code === "not_found",
+      () => Effect.succeed("not found"),
+    ),
   )
 
 test("a plugin turned off in one project keeps its agent tools only in the others, and is off once no project is left", async () => {
@@ -43,8 +46,8 @@ test("a plugin turned off in one project keeps its agent tools only in the other
       Effect.gen(function* () {
         yield* client["project.open"]({ path: a })
         yield* client["project.open"]({ path: b })
-        yield* until(client["plugin.commands"]({}), (commands) =>
-          commands.some(({ command }) => command === "site.visit"),
+        yield* until(client["plugin.methods"]({}), (methods) =>
+          methods.some(({ method }) => method === "site.visit"),
         )
         const inA = yield* client["session.create"]({ projectPath: a })
         const inB = yield* client["session.create"]({ projectPath: b })
@@ -94,7 +97,7 @@ test("a trusted project plugin is on only in the project that ships it, takes no
   const [shipping, other] = [tempDir("shipping"), tempDir("other")]
   writeFiles(join(shipping, ".ivin", "plugins", "mine"), {
     "package.json": packageJson({ id: "mine", server: "src/server.ts" }),
-    "src/server.ts": `export const activate = (ctx) => ctx.commands.register("mine.hi", () => "hi")`,
+    "src/server.ts": `export const activate = (ctx) => ctx.methods.register("hi", {}, () => "hi")`,
   })
   const outcome = await withPluginServer(
     home,

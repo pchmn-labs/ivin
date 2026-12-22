@@ -1,7 +1,4 @@
-import type { CommandFailed, CommandNotFound } from "@ivin/contracts/plugin"
+import type { CallFailed } from "@ivin/contracts/plugin"
 
-export const miniAppCommandFailure = (
-  title: string,
-  error: CommandFailed | CommandNotFound,
-): string =>
-  `${title} failed: ${error._tag === "CommandFailed" ? error.reason : "it is no longer running"}`
+export const miniAppCommandFailure = (title: string, { code, reason }: CallFailed): string =>
+  `${title} failed: ${code === "not_found" ? "it is no longer running" : reason}`

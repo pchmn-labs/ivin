@@ -50,6 +50,7 @@ export const pluginApiFiles = (toolsFolder: string | undefined): PluginApiFiles 
     hostContext: file("host-context"),
     server: file("server"),
     types: file("types"),
+    methods: file("methods"),
   }
 }
 

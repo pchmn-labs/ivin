@@ -9,6 +9,7 @@ import type {
 import { Effect, Queue } from "effect"
 import { Worker } from "node:worker_threads"
 import { makeRunningBuffer, readRunning } from "../../../plugin-running.ts"
+import { errorOf, type Failure } from "../rules/method-failure.ts"
 
 // A worker past it ends with ERR_WORKER_OUT_OF_MEMORY, which reaches the server as a stopped worker.
 const HEAP_LIMIT_MB = 512
@@ -27,6 +28,8 @@ interface GroupWorker {
   readonly requests: Map<number, Waiting>
   // The plugins activated, or being activated, in it: the worker ends with the last one.
   readonly active: Set<string>
+  // The plugins ever activated in it: a call in the name of any other comes from code posting past `ctx`.
+  readonly hosted: Set<string>
   // False while the worker loads its own modules, before it reads its first message.
   ready: boolean
   stopRequested: boolean
@@ -92,6 +95,7 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
       running,
       requests: new Map(),
       active: new Set(),
+      hosted: new Set(),
       ready: false,
       stopRequested: false,
     }
@@ -105,6 +109,16 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
             Queue.offer(logs, { id: message["id"] as string, line: message["line"] as string }),
           )
         case "call": {
+          if (!entry.hosted.has(message["id"] as string)) {
+            return worker.postMessage({
+              type: "reply",
+              reply: {
+                callId: message["callId"],
+                failure: { message: "This worker does not run that plugin." },
+                value: null,
+              },
+            })
+          }
           lastCallId += 1
           callers.set(lastCallId, { from: entry, callId: message["callId"] as number })
           return void Effect.runSync(
@@ -115,7 +129,7 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
           const waiting = entry.requests.get(message["requestId"] as number)
           entry.requests.delete(message["requestId"] as number)
           if (message["ok"] === true) waiting?.resolve(message["value"])
-          else waiting?.reject(new Error(message["reason"] as string))
+          else waiting?.reject(errorOf(message as unknown as Failure))
         }
       }
     })
@@ -163,6 +177,7 @@ export const makePluginWorkers = (workerFile: URL | string, heapLimitMb = HEAP_L
       groupOf.set(plugin.id, plugin.group)
       const entry = workers.get(plugin.group) ?? start(plugin.group)
       entry.active.add(plugin.id)
+      entry.hosted.add(plugin.id)
       return request(
         entry,
         { type: "activate", id: plugin.id, file: plugin.file, dataDir: plugin.dataDir },

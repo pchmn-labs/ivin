@@ -1,19 +1,26 @@
 import { expect, test } from "vitest"
 import { contentOf, instructionsOf, toolsOf } from "./mcp-tools.ts"
 
-test("only the commands with an input schema become tools, named as MCP allows", () => {
+test("only the methods marked as agent tools become tools, named as MCP allows", () => {
   const tools = toolsOf([
     {
-      command: "browser.click",
+      method: "browser.click",
       plugin: "browser",
       description: "Clicks",
-      input: { type: "object" },
+      args: { type: "object" },
+      agentTool: true,
     },
-    { command: "browser.reload", plugin: "browser", description: null },
+    {
+      method: "browser.reload",
+      plugin: "browser",
+      description: null,
+      args: { type: "object" },
+      agentTool: false,
+    },
   ])
   expect([...tools.keys()]).toEqual(["browser_click"])
   expect(tools.get("browser_click")).toEqual({
-    command: "browser.click",
+    method: "browser.click",
     tool: { name: "browser_click", description: "Clicks", inputSchema: { type: "object" } },
   })
 })

@@ -108,7 +108,7 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 - `transcript: ["read"]`: `transcript.getEvent(id)` and `transcript.event`.
 - `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`, on targets of the mini-app's project; `["read"]` also gives the `annotation.` events.
 - `approvals: ["request"]`: `approvals.request(sessionId, { title, detail?, choices })`, shown in the session's transcript while its turn runs; it resolves with null when the turn ends first or, asked from an agent tool's handler, when the agent cancels that call.
-- `commands: ["run"]`: `commands.run(id, args?)` runs a plugin's or a mini-app's command; the window's own commands are not reachable.
+- `methods: ["call"]`: `methods.call(id, args?)` calls a plugin's method (`ivin plugin methods` lists them) or runs a mini-app's command; the window's own commands are not reachable.
 - No permission: `onThemeChanged(handler)` gives ivin's theme (`tokens` of `--iv-*`, `surface`, `colorScheme`) now and at each change; the default template's page applies it with `style.setProperty`; a `--bare` page does not.
 
 `events.on(name, handler)` listens to an event and returns a function that stops the handler, which receives one object:
@@ -133,7 +133,7 @@ Every call and event covers the mini-app's project only. A handler without its p
 A command `{ id, title }` in `commands` (an `id` of letters, digits, `-` and `_`) becomes the ivin command `app.<folder name>.<id>` while the mini-app is connected: the palette lists it and `ivin run app.<folder>.<id> [--args '<json>']` runs it. Answer it with `onCommand(id, handler)`, whose handler gets `(args, { signal })`; ivin fails it after 10 seconds without an answer. With `description` and `input` (the JSON schema of its arguments) it is also a tool of the agent of each session in the run's project, every open project's for a `background` user mini-app, with no time limit; `signal` aborts when the agent cancels the call. A tool, a hook or an event answers only while the mini-app runs: make one that must always answer `background`.
 
 - Outside ivin `insideIvin` is false, no handler is called and each call rejects with an `IvinError` of code `-32010`: the mini-app still runs under `node scripts/start.mjs`.
-- `IvinError.code`: `-32003` a permission `app.json` does not list, `-32001` a wrong token.
+- `IvinError.code`: `-32003` a permission `app.json` does not list, `-32001` a wrong token. When `methods.call` failed, `methodCode` says why (`not_found`, `invalid_args`, `not_permitted`, `timed_out`, `failed` or a code of the method's own) and `details` holds the method's JSON details.
 - Edit mode reloads `server/app.ts` on each request: keep the `connectToIvin()` result on `globalThis`, as the template does, so a reload never opens a second connection, and call `onCommand` at each load, outside that guard, so an edited handler replaces the old one. In edit mode the connection opens with the first `/api` request, so the commands show once the page has loaded.
 
 ## Native modules

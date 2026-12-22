@@ -1,7 +1,5 @@
-import type { Json, Session } from "@ivin/plugin-api/server"
+import type { MethodArgs, MethodResult, Session } from "@ivin/plugin-api/server"
 import { GhError, issuesDisabled, referencesFailure, type GhFailure } from "../rules/gh-failure.ts"
-import { sessionIdArg } from "../rules/command-args.ts"
-import { isRecord } from "../rules/is-record.ts"
 import {
   byRecentUpdate,
   cutStates,
@@ -9,7 +7,6 @@ import {
   REFERENCE_LISTS,
   REFERENCES_LIMIT,
   referenceFields,
-  referenceJson,
   type Reference,
   type ReferenceKind,
 } from "../rules/references.ts"
@@ -17,6 +14,8 @@ import { gh, repoOf } from "./gh.ts"
 import { fresh, type GithubState } from "./state.ts"
 
 export const REFERENCES_FOR = 2 * 60_000
+
+type RepositoriesArgs = MethodArgs<"github.references">
 
 type FolderRepository =
   | { readonly session: Session; readonly repo: string }
@@ -53,20 +52,16 @@ export const readReferenceList = async (
 // No `repositoryFolders`: gh runs in the working folder.
 const referencesSessions = async (
   github: GithubState,
-  args: Json,
+  { sessionId, repositoryFolders = [] }: RepositoriesArgs,
 ): Promise<ReadonlyArray<Session>> => {
-  const sessionId = sessionIdArg(args)
-  const session = sessionId === null ? undefined : await github.ctx.sessions.get(sessionId)
-  if (session === undefined) throw new Error("A session id is required.")
-  const folders = isRecord(args) ? args.repositoryFolders : undefined
-  if (!Array.isArray(folders) || folders.length === 0) return [session]
-  return folders
-    .filter((folder): folder is string => typeof folder === "string" && folder.startsWith("/"))
-    .map((folder) => ({ ...session, workingFolder: folder }))
+  const session = await github.ctx.sessions.get(sessionId)
+  if (session === undefined) throw new Error("No session has this id.")
+  if (repositoryFolders.length === 0) return [session]
+  return repositoryFolders.map((folder) => ({ ...session, workingFolder: folder }))
 }
 
 // Two folders can share a remote; a failed `gh repo view` is named after its folder.
-export const repositoriesOf = async (github: GithubState, args: Json) => {
+export const repositoriesOf = async (github: GithubState, args: RepositoriesArgs) => {
   const read = await Promise.all(
     (await referencesSessions(github, args)).map(
       async (session): Promise<FolderRepository | null> => {
@@ -92,7 +87,10 @@ export const repositoriesOf = async (github: GithubState, args: Json) => {
 }
 
 // The repositories' latest issues and pull requests in every state, for the composer's `#`.
-export const listReferences = async (github: GithubState, args: Json) => {
+export const listReferences = async (
+  github: GithubState,
+  args: RepositoriesArgs,
+): Promise<MethodResult<"github.references">> => {
   const repositories = await repositoriesOf(github, args)
   const read = await Promise.all(
     repositories.map(async (entry) => {
@@ -106,7 +104,7 @@ export const listReferences = async (github: GithubState, args: Json) => {
         )
         return {
           name: entry.repo,
-          items: byRecentUpdate(lists.flatMap((list) => list.items)).map(referenceJson),
+          items: byRecentUpdate(lists.flatMap((list) => list.items)),
           cut: [...cutStates(lists)],
         }
       } catch (error) {

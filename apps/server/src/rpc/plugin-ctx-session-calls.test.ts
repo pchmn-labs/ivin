@@ -10,10 +10,10 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const PLUGIN = `export const activate = (ctx) => {
   const attempt = (call) => call.then(() => "done", (error) => error.message)
-  ctx.commands.register("caller.send", ({ id, text }) => ctx.sessions.send(id, text).then((s) => s.id))
-  ctx.commands.register("caller.create", ({ projectPath, text }) =>
+  ctx.methods.register("send", {}, ({ id, text }) => ctx.sessions.send(id, text).then((s) => s.id))
+  ctx.methods.register("create", {}, ({ projectPath, text }) =>
     ctx.sessions.create({ projectPath, text }).then((s) => s.id))
-  ctx.commands.register("caller.tryCreate", ({ projectPath }) =>
+  ctx.methods.register("tryCreate", {}, ({ projectPath }) =>
     attempt(ctx.sessions.create({ projectPath })))
 }`
 
@@ -31,12 +31,11 @@ const writeCaller = (sessions?: string[]) => {
 }
 
 const registered = (client: Client) =>
-  until(client["plugin.commands"]({}), (commands) =>
-    commands.some(({ command }) => command === "caller.create"),
+  until(client["plugin.methods"]({}), (methods) =>
+    methods.some(({ method }) => method === "caller.create"),
   )
 
-const run = (client: Client, command: string, args: object) =>
-  client["plugin.run"]({ command, args })
+const run = (client: Client, method: string, args: object) => client["plugin.run"]({ method, args })
 
 const userMessages = (client: Client, sessionId: string) =>
   itemsOf(client, sessionId).pipe(

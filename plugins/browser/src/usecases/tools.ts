@@ -1,4 +1,10 @@
-import type { AgentToolResult, Json } from "@ivin/plugin-api/server"
+import type {
+  Json,
+  MethodArgs,
+  MethodCaller,
+  MethodResult,
+  PluginMethods,
+} from "@ivin/plugin-api/server"
 import { pageKeyOfParams } from "../rules/page-key.ts"
 import { pageIdOfKey } from "../rules/site.ts"
 import { ensureSiteAllowed } from "./allow-site.ts"
@@ -10,47 +16,35 @@ import {
 } from "./pages.ts"
 import { allowedHostsFor, type BrowserState } from "./state.ts"
 
-type Args = Readonly<Record<string, Json>>
+type BrowserMethod = Extract<keyof PluginMethods, `browser.${string}`>
+type ShortName = BrowserMethod extends `browser.${infer Name}` ? Name : never
 
-const argsOf = (value: Json): Args =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Args) : {}
-
-const requireSession = (sessionId: string | null): string => {
+const sessionOf = (caller: MethodCaller): string => {
+  const sessionId = caller.kind === "agent" || caller.kind === "cli" ? caller.sessionId : null
   if (sessionId === null) throw new Error("Browser tools require a session.")
   return sessionId
-}
-
-const requireString = (args: Args, name: string): string => {
-  const value = args[name]
-  if (typeof value !== "string" || value === "") {
-    throw new Error(`Missing required string argument "${name}".`)
-  }
-  return value
-}
-
-const optionalString = (args: Args, name: string): string | undefined => {
-  const value = args[name]
-  return typeof value === "string" && value !== "" ? value : undefined
 }
 
 export const registerBrowserTools = (state: BrowserState): (() => void) => {
   const { ctx } = state
   const disposers: Array<() => void> = []
 
-  const add = (
-    id: string,
+  const add = <N extends ShortName>(
+    name: N,
     description: string,
-    input: { readonly [key: string]: Json },
-    run: (args: Args, sessionId: string, signal: AbortSignal) => Promise<Json>,
+    schema: { readonly [key: string]: Json },
+    run: (
+      args: MethodArgs<`browser.${N}`>,
+      sessionId: string,
+      signal: AbortSignal,
+    ) => Promise<MethodResult<`browser.${N}`>>,
   ) => {
     disposers.push(
-      ctx.commands.register(
-        id,
-        (raw, { sessionId, signal }) => run(argsOf(raw), requireSession(sessionId), signal),
-        {
-          description,
-          input,
-        },
+      ctx.methods.register<`browser.${N}`>(
+        // TypeScript cannot tell N from `browser.${N}` while N is generic.
+        name as never,
+        { description, args: schema, agentTool: true },
+        (args, { caller, signal }) => run(args, sessionOf(caller), signal),
       ),
     )
   }
@@ -67,11 +61,13 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
     "Open a new web page in this session at the given URL.",
     {
       type: "object",
-      properties: { url: { type: "string", description: "The http or https URL to open." } },
+      properties: {
+        url: { type: "string", minLength: 1, description: "The http or https URL to open." },
+      },
       required: ["url"],
     },
     async (args, sessionId, signal) => {
-      const url = requireString(args, "url")
+      const { url } = args
       await ensureSiteAllowed(state, sessionId, url, signal)
       const pageId = crypto.randomUUID()
       const { key } = pageKeyOfParams(sessionId, { url, pageId })
@@ -104,13 +100,13 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       type: "object",
       properties: {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
-        url: { type: "string", description: "The http or https URL to navigate to." },
+        url: { type: "string", minLength: 1, description: "The http or https URL to navigate to." },
       },
       required: ["url"],
     },
     async (args, sessionId, signal) => {
-      const url = requireString(args, "url")
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const { url } = args
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, url, signal)
       const nav = await ctx.webPages.navigate(page.key, url, {
         allowedHosts: allowedHostsFor(state, sessionId),
@@ -130,7 +126,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
     },
     async (args, sessionId, signal) => {
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.snapshot(page.key, {
         allowedHosts: allowedHostsFor(state, sessionId),
@@ -154,7 +150,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
     },
     async (args, sessionId, signal) => {
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.readText(page.key, {
         allowedHosts: allowedHostsFor(state, sessionId),
@@ -177,8 +173,8 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
       },
     },
-    async (args, sessionId, signal): Promise<AgentToolResult> => {
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+    async (args, sessionId, signal) => {
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const image = await ctx.webPages.screenshot(page.key, {
         allowedHosts: allowedHostsFor(state, sessionId),
@@ -199,7 +195,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       },
     },
     async (args, sessionId, signal) => {
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.console(page.key, {
         allowedHosts: allowedHostsFor(state, sessionId),
@@ -224,13 +220,17 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       type: "object",
       properties: {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
-        ref: { type: "string", description: "Element ref from browser_snapshot, such as e1." },
+        ref: {
+          type: "string",
+          minLength: 1,
+          description: "Element ref from browser_snapshot, such as e1.",
+        },
       },
       required: ["ref"],
     },
     async (args, sessionId, signal) => {
-      const ref = requireString(args, "ref")
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const { ref } = args
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.click(page.key, ref, {
         allowedHosts: allowedHostsFor(state, sessionId),
@@ -257,7 +257,11 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       type: "object",
       properties: {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
-        ref: { type: "string", description: "Element ref from browser_snapshot, such as e1." },
+        ref: {
+          type: "string",
+          minLength: 1,
+          description: "Element ref from browser_snapshot, such as e1.",
+        },
         text: { type: "string", description: "The text to type." },
         clear: { type: "boolean", description: "Clear existing value before typing." },
         submit: { type: "boolean", description: "Press Enter after typing." },
@@ -265,14 +269,12 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       required: ["ref", "text"],
     },
     async (args, sessionId, signal) => {
-      const ref = requireString(args, "ref")
-      const text = typeof args["text"] === "string" ? args["text"] : null
-      if (text === null) throw new Error('Missing required string argument "text".')
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const { ref, text } = args
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.type(page.key, ref, text, {
-        ...(args["clear"] === true ? { clear: true } : {}),
-        ...(args["submit"] === true ? { submit: true } : {}),
+        ...(args.clear ? { clear: true } : {}),
+        ...(args.submit ? { submit: true } : {}),
         allowedHosts: allowedHostsFor(state, sessionId),
       })
       const landed = await finishNavigationIfBlocked(
@@ -298,17 +300,20 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       properties: {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
         ref: { type: "string", description: "Optional element ref to focus first." },
-        key: { type: "string", description: "Key name, such as Enter, Tab, Escape, ArrowDown." },
+        key: {
+          type: "string",
+          minLength: 1,
+          description: "Key name, such as Enter, Tab, Escape, ArrowDown.",
+        },
       },
       required: ["key"],
     },
     async (args, sessionId, signal) => {
-      const keyName = requireString(args, "key")
-      const ref = optionalString(args, "ref")
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const { key: keyName } = args
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.press(page.key, keyName, {
-        ...(ref === undefined ? {} : { ref }),
+        ...(args.ref ? { ref: args.ref } : {}),
         allowedHosts: allowedHostsFor(state, sessionId),
       })
       const landed = await finishNavigationIfBlocked(
@@ -333,13 +338,17 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       type: "object",
       properties: {
         pageId: { type: "string", description: "Page id from browser_list_pages." },
-        expression: { type: "string", description: "JavaScript expression to evaluate." },
+        expression: {
+          type: "string",
+          minLength: 1,
+          description: "JavaScript expression to evaluate.",
+        },
       },
       required: ["expression"],
     },
     async (args, sessionId, signal) => {
-      const expression = requireString(args, "expression")
-      const page = await resolveSessionPage(state, sessionId, optionalString(args, "pageId"))
+      const { expression } = args
+      const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.evaluate(page.key, expression, {
         allowedHosts: allowedHostsFor(state, sessionId),

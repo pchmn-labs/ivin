@@ -1,4 +1,4 @@
-import { CommandNotFound } from "@ivin/contracts/plugin"
+import { callNotFound } from "@ivin/contracts/plugin"
 import type { StartInput } from "@ivin/harness"
 import { Effect, Fiber, type Schema, Stream } from "effect"
 import { mkdtempSync } from "node:fs"
@@ -20,11 +20,14 @@ const serverPlugin = (home: string, id: string, server: string, ivin: object = {
     "src/server.ts": server,
   })
 
-const runWhenRegistered = (client: Client, command: string, args: Schema.Json = null) =>
+const runWhenRegistered = (client: Client, method: string, args: Schema.Json = null) =>
   until(
-    client["plugin.run"]({ command, args }).pipe(
+    client["plugin.run"]({ method, args }).pipe(
       Effect.map((value) => ({ value })),
-      Effect.catchTag("CommandNotFound", () => Effect.succeed(null)),
+      Effect.catchIf(
+        (error) => error.code === "not_found",
+        () => Effect.succeed(null),
+      ),
     ),
     (result) => result !== null,
   ).pipe(Effect.map((result) => result!.value))
@@ -62,34 +65,34 @@ test("a server half's annotation, added on every created session, shows in annot
   })
 })
 
-test("a command a server half registers runs through plugin.run and returns its result", async () => {
+test("a method a server half registers runs through plugin.run and returns its result", async () => {
   const home = tempDir("home")
   serverPlugin(
     home,
     "calc",
     `export const activate = (ctx) => {
-  ctx.commands.register("calc.add", ({ a, b }) => ({ sum: a + b }))
-  ctx.commands.register("calc.boom", () => { throw new Error("nope") })
+  ctx.methods.register("add", {}, ({ a, b }) => ({ sum: a + b }))
+  ctx.methods.register("boom", {}, () => { throw new Error("nope") })
 }`,
   )
   const { sum, failure, unknown } = await withPluginServer(home, (client) =>
     Effect.gen(function* () {
       const sum = yield* runWhenRegistered(client, "calc.add", { a: 2, b: 3 })
-      // Each command is registered by its own message: calc.boom may come after calc.add.
+      // Each method is registered by its own message: calc.boom may come after calc.add.
       const failure = yield* until(
-        client["plugin.run"]({ command: "calc.boom", args: null }).pipe(
+        client["plugin.run"]({ method: "calc.boom", args: null }).pipe(
           Effect.flip,
-          Effect.map((error) => (error._tag === "CommandNotFound" ? null : error)),
+          Effect.map((error) => (error.code === "not_found" ? null : error)),
         ),
         (error) => error !== null,
       )
-      const unknown = yield* client["plugin.run"]({ command: "nope", args: null }).pipe(Effect.flip)
+      const unknown = yield* client["plugin.run"]({ method: "nope", args: null }).pipe(Effect.flip)
       return { sum, failure, unknown }
     }),
   )
   expect(sum).toEqual({ sum: 5 })
-  expect(failure).toMatchObject({ _tag: "CommandFailed", reason: "nope" })
-  expect(unknown).toEqual(new CommandNotFound({ command: "nope" }))
+  expect(failure).toMatchObject({ _tag: "CallFailed", code: "failed", reason: "nope" })
+  expect(unknown).toEqual(callNotFound("nope"))
 })
 
 test("a beforeSpawn handler's variable is in the agent's environment, and a hook that throws is skipped", async () => {
@@ -141,9 +144,9 @@ test("ctx.exec, ctx.fetch and ctx.harness.beforeSpawn run when declared, and fai
     "caller",
     `export const activate = (ctx) => {
   const settle = (call) => call.then((value) => ({ value }), (error) => ({ error: error.message }))
-  ctx.commands.register("caller.node", () => settle(ctx.exec(process.execPath, ["-e", "process.stdout.write('ran')"]).then((r) => r.stdout)))
-  ctx.commands.register("caller.git", () => settle(ctx.exec("git", ["--version"])))
-  ctx.commands.register("caller.fetch", (url) => settle(ctx.fetch(url).then((r) => r.text())))
+  ctx.methods.register("node", {}, () => settle(ctx.exec(process.execPath, ["-e", "process.stdout.write('ran')"]).then((r) => r.stdout)))
+  ctx.methods.register("git", {}, () => settle(ctx.exec("git", ["--version"])))
+  ctx.methods.register("fetch", {}, (url) => settle(ctx.fetch(url).then((r) => r.text())))
 }`,
     { permissions: { exec: [process.execPath], fetch: ["127.0.0.1"] } },
   )
@@ -151,7 +154,7 @@ test("ctx.exec, ctx.fetch and ctx.harness.beforeSpawn run when declared, and fai
     home,
     "fetchless",
     `export const activate = (ctx) => {
-  ctx.commands.register("fetchless.fetch", (url) => ctx.fetch(url).then((r) => r.text(), (error) => ({ error: error.message })))
+  ctx.methods.register("fetch", {}, (url) => ctx.fetch(url).then((r) => r.text(), (error) => ({ error: error.message })))
 }`,
   )
   serverPlugin(
@@ -205,7 +208,7 @@ test("ctx.storage values survive a relaunch", async () => {
     `export const activate = async (ctx) => {
   const launches = ((await ctx.storage.get("launches")) ?? 0) + 1
   await ctx.storage.set("launches", launches)
-  ctx.commands.register("counter.launches", () => launches)
+  ctx.methods.register("launches", {}, () => launches)
 }`,
   )
   const launch = () =>
@@ -222,7 +225,7 @@ test("settings.get and setting.changed see the plugin's declared settings", asyn
     `export const activate = async (ctx) => {
   const seen = []
   ctx.events.on("setting.changed", ({ key, value }) => seen.push([key, value]))
-  ctx.commands.register("tuned.read", async () => ({ now: await ctx.settings.get("limit"), seen }))
+  ctx.methods.register("read", {}, async () => ({ now: await ctx.settings.get("limit"), seen }))
 }`,
     {
       settings: { limit: { type: "number", default: 3, title: "Limit", description: "A limit" } },
@@ -233,7 +236,7 @@ test("settings.get and setting.changed see the plugin's declared settings", asyn
       const first = (yield* runWhenRegistered(client, "tuned.read")) as { now: number }
       yield* client["setting.set"]({ path: "tuned.limit", value: 7 })
       const after = yield* until(
-        client["plugin.run"]({ command: "tuned.read", args: null }),
+        client["plugin.run"]({ method: "tuned.read", args: null }),
         (value) => (value as { now: number }).now === 7,
       )
       return { first, after }

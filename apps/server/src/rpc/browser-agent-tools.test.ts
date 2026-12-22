@@ -88,8 +88,8 @@ const BROWSER_TOOLS = [
 
 // The plugin registers its tools one by one, so one of them present says nothing of the others.
 const untilBrowserTools = (client: Client, expected: boolean) =>
-  until(client["plugin.commands"]({}), (commands) => {
-    const registered = new Set(commands.map(({ command }) => command))
+  until(client["plugin.methods"]({}), (methods) => {
+    const registered = new Set(methods.map(({ method }) => method))
     return BROWSER_TOOLS.every((tool) => registered.has(`browser.${tool}`) === expected)
   })
 
@@ -125,7 +125,7 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
 
         // Call browser.new_page -> asks approval in transcript
         const openCall = yield* client["plugin.callTool"]({
-          command: "browser.new_page",
+          method: "browser.new_page",
           args: { url: "https://example.com/app" },
           sessionId: s1,
         }).pipe(Effect.forkChild)
@@ -144,7 +144,7 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
         // Removing the host from settings makes the next action ask again
         yield* client["setting.set"]({ path: "browser.allowedSites", value: [] })
         const readCall = yield* client["plugin.callTool"]({
-          command: "browser.read_text",
+          method: "browser.read_text",
           args: { pageId: opened.pageId },
           sessionId: s1,
         }).pipe(Effect.forkChild)
@@ -183,6 +183,6 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
     },
   ])
   expect(outcome.allowedSetting).toEqual([{ host: "example.com" }])
-  expect(outcome.deniedRead._tag).toBe("CommandFailed")
+  expect(outcome.deniedRead._tag).toBe("CallFailed")
   expect(starts[1]?.mcpServers?.[0]?.tools.filter((t) => t.startsWith("browser_"))).toEqual([])
 })

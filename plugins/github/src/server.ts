@@ -1,5 +1,4 @@
 import { defineServer, type ServerContext, type Session } from "@ivin/plugin-api/server"
-import { projectPathArg } from "./rules/command-args.ts"
 import { followToolCalls } from "./usecases/follow-tool-calls.ts"
 import { listAccounts } from "./usecases/list-accounts.ts"
 import { listReferences } from "./usecases/list-references.ts"
@@ -13,6 +12,19 @@ import { newState, report } from "./usecases/state.ts"
 import { sweepOnce } from "./usecases/sweep.ts"
 
 const SWEEP_EVERY = 60_000
+
+const REPOSITORIES_ARGS = {
+  type: "object",
+  properties: {
+    sessionId: { type: "string" },
+    repositoryFolders: {
+      type: "array",
+      items: { type: "string", pattern: "^/" },
+      description: "Absolute paths; without any, the session's working folder.",
+    },
+  },
+  required: ["sessionId"],
+}
 
 export const activate = defineServer(async (ctx: ServerContext) => {
   const github = newState(ctx)
@@ -28,38 +40,88 @@ export const activate = defineServer(async (ctx: ServerContext) => {
     )
   }
 
-  ctx.commands.register("github.accounts", () => listAccounts(github), {
-    description:
-      "No arguments. Returns { accounts: [{ host, login, active }] }, the accounts gh is logged in to, or { error, missing? }.",
-  })
-  ctx.commands.register("github.refresh", (args) => refresh(github, args), {
-    description:
-      "{ sessionId? }. Reads again the pull requests and issues of that session, or of every session; returns null.",
-  })
-  ctx.commands.register("github.reference", (args) => readReference(github, args), {
-    description:
-      "{ sessionId, number } or { sessionId, url }. Returns the issue or pull request { url, repo, number, kind, state, title, excerpt, author, updatedAt, labels, otherRepository }, or null.",
-  })
-  ctx.commands.register("github.references", (args) => listReferences(github, args), {
-    description:
-      "{ sessionId, repositoryFolders? }. Returns { repositories: [{ name, items, cut } or { name, error }] }, the latest issues and pull requests of the session's repositories.",
-  })
-  ctx.commands.register("github.referenceStatuses", (args) => readReferenceStatuses(github, args), {
-    description:
-      "{ sessionId, repositoryFolders? }. Returns { statuses: [{ repository, number, status }] }, the checks and review state of the repositories' open pull requests.",
-  })
-  ctx.commands.register(
-    "github.projectAccount",
-    async (args) => ({ login: await readProjectAccount(github, projectPathArg(args)) }),
+  ctx.methods.register<"github.accounts">(
+    "accounts",
     {
       description:
-        "{ projectPath }. Returns { login }, the gh account the project uses, or null for gh's active account. Run gh as it with GH_TOKEN from `gh auth token --user <login>`.",
+        "No arguments. Returns { accounts: [{ host, login, active }] }, the accounts gh is logged in to, or { error, missing? }.",
     },
+    () => listAccounts(github),
   )
-  ctx.commands.register("github.setProjectAccount", (args) => setProjectAccount(github, args), {
-    description:
-      "{ projectPath, login }. Sets the project's gh account, null for gh's active one; returns { login }.",
-  })
+  ctx.methods.register<"github.refresh">(
+    "refresh",
+    {
+      description:
+        "Reads again the pull requests and issues of that session, or of every session; returns null.",
+      args: { type: ["object", "null"], properties: { sessionId: { type: "string" } } },
+    },
+    (args) => refresh(github, args?.sessionId ?? null),
+  )
+  ctx.methods.register<"github.reference">(
+    "reference",
+    {
+      description:
+        "By its number in the session's repository, or by its URL. Returns the issue or pull request { url, repo, number, kind, state, title, excerpt, author, updatedAt, labels, otherRepository }, or null.",
+      args: {
+        type: "object",
+        properties: {
+          sessionId: { type: "string" },
+          number: { type: "integer", minimum: 1 },
+          url: { type: "string" },
+        },
+        required: ["sessionId"],
+        anyOf: [{ required: ["number"] }, { required: ["url"] }],
+      },
+    },
+    (args) => readReference(github, args),
+  )
+  ctx.methods.register<"github.references">(
+    "references",
+    {
+      description:
+        "Returns { repositories: [{ name, items, cut } or { name, error }] }, the latest issues and pull requests of the session's repositories.",
+      args: REPOSITORIES_ARGS,
+    },
+    (args) => listReferences(github, args),
+  )
+  ctx.methods.register<"github.referenceStatuses">(
+    "referenceStatuses",
+    {
+      description:
+        "Returns { statuses: [{ repository, number, status }] }, the checks and review state of the repositories' open pull requests.",
+      args: REPOSITORIES_ARGS,
+    },
+    (args) => readReferenceStatuses(github, args),
+  )
+  ctx.methods.register<"github.projectAccount">(
+    "projectAccount",
+    {
+      description:
+        "Returns { login }, the gh account the project uses, or null for gh's active account. Run gh as it with GH_TOKEN from `gh auth token --user <login>`.",
+      args: {
+        type: "object",
+        properties: { projectPath: { type: "string", minLength: 1 } },
+        required: ["projectPath"],
+      },
+    },
+    async ({ projectPath }) => ({ login: await readProjectAccount(github, projectPath) }),
+  )
+  ctx.methods.register<"github.setProjectAccount">(
+    "setProjectAccount",
+    {
+      description: "Sets the project's gh account, null for gh's active one; returns { login }.",
+      args: {
+        type: "object",
+        properties: {
+          projectPath: { type: "string", minLength: 1 },
+          // No leading dash: `gh auth token --user` would read it as an option.
+          login: { type: ["string", "null"], pattern: "^[A-Za-z0-9_][\\w.-]*$" },
+        },
+        required: ["projectPath", "login"],
+      },
+    },
+    (args) => setProjectAccount(github, args),
+  )
 
   ctx.harness.beforeSpawn(({ sessionId }) => spawnEnv(github, sessionId))
 

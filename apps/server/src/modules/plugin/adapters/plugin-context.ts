@@ -1,22 +1,32 @@
 import type { Harness } from "@ivin/contracts/harness"
-import type {
-  ExecResult,
-  Json,
-  ServerContext,
-  SpawnPatch,
-  TranscriptEvent,
+import {
+  MethodError,
+  type ExecResult,
+  type Json,
+  type MethodCall,
+  type MethodCaller,
+  type ServerContext,
+  type SpawnPatch,
+  type TranscriptEvent,
 } from "@ivin/plugin-api/server"
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { execFile, type ChildProcess } from "node:child_process"
 import { existsSync } from "node:fs"
+import { argsCheck, wrongFieldsText } from "../rules/check-args.ts"
+import { handlerError } from "../rules/method-failure.ts"
 
 const EXEC_TIMEOUT = 30_000
 
 export type CallServer = (method: string, args: Json) => Promise<Json>
 
-type CommandHandler = Parameters<ServerContext["commands"]["register"]>[1]
+interface Method {
+  // What the handler gets when the caller gave no arguments.
+  readonly noArgs: Json
+  readonly check: ReturnType<typeof argsCheck> | null
+  readonly handler: (args: Json, call: MethodCall) => Json | Promise<Json | void> | void
+}
 interface EventListener {
   // The transcript event type and the annotation kind it wants, null for every one.
   readonly type: string | null
@@ -28,29 +38,37 @@ type PollFunction = () =>
   | { readonly every: number }
   | Promise<void | { readonly every: number }>
 
-// The agent tool call a command handler runs in, through every await it starts: its approvals belong to it.
+// The agent tool call a method's handler runs in, through every await it starts: its approvals belong to it.
 const runningCall = new AsyncLocalStorage<{
   readonly call: string | null
   readonly signal: AbortSignal
 }>()
 
-const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
+const checkOf = (name: string, args: { readonly [key: string]: Json }) => {
+  try {
+    return argsCheck(args)
+  } catch (error) {
+    throw new Error(
+      `The args of the method ${name} are not a JSON Schema (draft 2020-12): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    )
+  }
+}
 
-const commandId = (pluginId: string, id: string) =>
-  pluginId === "" || id.includes(".") ? id : `${pluginId}.${id}`
+const orNull = (value: Json | void | undefined): Json => (value === undefined ? null : value)
 
 // `callServer` carries the plugin's calls to the server, which answers them.
 export const makePluginContext = (
   callServer: CallServer = () => Promise.resolve(null),
   dataDir = "",
-  pluginId = "",
 ) => {
   const controller = new AbortController()
   const disposers: Array<() => void> = []
   // Registrations the server must know before `activate` is done: `ivin run` may come right after.
   const registering: Promise<unknown>[] = []
   const eventListeners = new Map<string, Set<EventListener>>()
-  const commands = new Map<string, CommandHandler>()
+  // By name, without the plugin's id.
+  const methods = new Map<string, Method>()
   const polls = new Map<string, PollFunction>()
   const spawnHandlers: Array<
     (spawn: {
@@ -146,23 +164,39 @@ export const makePluginContext = (
       get: (key) => optional("storage.get", { key }),
       set: async (key, value) => void (await callServer("storage.set", { key, value })),
     },
-    commands: {
-      register: (id, handler, options = {}) => {
-        const command = commandId(pluginId, id)
-        commands.set(command, handler)
-        void announce("commands.register", {
-          command,
-          description: options.description ?? null,
-          ...(options.input === undefined ? {} : { input: options.input }),
+    methods: {
+      register: (name, options, handler) => {
+        const { description, args, agentTool } = options
+        // The server refuses both too; thrown here, the plugin's author sees which call it was.
+        if (name === "" || name.includes("."))
+          throw new Error(
+            `"${name}" is not a method's name: ivin adds the plugin's id and the dot.`,
+          )
+        if (agentTool === true && args === undefined)
+          throw new Error(`The method ${name} is an agent tool, which needs args.`)
+        const method: Method = {
+          check: args === undefined ? null : checkOf(name, args),
+          noArgs: args?.["type"] === "object" ? {} : null,
+          handler: handler as unknown as Method["handler"],
+        }
+        methods.set(name, method)
+        void announce("methods.register", {
+          name,
+          description: description ?? null,
+          ...(args === undefined ? {} : { args }),
+          agentTool: agentTool === true,
         })
         return () => {
-          if (commands.get(command) !== handler) return
-          commands.delete(command)
-          void callServer("commands.unregister", { command }).catch(() => undefined)
+          if (methods.get(name) !== method) return
+          methods.delete(name)
+          void callServer("methods.unregister", { name }).catch(() => undefined)
         }
       },
-      run: (id, args = null) =>
-        callServer("commands.run", { command: commandId(pluginId, id), args }) as Promise<never>,
+      call: (id, ...[args]) =>
+        callServer("methods.call", {
+          method: id,
+          args: args ?? null,
+        }) as Promise<never>,
     },
     approvals: {
       request: async (sessionId, { title, detail, choices }) => {
@@ -371,20 +405,26 @@ export const makePluginContext = (
           }
           return null
         }
-        case "command": {
-          const handler = commands.get(data["command"] as string)
-          if (handler === undefined)
-            throw new Error(`No command named ${data["command"] as string}.`)
-          const sessionId = data["sessionId"]
+        case "method": {
+          const name = data["name"] as string
+          const method = methods.get(name)
+          if (method === undefined) throw new Error(`No method named ${name}.`)
+          const args = data["args"] ?? method.noArgs
+          const wrong = method.check?.(args) ?? []
+          if (wrong.length > 0)
+            throw new MethodError("invalid_args", `Wrong arguments: ${wrongFieldsText(wrong)}.`, {
+              fields: wrong.map((field) => ({ ...field })),
+            })
           const call = data["call"]
-          return orNull(
-            await runningCall.run({ call: typeof call === "string" ? call : null, signal }, () =>
-              handler(data["args"] ?? null, {
-                sessionId: typeof sessionId === "string" ? sessionId : null,
-                signal,
-              }),
-            ),
-          )
+          try {
+            return orNull(
+              await runningCall.run({ call: typeof call === "string" ? call : null, signal }, () =>
+                method.handler(args, { caller: data["caller"] as MethodCaller, signal }),
+              ),
+            )
+          } catch (error) {
+            throw handlerError(error)
+          }
         }
         case "beforeSpawn": {
           let env: Record<string, string> = {}

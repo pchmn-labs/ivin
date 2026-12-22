@@ -1,7 +1,7 @@
 import type {
   ApprovalRequest,
-  CommandCall,
   Json,
+  MethodCall,
   PluginEvents,
   ServerContext,
   WebPageInfo,
@@ -19,11 +19,11 @@ const makeFakeContext = (options?: {
   const send = <E extends keyof PluginEvents>(name: E, event: PluginEvents[E]) => {
     for (const listener of listeners) if (listener.name === name) listener.handler(event as never)
   }
-  const commands = new Map<
+  const methods = new Map<
     string,
     {
-      handler: (args: Json, call: CommandCall) => Json | Promise<Json | void> | void
-      input?: { readonly [key: string]: Json }
+      handler: (args: Json, call: MethodCall) => Json | Promise<Json | void> | void
+      args?: { readonly [key: string]: Json }
     }
   >()
   const openedViews: Array<{ sessionId: string; view: string; params: Record<string, Json> }> = []
@@ -99,14 +99,15 @@ const makeFakeContext = (options?: {
       listAll: async () => [],
     },
     storage: { get: async () => undefined, set: async () => {} },
-    commands: {
-      register: (id, handler, opts) => {
-        commands.set(id, { handler, ...(opts?.input ? { input: opts.input } : {}) })
+    methods: {
+      register: (name, { args }, handler) => {
+        const method = { handler: handler as never, ...(args ? { args } : {}) }
+        methods.set(name, method)
         return () => {
-          if (commands.get(id)?.handler === handler) commands.delete(id)
+          if (methods.get(name) === method) methods.delete(name)
         }
       },
-      run: async () => null as never,
+      call: async () => null as never,
     },
     approvals: {
       request: async (sessionId, request) => {
@@ -138,10 +139,13 @@ const makeFakeContext = (options?: {
     harness: { beforeSpawn: () => {} },
   }
 
-  const callTool = async (id: string, args: Json, sessionId: string) => {
-    const cmd = commands.get(id)
-    if (!cmd) throw new Error(`Tool ${id} not registered`)
-    return cmd.handler(args, { sessionId, signal: new AbortController().signal })
+  const callTool = async (name: string, args: Json, sessionId: string) => {
+    const method = methods.get(name)
+    if (!method) throw new Error(`Tool ${name} not registered`)
+    return method.handler(args, {
+      caller: { kind: "agent", sessionId },
+      signal: new AbortController().signal,
+    })
   }
 
   const emitSetting = (key: string, value: Json) => {
@@ -155,7 +159,7 @@ const makeFakeContext = (options?: {
 
   return {
     ctx,
-    commands,
+    methods,
     openedViews,
     approvals,
     pages,
@@ -170,7 +174,7 @@ const makeFakeContext = (options?: {
 test("registers all 11 agent tools by default and toggles them with agentTools setting", async () => {
   const fake = makeFakeContext()
   await activate(fake.ctx)
-  expect([...fake.commands.keys()].toSorted()).toEqual([
+  expect([...fake.methods.keys()].toSorted()).toEqual([
     "click",
     "console",
     "evaluate",
@@ -185,16 +189,16 @@ test("registers all 11 agent tools by default and toggles them with agentTools s
   ])
 
   fake.emitSetting("agentTools", false)
-  expect(fake.commands.size).toBe(0)
+  expect(fake.methods.size).toBe(0)
 
   fake.emitSetting("agentTools", true)
-  expect(fake.commands.size).toBe(11)
+  expect(fake.methods.size).toBe(11)
 })
 
 test("starts with no tools when agentTools setting is off", async () => {
   const fake = makeFakeContext({ initialSettings: { agentTools: false } })
   await activate(fake.ctx)
-  expect(fake.commands.size).toBe(0)
+  expect(fake.methods.size).toBe(0)
 })
 
 test("allow for this session asks once per session, always allow persists to settings and removing it asks again", async () => {

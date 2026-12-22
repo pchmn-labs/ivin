@@ -1,7 +1,7 @@
 import { Effect, PubSub, Stream, type Schema } from "effect"
 import { PluginFetchFailed } from "@ivin/contracts/plugin-fetch"
 import {
-  CommandNotFound,
+  callNotFound,
   PluginContentChanged,
   PluginNotFound,
   PluginRpcs,
@@ -14,7 +14,7 @@ import {
 } from "@ivin/contracts/plugin"
 
 export const fakePluginSlice = () => {
-  const pluginCommands = new Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>()
+  const pluginMethods = new Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>()
   const userPlugins: Array<UserPlugin> = []
   const builtinPlugins: Array<UserPlugin> = []
   const laterPlugins = Effect.runSync(PubSub.unbounded<UserPlugin>())
@@ -57,22 +57,23 @@ export const fakePluginSlice = () => {
     "plugin.readLog": ({ id }: { id: string }) =>
       Effect.sync(() => pluginFailures.filter((f) => f.id === id).map((f) => f.reason)),
     "plugin.status": () => Effect.sync(() => [...pluginStatuses]),
-    "plugin.commands": () =>
+    "plugin.methods": () =>
       Effect.sync(() =>
-        [...pluginCommands.keys()].toSorted().map((command) => ({
-          command,
-          plugin: command.split(".")[0] ?? command,
+        [...pluginMethods.keys()].toSorted().map((method) => ({
+          method,
+          plugin: method.split(".")[0] ?? method,
           description: null,
+          agentTool: false,
         })),
       ),
-    "plugin.run": ({ command, args }: { command: string; args: Schema.Json }) => {
-      const handler = pluginCommands.get(command)
+    "plugin.callMethod": ({ method, args }: { method: string; args: Schema.Json }) => {
+      const handler = pluginMethods.get(method)
       return handler === undefined
-        ? Effect.fail(new CommandNotFound({ command }))
+        ? Effect.fail(callNotFound(method))
         : Effect.promise(async () => (await handler(args)) ?? null)
     },
-    "plugin.callTool": ({ command }: { command: string }) =>
-      Effect.fail(new CommandNotFound({ command })),
+    "plugin.run": ({ method }: { method: string }) => Effect.fail(callNotFound(method)),
+    "plugin.callTool": ({ method }: { method: string }) => Effect.fail(callNotFound(method)),
     "plugin.fetch": () => Effect.fail(new PluginFetchFailed({ reason: "No network in tests." })),
     "plugin.setWindowVisible": () => Effect.void,
     "plugin.reportContributions": () => Effect.void,
@@ -80,7 +81,7 @@ export const fakePluginSlice = () => {
       Effect.sync(() => ({
         plugins: [...pluginStatuses],
         slots: [],
-        commands: [],
+        methods: [],
         types: null,
       })),
     "plugin.reload": ({ id }) =>
@@ -205,8 +206,8 @@ export const fakePluginSlice = () => {
       publishPluginsOnlyIn,
       // Each `plugin.setEnabled` call, in order.
       pluginSwitches,
-      // The commands `plugin.run` answers, as a server half registers them; any other is not found.
-      pluginCommands,
+      // The methods `plugin.callMethod` answers, by full id; any other is not found.
+      pluginMethods,
     },
   }
 }

@@ -4,7 +4,7 @@ import { useDragReorder } from "../core/components/drag-reorder/drag-reorder.ts"
 import { emptyDraft } from "../modules/session/rules/draft.ts"
 import { hostComponents } from "./host-components.ts"
 
-const runServerCommand = async () => ({ value: null as never })
+const callMethod = async () => ({ value: null as never })
 
 // A host with no session, project or file, for a plugin test to spread and override.
 export const testUiHost: UiHost = {
@@ -22,7 +22,7 @@ export const testUiHost: UiHost = {
   useUsage: () => null,
   useAnnotations: () => [],
   useRemoveAnnotation: () => async () => undefined,
-  useRunServerCommand: () => runServerCommand,
+  useCallMethod: () => callMethod,
   useAnswerApproval: () => async () => undefined,
   useAnswerQuestion: () => async () => undefined,
   useSessionActions: () => ({ items: [], failure: null }),
