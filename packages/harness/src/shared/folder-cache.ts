@@ -11,16 +11,25 @@ const variablesLine = (variables: Variables) => JSON.stringify(variables)
 export const folderCache = <A, E>(scope: Scope.Scope) => {
   const kept = new Map<string, A>()
   const asking = new Map<string, Deferred.Deferred<A, E>>()
+  let current: string | null = null
+  // Part of each key, so an answer asked for before a change of variables is never kept after it.
+  let generation = 0
   return {
     keyOf: (cwd: string, extraDirectories: readonly string[], variables: Variables) =>
-      [cwd, ...extraDirectories, variablesLine(variables)].join("\n"),
+      [cwd, ...extraDirectories, variablesLine(variables), generation].join("\n"),
     // Drops what was learned with other variables, so going back to them asks again.
     keepOnly: (variables: Variables) => {
-      for (const key of kept.keys())
-        if (!key.endsWith(`\n${variablesLine(variables)}`)) kept.delete(key)
+      const line = variablesLine(variables)
+      if (current !== null && current !== line) {
+        generation++
+        kept.clear()
+      }
+      current = line
     },
     get: (key: string) => kept.get(key),
-    set: (key: string, value: A) => void kept.set(key, value),
+    set: (key: string, value: A) => {
+      if (key.endsWith(`\n${generation}`)) kept.set(key, value)
+    },
     delete: (key: string) => void kept.delete(key),
     // Callers asking at the same time share one run, which a caller leaving does not interrupt.
     once: (key: string, ask: Effect.Effect<A, E>): Effect.Effect<A, E> =>
