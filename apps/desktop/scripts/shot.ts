@@ -11,6 +11,7 @@ import { approvals } from "./shot/scenarios/approvals.ts"
 import { background } from "./shot/scenarios/background.ts"
 import { browser } from "./shot/scenarios/browser.ts"
 import { changes } from "./shot/scenarios/changes.ts"
+import { childSession } from "./shot/scenarios/child-session.ts"
 import { composer } from "./shot/scenarios/composer.ts"
 import { editor } from "./shot/scenarios/editor.ts"
 import { files } from "./shot/scenarios/files.ts"
@@ -50,6 +51,7 @@ const scenarios: readonly Scenario[] = [
   background,
   sessions,
   sessionMessages,
+  childSession,
   files,
   changes,
   settings,
