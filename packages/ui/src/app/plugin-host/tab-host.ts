@@ -8,6 +8,8 @@ import { tabsOf } from "../../modules/tab/atoms/list-tabs.ts"
 import { openTabAtom } from "../../modules/tab/atoms/open-tab.ts"
 import { useMoveTab } from "../../modules/tab/hooks/use-move-tab.ts"
 import { useTabGroupItems } from "../../modules/tab/hooks/use-group-actions.ts"
+import { useSelectionMenu } from "../../modules/tab/hooks/use-selection-menu.ts"
+import { useTabSelection } from "../../modules/tab/hooks/use-tab-selection.ts"
 import { useTabsReorderIn } from "../../modules/tab/hooks/use-tabs-reorder.ts"
 import { apiTabKey } from "../../modules/tab/rules/api-tab.ts"
 import { useDragReorder } from "../../core/components/drag-reorder/drag-reorder.ts"
@@ -61,7 +63,20 @@ const useTabsReorder: UiHost["useTabsReorder"] = (options) =>
   useTabsReorderIn(useProjectPath(), options)
 
 const useTabGroupMenu: UiHost["useTabGroupMenu"] = (tab) =>
-  useTabGroupItems(tab.projectPath, apiTabKey(tab), "list")
+  useTabGroupItems(tab.projectPath, [apiTabKey(tab)], "list")
+
+const useHostTabSelection: UiHost["useTabSelection"] = () => {
+  const projectPath = useProjectPath()
+  const { keys, click, end } = useTabSelection(projectPath)
+  const tabs = useTabs().filter((tab) => keys.includes(apiTabKey(tab)))
+  const menu = useSelectionMenu(projectPath, keys, "list")
+  return {
+    tabs,
+    click: (tab, event, drawn) => click(apiTabKey(tab), event, drawn.map(apiTabKey)),
+    end,
+    menu,
+  }
+}
 
 const useOpenTab: UiHost["useOpenTab"] = () => {
   const openTab = useAtomSet(openTabAtom)
@@ -79,6 +94,7 @@ export const tabHost = {
   useTabGroups,
   useTabsReorder,
   useTabGroupMenu,
+  useTabSelection: useHostTabSelection,
   useSessionListStatus,
   useOpenTab,
   useMoveTab: useHostMoveTab,

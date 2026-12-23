@@ -14,6 +14,7 @@ import { openPageAtom } from "../atoms/open-page.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
 import { useGroupCommands } from "../hooks/use-group-commands.ts"
+import { useTabSelectionEnd } from "../hooks/use-tab-selection.ts"
 import { useRequestCloseTab } from "../hooks/use-request-close-tab.ts"
 import { groupedKeysOf } from "../rules/grouped-bar.ts"
 import { moveBy } from "../rules/move-in-groups.ts"
@@ -68,6 +69,7 @@ function TabBarModel({ projectPath }: { projectPath: string }) {
     ),
   })
   useGroupCommands(projectPath)
+  useTabSelectionEnd(projectPath)
   useCommandHandler(
     "tab.close",
     () => void (selected !== undefined && requestClose(selected)),

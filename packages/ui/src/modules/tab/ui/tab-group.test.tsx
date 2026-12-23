@@ -12,6 +12,7 @@ import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { fakeTerminalSlice } from "../../../core/fake-server/terminal.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
+import { SessionActionDialog } from "../../session/ui/session-action-dialog.tsx"
 import { TestTabBar } from "./test-tab-bar.tsx"
 
 const setup = async (
@@ -38,6 +39,7 @@ const setup = async (
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <TestTabBar projectPath="/p" />
+      <SessionActionDialog />
     </RegistryProvider>,
   )
   await expect.element(page.getByTestId("tab").first()).toBeVisible()
@@ -197,4 +199,110 @@ test("a group change the server refuses is undone", async () => {
   change.fail()
 
   await expect.element(groupName()).toHaveAttribute("aria-expanded", "true")
+})
+
+const selectWith = (name: string, modifiers: ReadonlyArray<"Shift" | "ControlOrMeta">) =>
+  tab(name).click({ modifiers: [...modifiers] })
+
+test("tabs selected with Shift and ⌘ become one group in one call, and the shown tab stays", async () => {
+  const server = await setup({ alpha: "idle", beta: "idle", gamma: "idle", delta: "idle" })
+  await tab("alpha").click()
+  await selectWith("beta", ["Shift"])
+  await selectWith("delta", ["ControlOrMeta"])
+  await expect.element(tab("alpha")).toHaveAttribute("aria-selected", "true")
+
+  await tab("beta").click({ button: "right" })
+  await pick("New group with 3 tabs")
+  await expect.element(page.getByRole("textbox", { name: "Group name" })).toHaveFocus()
+  await userEvent.keyboard("Epic{Enter}")
+
+  await vi.waitFor(() => expect(server.groups()).toEqual([["Epic", "alpha", "beta", "delta"]]))
+  expect(server.callsOf("tab.createGroup")).toBe(1)
+})
+
+test("Shift with an arrow key extends the selection, and Escape ends it", async () => {
+  await setup({ alpha: "idle", beta: "idle", gamma: "idle" })
+  await tab("alpha").click()
+  await userEvent.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}")
+  await expect.element(tab("gamma")).toHaveFocus()
+  await expect.element(tab("alpha")).toHaveAttribute("aria-selected", "true")
+  await tab("beta").click({ button: "right" })
+  await expect.element(page.getByRole("menuitem", { name: "Close 3 tabs" })).toBeVisible()
+  await userEvent.keyboard("{Escape}")
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument()
+
+  await userEvent.keyboard("{Escape}")
+  await tab("beta").click({ button: "right" })
+  await expect
+    .element(page.getByRole("menuitem", { name: "New group with this tab" }))
+    .toBeVisible()
+})
+
+test("a right click outside the selection ends it, and so does going to another tab and back", async () => {
+  await setup({ alpha: "idle", beta: "idle", gamma: "idle" })
+  const selected = () => document.querySelectorAll("[data-in-selection]").length
+  await tab("alpha").click()
+  await selectWith("beta", ["Shift"])
+  await expect.poll(selected).toBe(2)
+  await tab("gamma").click({ button: "right" })
+  await expect
+    .element(page.getByRole("menuitem", { name: "New group with this tab" }))
+    .toBeVisible()
+  expect(selected()).toBe(0)
+  await userEvent.keyboard("{Escape}")
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument()
+
+  await selectWith("beta", ["Shift"])
+  await expect.poll(selected).toBe(2)
+  await tab("gamma").click()
+  await expect.element(tab("gamma")).toHaveAttribute("aria-selected", "true")
+  await tab("alpha").click()
+  await expect.element(tab("alpha")).toHaveAttribute("aria-selected", "true")
+  expect(selected()).toBe(0)
+})
+
+test("closing the selected tabs asks once, and Cancel keeps the tabs and the selection", async () => {
+  const server = await setup({ alpha: "working", beta: "waiting", gamma: "idle", other: "idle" })
+  await tab("alpha").click()
+  await selectWith("gamma", ["Shift"])
+  await tab("beta").click({ button: "right" })
+  await pick("Close 3 tabs")
+  const dialog = page.getByRole("dialog", { name: "Close 3 tabs and stop 2 agents?" })
+  await expect.element(dialog).toBeVisible()
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect.element(dialog).not.toBeInTheDocument()
+  expect(server.tabOrder("/p")).toEqual(["alpha", "beta", "gamma", "other"])
+
+  await tab("beta").click({ button: "right" })
+  await pick("Close 3 tabs")
+  await page.getByRole("button", { name: "Stop and close" }).click()
+
+  await vi.waitFor(() => expect(server.tabOrder("/p")).toEqual(["other"]))
+})
+
+test("Close other tabs keeps every selected tab", async () => {
+  const server = await setup({ alpha: "idle", beta: "idle", gamma: "idle", delta: "idle" })
+  await tab("alpha").click()
+  await selectWith("gamma", ["ControlOrMeta"])
+  await tab("alpha").click({ button: "right" })
+  await pick("Close other tabs")
+
+  await vi.waitFor(() => expect(server.tabOrder("/p")).toEqual(["alpha", "gamma"]))
+})
+
+test("the selected tabs are archived from one confirmation, one after the other, the shown one last", async () => {
+  const server = await setup({ alpha: "idle", beta: "idle", gamma: "idle", other: "idle" })
+  await tab("alpha").click()
+  await selectWith("gamma", ["Shift"])
+  const first = server.holdNextCall("session.archive")
+  await tab("alpha").click({ button: "right" })
+  await pick("Archive 3 sessions")
+  await page.getByRole("button", { name: "Archive all" }).click()
+  await vi.waitFor(() => expect(server.callsOf("session.archive")).toBe(1))
+  await expect.element(tab("alpha")).toHaveAttribute("aria-selected", "true")
+  first.release()
+
+  const archived = () =>
+    [...server.sessions.values()].filter((each) => each.archivedAt !== null).map(({ id }) => id)
+  await vi.waitFor(() => expect(archived().toSorted()).toEqual(["alpha", "beta", "gamma"]))
 })

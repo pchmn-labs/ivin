@@ -40,38 +40,43 @@ export const gatherGroups = ({ keys, groups }: GroupedKeys): GroupedKeys => {
   }
 }
 
-// `null` takes the tab out of its group. Without `order`, a tab that joins a group goes at its end.
+// `null` takes the tabs out of their groups. Without `order`, the tabs that join a group go at its end.
 export const putInGroup = (
   bar: GroupedKeys,
-  key: string,
+  moved: ReadonlyArray<string>,
   groupId: string | null,
   order?: ReadonlyArray<string>,
 ): GroupedKeys => {
   const target = bar.groups.find((group) => group.id === groupId)
-  if (!bar.keys.includes(key) || (groupId !== null && target === undefined)) return bar
-  const last = target?.keys.findLast((other) => other !== key)
+  const stays = (key: string) => order === undefined && target?.keys.includes(key) === true
+  const joining = bar.keys.filter((key) => moved.includes(key) && !stays(key))
+  if (joining.length === 0 || (groupId !== null && target === undefined)) return bar
+  const last = target?.keys.at(-1)
   const keys =
     order ??
     (last === undefined
       ? bar.keys
-      : bar.keys.flatMap((other) => (other === key ? [] : other === last ? [other, key] : [other])))
+      : bar.keys.flatMap((key) =>
+          joining.includes(key) ? [] : key === last ? [key, ...joining] : [key],
+        ))
   const groups = bar.groups.map((group) => {
-    const rest = group.keys.filter((other) => other !== key)
-    return { ...group, keys: group.id === groupId ? [...rest, key] : rest }
+    const rest = group.keys.filter((key) => !joining.includes(key))
+    return { ...group, keys: group.id === groupId ? [...rest, ...joining] : rest }
   })
   return gatherGroups({ keys, groups })
 }
 
+// The group stands where the first of its tabs stood.
 export const withNewGroup = (
   bar: GroupedKeys,
-  key: string,
+  keys: ReadonlyArray<string>,
   { id, name }: { readonly id: string; readonly name: string },
 ): GroupedKeys => {
-  if (!bar.keys.includes(key)) return bar
+  if (!keys.some((key) => bar.keys.includes(key))) return bar
   const free = TAB_GROUP_COLORS.find((color) => bar.groups.every((group) => group.color !== color))
   const color = free ?? TAB_GROUP_COLORS[bar.groups.length % TAB_GROUP_COLORS.length]!
   const created = { id, name, color, folded: false, keys: [] }
-  return putInGroup({ ...bar, groups: [...bar.groups, created] }, key, id)
+  return putInGroup({ ...bar, groups: [...bar.groups, created] }, keys, id)
 }
 
 export interface TabGroupChange {

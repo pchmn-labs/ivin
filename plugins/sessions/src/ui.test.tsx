@@ -120,3 +120,39 @@ test("a group's sessions show under its name, and one with no open session does 
   await expect.element(checkout.getByTestId("session-title")).toHaveTextContent("s2")
   expect(new Set(drawn)).toEqual(new Set(["Checkout"]))
 })
+
+test("a Shift + click takes the rows shown, not those of a folded group, and opens nothing", async () => {
+  const Panel = activatePlugin(activate, "sessions")("sidebar.panel")
+  const tabOf = (sessionId: string) => ({ sessionId, projectPath: "/p" })
+  const openTab = vi.fn()
+  const click = vi.fn(() => true)
+  const host: UiHost = {
+    ...testUiHost,
+    useProjects: () => ({
+      projects: [
+        { path: "/p", name: "p", lastOpenedAt: testDateTime(0), folders: ["/p"], workspace: false },
+      ],
+      selectedPath: "/p",
+    }),
+    useSessions: () => ["s1", "s2", "s3"].map((id) => makeTestSession({ id, title: id })),
+    useTabs: () => ["s1", "s2", "s3"].map(tabOf),
+    useTabGroups: () => [
+      { id: "g", name: "Checkout", color: "blue", folded: true, tabs: [tabOf("s2")] },
+    ],
+    useOpenTab: () => openTab,
+    useTabSelection: () => ({ tabs: [], click, end: () => {}, menu: [] }),
+    components: { ...testUiHost.components, TabGroup: () => null },
+  }
+  await render(
+    <UiHostProvider host={host}>
+      <Panel />
+    </UiHostProvider>,
+  )
+  await page.getByText("s3").click({ modifiers: ["Shift"] })
+
+  expect(click).toHaveBeenCalledWith(tabOf("s3"), expect.objectContaining({ shiftKey: true }), [
+    tabOf("s1"),
+    tabOf("s3"),
+  ])
+  expect(openTab).not.toHaveBeenCalled()
+})

@@ -1,6 +1,5 @@
 import { TabRpcs, type ProjectTabs } from "@ivin/contracts/tab"
 import {
-  groupOfKey,
   putInGroup,
   withGroupChanged,
   withoutGroup,
@@ -30,14 +29,14 @@ const changingBar =
       )
     })
 
-// Answers with the group created, or null when the tab closed meanwhile.
+// Answers with the group created, or null when its tabs closed meanwhile.
 export const createGroupAtom = serverRuntime
-  .fn<{ readonly projectPath: string; readonly key: string }>()(
-    Effect.fnUntraced(function* ({ projectPath, key }) {
+  .fn<{ readonly projectPath: string; readonly keys: ReadonlyArray<string> }>()(
+    Effect.fnUntraced(function* ({ projectPath, keys }) {
       const client = yield* rpcClient(TabRpcs)
-      const bar = yield* client["tab.createGroup"]({ projectPath, key, name: "New group" })
+      const bar = yield* client["tab.createGroup"]({ projectPath, keys, name: "New group" })
       yield* tabsOf(projectPath).set(bar)
-      return groupOfKey(bar.groups, key) ?? null
+      return bar.groups.find((group) => keys.some((key) => group.keys.includes(key))) ?? null
     }),
     { concurrent: true },
   )
@@ -46,14 +45,14 @@ export const createGroupAtom = serverRuntime
 export const setTabGroupAtom = serverRuntime
   .fn<{
     readonly projectPath: string
-    readonly key: string
+    readonly keys: ReadonlyArray<string>
     readonly groupId: string | null
-    readonly keys?: ReadonlyArray<string>
+    readonly order?: ReadonlyArray<string>
   }>()(
-    Effect.fnUntraced(function* ({ projectPath, key, groupId, keys }) {
+    Effect.fnUntraced(function* ({ projectPath, keys, groupId, order }) {
       const client = yield* rpcClient(TabRpcs)
-      return yield* changingBar(projectPath, (bar) => putInGroup(bar, key, groupId, keys))(
-        client["tab.setGroup"]({ projectPath, key, groupId, keys }),
+      return yield* changingBar(projectPath, (bar) => putInGroup(bar, keys, groupId, order))(
+        client["tab.setGroup"]({ projectPath, keys, groupId, order }),
       )
     }),
     { concurrent: true },

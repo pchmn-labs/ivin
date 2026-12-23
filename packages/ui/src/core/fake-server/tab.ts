@@ -129,7 +129,7 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
             const bar = barOf(session.projectPath)
             setBar(
               session.projectPath,
-              groupId === undefined ? bar : putInGroup(bar, sessionId, groupId),
+              groupId === undefined ? bar : putInGroup(bar, [sessionId], groupId),
             )
           }
           selectedTab.set(session.projectPath, sessionId)
@@ -173,15 +173,15 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
         const bar = barOf(projectPath)
         return setBar(projectPath, gatherGroups({ ...bar, keys: reorder(bar.keys, keys) }))
       }),
-    "tab.createGroup": ({ projectPath, key, name }) =>
+    "tab.createGroup": ({ projectPath, keys, name }) =>
       Effect.sync(() =>
         setBar(
           projectPath,
-          withNewGroup(barOf(projectPath), key, { id: `group-${nextGroup++}`, name }),
+          withNewGroup(barOf(projectPath), keys, { id: `group-${nextGroup++}`, name }),
         ),
       ),
-    "tab.setGroup": ({ projectPath, key, groupId, keys }) =>
-      Effect.sync(() => setBar(projectPath, putInGroup(barOf(projectPath), key, groupId, keys))),
+    "tab.setGroup": ({ projectPath, keys, groupId, order }) =>
+      Effect.sync(() => setBar(projectPath, putInGroup(barOf(projectPath), keys, groupId, order))),
     "tab.changeGroup": ({ projectPath, groupId, ...change }) =>
       Effect.sync(() => setBar(projectPath, withGroupChanged(barOf(projectPath), groupId, change))),
     "tab.ungroup": ({ projectPath, groupId }) =>
@@ -253,11 +253,7 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
       tabGroups: (projectPath: string) => barOf(projectPath).groups,
       groupTabs: (projectPath: string, name: string, keys: ReadonlyArray<string>) => {
         const id = `group-${nextGroup++}`
-        const bar = withNewGroup(barOf(projectPath), keys[0]!, { id, name })
-        setBar(
-          projectPath,
-          keys.slice(1).reduce((next, key) => putInGroup(next, key, id), bar),
-        )
+        setBar(projectPath, withNewGroup(barOf(projectPath), keys, { id, name }))
       },
       tabOrder: (projectPath: string) => tabsOf(projectPath).map(tabKey),
       // Opens a session's tab as the server would.

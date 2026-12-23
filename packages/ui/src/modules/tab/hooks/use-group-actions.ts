@@ -31,10 +31,11 @@ export function useGroupActions(projectPath: string, place: GroupPlace) {
     setColor: (groupId: string, color: TabGroupColor) => change({ projectPath, groupId, color }),
     ungroup: (groupId: string) => ungroup({ projectPath, groupId }),
     close: (groupId: string) => void close(groupId),
-    putTab: (key: string, groupId: string | null) => setGroup({ projectPath, key, groupId }),
+    putTabs: (keys: ReadonlyArray<string>, groupId: string | null) =>
+      setGroup({ projectPath, keys, groupId }),
     // Its name is typed right away.
-    createWith: async (key: string) => {
-      const exit = await create({ projectPath, key })
+    createWith: async (keys: ReadonlyArray<string>) => {
+      const exit = await create({ projectPath, keys })
       if (Exit.isSuccess(exit) && exit.value !== null) rename(exit.value.id)
     },
     startSessionIn: ({ id, folded }: Pick<TabGroup, "id" | "folded">) => {
@@ -44,28 +45,34 @@ export function useGroupActions(projectPath: string, place: GroupPlace) {
   }
 }
 
-// `key` is the tab's `tabKey`.
+// The groups these tabs can move to: a group that holds them all is left out.
+export const otherGroups = (groups: ReadonlyArray<TabGroup>, keys: ReadonlyArray<string>) =>
+  groups.filter((group) => !keys.every((key) => group.keys.includes(key)))
+
+// `keys` are the tabs' `tabKey`s.
 export function useTabGroupItems(
   projectPath: string,
-  key: string,
+  keys: ReadonlyArray<string>,
   place: GroupPlace,
 ): ReadonlyArray<MenuItem> {
   const { groups } = useAtomValue(tabsOf(projectPath).value)
   const actions = useGroupActions(projectPath, place)
-  const current = groupOfKey(groups, key)
-  const others = groups.filter((group) => group !== current)
+  const others = otherGroups(groups, keys)
   return [
-    { label: "New group with this tab", onSelect: () => void actions.createWith(key) },
-    ...(current === undefined
-      ? []
-      : [{ label: "Remove from group", onSelect: () => actions.putTab(key, null) }]),
+    {
+      label: keys.length === 1 ? "New group with this tab" : `New group with ${keys.length} tabs`,
+      onSelect: () => void actions.createWith(keys),
+    },
+    ...(keys.some((key) => groupOfKey(groups, key) !== undefined)
+      ? [{ label: "Remove from group", onSelect: () => actions.putTabs(keys, null) }]
+      : []),
     ...(others.length === 0
       ? []
       : [
           { heading: "Move to group" },
           ...others.map(({ id, name }) => ({
             label: name,
-            onSelect: () => actions.putTab(key, id),
+            onSelect: () => actions.putTabs(keys, id),
           })),
         ]),
   ]

@@ -1,4 +1,4 @@
-import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import {
   pageTabKey,
   subViewKey,
@@ -7,8 +7,8 @@ import {
   type Tab as ContractTab,
 } from "@ivin/contracts/tab"
 import { groupOfKey } from "@ivin/contracts/tab-groups"
-import { useContext } from "react"
-import type { ReorderItem, Tab as ApiTab } from "@ivin/plugin-api/ui"
+import type { MouseEvent } from "react"
+import type { MenuItem, ReorderItem, Tab as ApiTab } from "@ivin/plugin-api/ui"
 import { ContextMenu } from "@ivin/kit"
 import { Tab } from "../../../core/components/tab/tab.tsx"
 import { Slot } from "../../../app/slot-renderer.tsx"
@@ -17,20 +17,19 @@ import { useSessionActions } from "../../session/hooks/use-session-actions.ts"
 import { SessionCardTrigger } from "../../session/ui/session-card.tsx"
 import { SessionMark } from "../../session/ui/session-mark.tsx"
 import { terminalsOf } from "../../terminal/atoms/watch-terminals.ts"
-import { closingOf } from "../../view/atoms/confirm-closing.ts"
 import { pageOwner } from "../../view/atoms/view-lives.ts"
 import { tabMenu, useMoveOutsideSessionTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
-import { closePageAtom } from "../atoms/close-page.ts"
-import { closeTabAtom } from "../atoms/close-tab.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { openPageAtom } from "../atoms/open-page.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
+import { useCloseWithoutAsking } from "../hooks/use-close-without-asking.ts"
 import { useTabGroupItems } from "../hooks/use-group-actions.ts"
-import { closingOfTab, useRequestCloseTab } from "../hooks/use-request-close-tab.ts"
+import { useRequestCloseTab } from "../hooks/use-request-close-tab.ts"
+import { useSelectionMenu } from "../hooks/use-selection-menu.ts"
+import { useTabSelection } from "../hooks/use-tab-selection.ts"
 import { apiTabKey } from "../rules/api-tab.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
-import { needsClosePrompt } from "../rules/close-prompt.ts"
 import { selectedTabKey } from "../rules/selected-tab.ts"
 
 interface TabItemProps {
@@ -41,21 +40,31 @@ interface TabItemProps {
   reorder: ReorderItem | undefined
   requestClose: () => void
   onCloseMany: (scope: CloseScope) => void
+  // Selected together with other tabs, whose menu replaces the tab's own.
+  selectionMenu: ReadonlyArray<MenuItem> | null
+  onClick: (event: MouseEvent, open: () => void) => void
+  onContextMenu: () => void
 }
+
+const IN_SELECTION = "Selected together with other tabs"
 
 function PageTabItem({
   projectPath,
   page,
   ...props
 }: TabItemProps & { projectPath: string; page: SubView }) {
-  const { selected, focusable, iconOnly, requestClose, onCloseMany } = props
+  const { selected, focusable, iconOnly, requestClose, onCloseMany, selectionMenu } = props
   const owner = pageOwner(projectPath)
   const { title, label, icon } = useViewLook(owner, page)
   const moveTo = useMoveOutsideSessionTo(page, "page")
   const openPage = useAtomSet(openPageAtom)
-  const items = useTabGroupItems(projectPath, pageTabKey(page), "bar")
+  const items = useTabGroupItems(projectPath, [pageTabKey(page)], "bar")
   return (
-    <ContextMenu items={tabMenu({ items, moveTo, close: requestClose, closeMany: onCloseMany })}>
+    <ContextMenu
+      items={
+        selectionMenu ?? tabMenu({ items, moveTo, close: requestClose, closeMany: onCloseMany })
+      }
+    >
       <Tab
         {...props.reorder}
         data-testid="tab"
@@ -67,9 +76,12 @@ function PageTabItem({
         hint={label}
         iconOnly={iconOnly}
         close={{ label: title, onClose: requestClose }}
-        onSelect={() => openPage({ projectPath, page })}
+        onSelect={(event) => props.onClick(event, () => openPage({ projectPath, page }))}
+        onContextMenu={props.onContextMenu}
+        inSelection={selectionMenu !== null}
         tabProps={{
           title: iconOnly ? title : undefined,
+          "aria-description": selectionMenu === null ? undefined : IN_SELECTION,
           "data-view-tab": subViewKey(page),
           "data-movable": moveTo.length > 0 ? "" : undefined,
         }}
@@ -83,23 +95,26 @@ function SessionTabItem({
   sessionId,
   ...props
 }: TabItemProps & { projectPath: string; sessionId: string }) {
-  const { selected, focusable, iconOnly, requestClose, onCloseMany } = props
+  const { selected, focusable, iconOnly, requestClose, onCloseMany, selectionMenu } = props
   const session = useAtomValue(sessionsOf(projectPath).item(sessionId))
   const openTab = useAtomSet(openTabAtom)
   // Both mounted, or the feed's writes to the unmounted one are dropped and a close never asks.
   useAtomMount(terminalsOf(sessionId).items)
   useAtomMount(terminalsOf(sessionId).loaded)
   const actions = useSessionActions(session, false)
-  const groupItems = useTabGroupItems(projectPath, sessionId, "bar")
+  const groupItems = useTabGroupItems(projectPath, [sessionId], "bar")
   if (!session) return null
   return (
     <SessionCardTrigger session={session} place="tab">
       <ContextMenu
-        items={tabMenu({
-          items: [...actions.items, "separator", ...groupItems],
-          close: requestClose,
-          closeMany: onCloseMany,
-        })}
+        items={
+          selectionMenu ??
+          tabMenu({
+            items: [...actions.items, "separator", ...groupItems],
+            close: requestClose,
+            closeMany: onCloseMany,
+          })
+        }
       >
         <Tab
           {...props.reorder}
@@ -126,33 +141,14 @@ function SessionTabItem({
           {...(!iconOnly && {
             badge: <Slot slot="session.badge" props={{ session }} />,
           })}
-          onSelect={() => openTab({ sessionId })}
+          onSelect={(event) => props.onClick(event, () => openTab({ sessionId }))}
+          onContextMenu={props.onContextMenu}
+          inSelection={selectionMenu !== null}
+          tabProps={{ "aria-description": selectionMenu === null ? undefined : IN_SELECTION }}
         />
       </ContextMenu>
     </SessionCardTrigger>
   )
-}
-
-// Closes the tabs the scope names from `from`; one whose close asks first stays, the prompt asking for one tab at a time.
-function useCloseMany(projectPath: string) {
-  const registry = useContext(RegistryContext)
-  const closeTabAndWait = useAtomSet(closeTabAtom, { mode: "promiseExit" })
-  const closePageAndWait = useAtomSet(closePageAtom, { mode: "promiseExit" })
-  return async (scope: CloseScope, from: number) => {
-    const { tabs } = registry.get(tabsOf(projectPath).value)
-    for (const tab of closeScopeOf(tabs, scope, from)) {
-      if (tab.kind === "page") {
-        const closing = closingOf(registry, pageOwner(projectPath), tab.page)
-        if (closing?.confirmation != null) continue
-        await closePageAndWait({ projectPath, page: tab.page })
-        closing?.onClose?.()
-        continue
-      }
-      const closing = await closingOfTab(registry, projectPath, tab.sessionId)
-      if (closing !== null && !needsClosePrompt(closing))
-        await closeTabAndWait({ projectPath, sessionId: tab.sessionId })
-    }
-  }
 }
 
 // One tab of the project's tab bar; the bar's model says whether it is selected and where it stands.
@@ -163,14 +159,25 @@ export function BarTab({ tab, reorder }: { tab: ContractTab; reorder?: ReorderIt
   const key = tabKey(tab)
   const selectedKey = selectedTabKey(bar)
   const requestClose = useRequestCloseTab()
-  const closeMany = useCloseMany(projectPath)
+  const closeWithoutAsking = useCloseWithoutAsking(projectPath)
+  const selection = useTabSelection(projectPath)
+  const selectionMenu = useSelectionMenu(projectPath, selection.keys, "bar")
+  const inSelection = selection.keys.includes(key)
   const props: TabItemProps = {
     selected: key === selectedKey,
     focusable: key === (selectedKey ?? keys[0]),
     iconOnly: groupOfKey(bar.groups, key)?.folded === true,
     reorder,
     requestClose: () => void requestClose(tab),
-    onCloseMany: (scope) => void closeMany(scope, keys.indexOf(key)),
+    onCloseMany: (scope) =>
+      void closeWithoutAsking(closeScopeOf(bar.tabs, scope, keys.indexOf(key))),
+    selectionMenu: inSelection ? selectionMenu : null,
+    onClick: (event, open) => {
+      if (!selection.click(key, event, keys)) open()
+    },
+    onContextMenu: () => {
+      if (!inSelection) selection.end()
+    },
   }
   return tab.kind === "session" ? (
     <SessionTabItem projectPath={projectPath} sessionId={tab.sessionId} {...props} />

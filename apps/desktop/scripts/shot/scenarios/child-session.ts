@@ -78,6 +78,34 @@ const run = async (shot: Shot) => {
   await name.click()
   await window.locator('[data-testid="tab"][data-icon-only]').first().waitFor()
   await shoot("group-folded")
+  // Several tabs selected together, all in view, and the menu that acts on them.
+  await name.click({ button: "right" })
+  await window.getByRole("menuitem", { name: "Ungroup" }).click()
+  await name.waitFor({ state: "detached" })
+  const tabs = window.locator('[data-testid="tab"][data-look="bar"]')
+  await tabs.nth(1).click({ modifiers: ["Shift"] })
+  await window.locator("[data-in-selection]").nth(2).waitFor()
+  await window.getByRole("textbox").first().hover()
+  await window.keyboard.press("ControlOrMeta+\\")
+  await window.getByRole("navigation", { name: "Sessions" }).waitFor({ state: "hidden" })
+  await shoot("tabs-selected")
+  const setLayout = (layout: string) =>
+    window.evaluate(
+      (value) =>
+        document.querySelector(".iv-app:not([hidden])")?.setAttribute("data-window-layout", value),
+      layout,
+    )
+  await setLayout("panels")
+  await shoot("tabs-selected-floating")
+  await setLayout("plane")
+  await window.emulateMedia({ colorScheme: "dark" })
+  await shoot("tabs-selected-dark")
+  await window.emulateMedia({ colorScheme: null })
+  await window.keyboard.press("ControlOrMeta+\\")
+  await window.getByRole("navigation", { name: "Sessions" }).waitFor()
+  await tabs.nth(1).click({ button: "right" })
+  await window.getByRole("menuitem", { name: "New group with 3 tabs" }).waitFor()
+  await shoot("selection-menu")
 }
 
 export const childSession: Scenario = { name: "child-session", run }

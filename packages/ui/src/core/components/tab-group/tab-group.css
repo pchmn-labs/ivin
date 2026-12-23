@@ -117,15 +117,8 @@
   field-sizing: content;
 }
 
-/* As wide as the empty slot beside the menu's other items. */
 .iv-tab-group__swatch {
-  display: grid;
-  width: 14px;
-  place-items: center;
-}
-
-.iv-tab-group__swatch::before {
-  content: "";
+  flex: none;
   width: var(--iv-space-2);
   height: var(--iv-space-2);
   border-radius: var(--iv-radius-pill);

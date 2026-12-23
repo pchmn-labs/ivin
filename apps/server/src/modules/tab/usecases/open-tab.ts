@@ -38,7 +38,7 @@ export const openTab = (
           ? appended
           : gatherGroups({ ...appended, keys: insertAfter(appended.keys, sessionId, after) })
       const group = groupId ?? (yield* store.closedGroupOf(sessionId))
-      yield* store.setBar(projectPath, group === null ? bar : putInGroup(bar, sessionId, group))
+      yield* store.setBar(projectPath, group === null ? bar : putInGroup(bar, [sessionId], group))
       yield* publishTabEvent("tab.opened", tab)
     }
     yield* store.select(projectPath, { kind: "session", sessionId })

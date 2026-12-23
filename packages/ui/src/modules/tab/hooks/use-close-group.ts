@@ -7,7 +7,7 @@ import { closePageAtom } from "../atoms/close-page.ts"
 import { closeTabAtom } from "../atoms/close-tab.ts"
 import { groupClosePromptAtom } from "../atoms/group-close-prompt.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
-import { groupClosePrompt } from "../rules/group-close-prompt.ts"
+import { groupClosePrompt, type ClosedTogether } from "../rules/group-close-prompt.ts"
 import { selectedTabKey } from "../rules/selected-tab.ts"
 import { closingOfTab } from "./use-request-close-tab.ts"
 
@@ -35,16 +35,12 @@ export function useCloseTabs() {
   )
 }
 
-// Closes a group's tabs, after one prompt for all of them when something would be lost.
-export function useRequestCloseGroup(projectPath: string) {
+// Closes the tabs, after one prompt for all of them when something would be lost.
+export function useRequestCloseTabs(projectPath: string) {
   const registry = useContext(RegistryContext)
   const closeTabs = useCloseTabs()
   return useCallback(
-    async (groupId: string) => {
-      const bar = registry.get(tabsOf(projectPath).value)
-      const group = bar.groups.find(({ id }) => id === groupId)
-      if (group === undefined) return
-      const tabs = bar.tabs.filter((tab) => group.keys.includes(tabKey(tab)))
+    async (closed: ClosedTogether, tabs: ReadonlyArray<Tab>) => {
       const closings = await Promise.all(
         tabs.flatMap((tab) =>
           tab.kind === "session" ? [closingOfTab(registry, projectPath, tab.sessionId)] : [],
@@ -58,10 +54,25 @@ export function useRequestCloseGroup(projectPath: string) {
         const confirmation = closingOf(registry, pageOwner(projectPath), tab.page)?.confirmation
         return confirmation == null ? [] : [confirmation.title]
       })
-      const text = groupClosePrompt(group.name, loaded, asking)
+      const text = groupClosePrompt(closed, loaded, asking)
       if (text === null) return closeTabs(tabs, false)
       registry.set(groupClosePromptAtom, { tabs, text, open: true })
     },
     [registry, closeTabs, projectPath],
+  )
+}
+
+export function useRequestCloseGroup(projectPath: string) {
+  const registry = useContext(RegistryContext)
+  const requestClose = useRequestCloseTabs(projectPath)
+  return useCallback(
+    async (groupId: string) => {
+      const bar = registry.get(tabsOf(projectPath).value)
+      const group = bar.groups.find(({ id }) => id === groupId)
+      if (group === undefined) return
+      const tabs = bar.tabs.filter((tab) => group.keys.includes(tabKey(tab)))
+      await requestClose({ name: group.name }, tabs)
+    },
+    [registry, requestClose, projectPath],
   )
 }
