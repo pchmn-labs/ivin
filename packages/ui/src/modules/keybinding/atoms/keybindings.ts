@@ -27,8 +27,10 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "ctrl+mod+]", command: "project.next", when: null, pluginId: null },
   { key: "ctrl+mod+[", command: "project.previous", when: null, pluginId: null },
   { key: "escape", command: "session.interrupt", when: null, pluginId: null },
-  // After Interrupt, so it is tried first: ending a selection never stops the agent.
-  { key: "escape", command: "tab.endSelection", when: null, pluginId: null },
+  // Its own area, tried before no area: ending a selection never stops the agent.
+  { key: "escape", command: "tab.endSelection", when: "tabSelection", pluginId: null },
+  // Elsewhere the system opens the menu of the focused tab with it.
+  { key: "shift+f10", command: "tab.showMenu", when: null, pluginId: null, mac: true },
   { key: "enter", command: "composer.send", when: "composer", pluginId: null },
   { key: "mod+alt+enter", command: "session.sendNow", when: "composer", pluginId: null },
   { key: "mod+u", command: "composer.attachFiles", when: "composer", pluginId: null },

@@ -12,6 +12,7 @@ import { fakeTabSlice } from "../../../core/fake-server/tab.ts"
 import { fakeTerminalSlice } from "../../../core/fake-server/terminal.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { makeTestSession } from "../../../core/test-session.ts"
+import { SessionActionDialog } from "../../session/ui/session-action-dialog.tsx"
 import { TestTabBar } from "./test-tab-bar.tsx"
 
 const setup = async (
@@ -38,6 +39,7 @@ const setup = async (
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <TestTabBar projectPath="/p" />
+      <SessionActionDialog />
     </RegistryProvider>,
   )
   await expect.element(page.getByTestId("tab").first()).toBeVisible()
@@ -286,4 +288,21 @@ test("Close other tabs keeps every selected tab", async () => {
   await pick("Close other tabs")
 
   await vi.waitFor(() => expect(server.tabOrder("/p")).toEqual(["alpha", "gamma"]))
+})
+
+test("the selected tabs are archived from one confirmation, one after the other, the shown one last", async () => {
+  const server = await setup({ alpha: "idle", beta: "idle", gamma: "idle", other: "idle" })
+  await tab("alpha").click()
+  await selectWith("gamma", ["Shift"])
+  const first = server.holdNextCall("session.archive")
+  await tab("alpha").click({ button: "right" })
+  await pick("Archive 3 sessions")
+  await page.getByRole("button", { name: "Archive all" }).click()
+  await vi.waitFor(() => expect(server.callsOf("session.archive")).toBe(1))
+  await expect.element(tab("alpha")).toHaveAttribute("aria-selected", "true")
+  first.release()
+
+  const archived = () =>
+    [...server.sessions.values()].filter((each) => each.archivedAt !== null).map(({ id }) => id)
+  await vi.waitFor(() => expect(archived().toSorted()).toEqual(["alpha", "beta", "gamma"]))
 })

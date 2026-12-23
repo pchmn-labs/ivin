@@ -24,11 +24,17 @@ export function SessionActionDialog() {
     if (pending.action === "closeProject") closeProject(pending.project.path)
     else if (pending.action === "archiveAll" || pending.action === "deleteAll") {
       const run = pending.action === "archiveAll" ? archive : remove
-      const { onSettled } = pending
-      for (const { session } of pending.sessions)
-        void run({ projectPath: session.projectPath, sessionId: session.id }).then(() =>
-          onSettled?.(session),
-        )
+      const { closed, sessions, onSettled } = pending
+      const runAll = async () => {
+        for (const { session } of sessions) {
+          const done = run({ projectPath: session.projectPath, sessionId: session.id }).then(() =>
+            onSettled?.(session),
+          )
+          // In turn for sessions with a tab: each answer brings the tab bar, and a late one would put a tab back.
+          if (!closed) await done
+        }
+      }
+      void runAll()
     } else {
       const target = { projectPath: pending.session.projectPath, sessionId: pending.session.id }
       const run = pending.action === "archive" ? archive : remove

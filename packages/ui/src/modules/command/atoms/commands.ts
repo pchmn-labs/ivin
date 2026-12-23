@@ -58,6 +58,7 @@ export const coreCommands: ReadonlyArray<Command> = [
     ["tab.newGroup", "New group with the selected tabs"],
     ["tab.moveToGroup", "Move the selected tabs to group…"],
     ["tab.leaveGroup", "Remove the selected tabs from their group"],
+    ["tab.showMenu", "Show the menu of the selected tabs", hidden],
     ["tab.endSelection", "End the selection of several tabs", hidden],
     ["tab.newInGroup", "New session in group"],
     ["tab.toggleGroup", "Fold or unfold group"],

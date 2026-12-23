@@ -2,6 +2,7 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import type { TabClick } from "@ivin/plugin-api/ui"
 import { useEffect } from "react"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
+import { addWindowArea } from "../../keybinding/adapters/focus-areas.ts"
 import { isMac } from "../../keybinding/adapters/platform.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { tabSelectionAtom } from "../atoms/tab-selection.ts"
@@ -37,5 +38,7 @@ export function useTabSelectionEnd(projectPath: string) {
   useEffect(() => {
     if (over) end()
   })
-  useCommandHandler("tab.endSelection", end, keys.length > 0)
+  const several = keys.length > 0
+  useEffect(() => (several ? addWindowArea("tabSelection") : undefined), [several])
+  useCommandHandler("tab.endSelection", end, several)
 }

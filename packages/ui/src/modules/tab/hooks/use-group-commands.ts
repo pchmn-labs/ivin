@@ -6,7 +6,7 @@ import { selectedTabKey } from "../rules/selected-tab.ts"
 import { otherGroups, useGroupActions } from "./use-group-actions.ts"
 import { useTabSelection } from "./use-tab-selection.ts"
 
-// The tab's menu, which holds its groups, for a key bound to the command: the palette lists them itself.
+// The menu of the shown tab, or of the tabs selected together with it.
 const openSelectedTabMenu = () => {
   const tab = document.querySelector('.iv-tab[data-look="bar"][data-selected]')
   if (tab === null) return
@@ -31,6 +31,7 @@ export function useGroupCommands(projectPath: string) {
   const keys = together.length > 0 ? together : key === null ? [] : [key]
   const others = otherGroups(bar.groups, keys)
   const inGroup = group !== undefined
+  useCommandHandler("tab.showMenu", openSelectedTabMenu, keys.length > 0)
   useCommandHandler("tab.newGroup", () => actions.createWith(keys), keys.length > 0)
   useCommandHandler(
     "tab.moveToGroup",
