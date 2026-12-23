@@ -169,15 +169,12 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
         )}
       </fieldset>
       {AsyncResult.isFailure(listedWorktrees) && (
-        <div
-          className="iv-pick-working-folder__alert"
-          data-testid="pick-working-folder-worktrees-alert"
-        >
+        <div data-testid="pick-working-folder-worktrees-alert">
           <ErrorMessage message={listWorktreesFailure} onRetry={refreshWorktrees} />
         </div>
       )}
       {failure && (
-        <div className="iv-pick-working-folder__alert" data-testid="pick-working-folder-alert">
+        <div data-testid="pick-working-folder-alert">
           <ErrorMessage
             message={failure.text}
             {...(failure.retryable && { onRetry: () => void submit() })}
@@ -190,7 +187,7 @@ export function PickWorkingFolder(props: PickWorkingFolderProps) {
             {selected.description}
           </Text>
         </div>
-        <Button type="submit" variant="primary" disabled={pending}>
+        <Button type="submit" variant="primary" size="sm" disabled={pending}>
           {selected.choice.kind === "new_worktree" ? "Create and continue" : "Continue here"}
         </Button>
       </div>
