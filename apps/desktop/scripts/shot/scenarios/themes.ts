@@ -1,9 +1,9 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { type Scenario, type Shot, askHowManyFiles, openProject, openSettings } from "../app.ts"
 
-const THEMES = ["forest", "gruvbox", "catppuccin", "rose-pine"] as const
+const THEMES = ["forest", "gruvbox", "catppuccin", "ayu", "terracotta"] as const
 const SCHEMES = ["dark", "light"] as const
 const SURFACES = ["flat", "relief"] as const
 
@@ -28,7 +28,9 @@ div { margin: 16px 0; padding: 16px; border: 1px solid var(--iv-border-strong); 
 button { padding: 6px 12px; border: 0; border-radius: 6px; background: var(--iv-accent); color: var(--iv-accent-contrast); box-shadow: var(--iv-depth-primary) }
 </style><h2>Cluster pods</h2><div>api-7c9f4d-xk2lp<p>Running, 2 restarts</p><small>started 3 h ago</small></div><button>Restart</button>
 <script>new EventSource("/theme").onmessage = ({ data }) => {
-  for (const [name, value] of Object.entries(JSON.parse(data).tokens)) document.documentElement.style.setProperty(name, value)
+  const { tokens, surface, colorScheme } = JSON.parse(data)
+  document.title = [surface, colorScheme, tokens["--iv-accent"]].join(" ")
+  for (const [name, value] of Object.entries(tokens)) document.documentElement.style.setProperty(name, value)
 }</script>\`
 createServer((request, response) => {
   if (request.url !== "/theme") return response.setHeader("content-type", "text/html").end(PAGE)
@@ -38,6 +40,9 @@ createServer((request, response) => {
   request.on("close", () => pages.delete(response))
 }).listen(Number(process.env.PORT), "127.0.0.1")
 `
+
+const pageTitles = (app: Shot["app"]) =>
+  app.evaluate(({ webContents }) => webContents.getAllWebContents().map((page) => page.getTitle()))
 
 // One image of all the captures, in rows of `columns`.
 const sheetOf = (window: Page, pngs: ReadonlyArray<Buffer>, columns: number) =>
@@ -117,13 +122,19 @@ export const isFree = (order: Order): boolean => order.priceCents === 0
   await window.locator(".iv-all-changes .cm-line").first().waitFor()
   await window.getByRole("button", { name: "Terminal", exact: true }).click()
   await window.locator(".xterm").click()
+  const printed = join(home, "colours-printed")
+  const script = join(home, "colours.sh")
   // A prompt of its own: the user's names them and their machine.
-  await window.keyboard.type("exec env PS1='$ ' sh\n")
-  await window.waitForTimeout(500)
-  await window.keyboard.type(
-    'clear; for i in 0 1 2 3 4 5 6 7; do printf "\\e[3${i}mcolour $i \\e[9${i}mbright $i\\e[0m\\n"; done\n',
+  writeFileSync(
+    script,
+    `clear
+for i in 0 1 2 3 4 5 6 7; do printf "\\033[3\${i}mcolour $i \\033[9\${i}mbright $i\\033[0m\\n"; done
+touch "${printed}"
+PS1='$ ' exec sh
+`,
   )
-  await window.waitForTimeout(1000)
+  await window.keyboard.type(`exec sh "${script}"\n`)
+  while (!existsSync(printed)) await window.waitForTimeout(50)
   const tab = (name: string | RegExp) => window.getByRole("tab", { name }).last()
   for (const theme of THEMES) {
     const pngs: Buffer[] = []
@@ -143,6 +154,7 @@ export const isFree = (order: Order): boolean => order.priceCents === 0
             (document.getElementById("iv-themes")?.textContent ?? "").length > 0 === themed,
           [scheme === "dark", surface, theme !== "forest"] as const,
         )
+        // The terminal draws on a canvas, so nothing in the page says when it has its new colours.
         await window.waitForTimeout(400)
         const capture = async () =>
           pngs.push(await window.screenshot({ animations: "disabled", scale: "css" }))
@@ -153,7 +165,11 @@ export const isFree = (order: Order): boolean => order.priceCents === 0
         await window.locator(".iv-all-changes .cm-line").first().waitFor()
         await capture()
         await tab("Cluster pods").click()
-        await window.waitForTimeout(400)
+        const accent = await window.evaluate(() =>
+          getComputedStyle(document.documentElement).getPropertyValue("--iv-project-hue-1").trim(),
+        )
+        const title = `${surface} ${scheme} ${accent}`
+        while (!(await pageTitles(app)).includes(title)) await window.waitForTimeout(50)
         // A capture of the window leaves the page out; under a menu, the window draws a capture of it.
         await tab("Cluster pods").click({ button: "right" })
         await window.locator(".iv-web-page__capture").waitFor()

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { builtinThemes } from "./builtin-themes.ts"
 import { themeSchemes, type ThemeVariant } from "./theme.ts"
-import { completeVariant, contrastOf, lowContrasts } from "./theme-colors.ts"
+import { completeVariant, contrastOf, lowContrasts, themeTokens } from "./theme-colors.ts"
 
 test("a contrast is the WCAG ratio, whichever colour comes first", () => {
   expect(contrastOf("#000000", "#ffffff")).toBe(21)
@@ -44,4 +44,11 @@ test("the texts and grounds ivin computes are readable, even from a text barely 
   expect(
     completeVariant("dark", { ...base, background: "#282828", text: "#eeeeee" }).textMuted,
   ).not.toBe("#eeeeee")
+})
+
+test("the selected tab stands out from the tab bar in every dark theme, even one whose bar is the lighter ground", () => {
+  for (const [id, { dark }] of Object.entries(builtinThemes)) {
+    const tab = themeTokens("dark", dark!)["--iv-tab-selected-bg"]!
+    expect(contrastOf(tab, completeVariant("dark", dark!).backgroundCard), id).toBeGreaterThan(1.18)
+  }
 })

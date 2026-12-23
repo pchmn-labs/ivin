@@ -22,14 +22,16 @@ test("each list has the themes with that variant, and tells two themes of one na
     { value: "forest", label: "Forest" },
     { value: "gruvbox", label: "Gruvbox (gruvbox)" },
     { value: "catppuccin", label: "Catppuccin" },
-    { value: "rose-pine", label: "Rosé Pine" },
+    { value: "ayu", label: "Ayu" },
+    { value: "terracotta", label: "Terracotta" },
     { value: "night", label: "Gruvbox (night)" },
   ])
   expect(themeChoices("light", user).map(({ value }) => value)).toEqual([
     "forest",
     "gruvbox",
     "catppuccin",
-    "rose-pine",
+    "ayu",
+    "terracotta",
   ])
 })
 

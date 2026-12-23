@@ -105,28 +105,47 @@ const named = (prefix: string, colors: Readonly<Record<string, string>> = {}) =>
     ]),
   )
 
-const darkTokens = (v: FullVariant): Record<string, string> => ({
-  "--iv-danger-subtle": alpha(v.danger, 0.14),
-  "--iv-backdrop": alpha(v.backgroundWindow, 0.5),
-  "--iv-border": alpha(v.text, 0.08),
-  "--iv-border-strong": alpha(v.text, 0.15),
-  "--iv-agent-cursor": mix("#000000", v.accent, 0.3),
-  "--iv-relief-primary": `inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 ${alpha(v.accentContrast, 0.14)}, 0 1px 1px rgba(0, 0, 0, 0.4)`,
-  "--iv-relief-primary-press": `inset 0 1px 2px ${alpha(v.accentContrast, 0.3)}`,
-  "--iv-relief-edge-top": alpha(v.text, 0.18),
-  "--iv-relief-edge-side": alpha(v.text, 0.11),
-  "--iv-relief-edge-bottom": alpha(v.text, 0.07),
-  "--iv-relief-tab-edge-top": alpha(v.text, 0.14),
-  "--iv-relief-tab-edge-side": alpha(v.text, 0.07),
-  "--iv-relief-tab-edge-bottom": alpha(v.text, 0.03),
-  "--iv-relief-border-lit-top": alpha(v.text, 0.16),
-  "--iv-relief-border-lit-side": alpha(v.text, 0.09),
-  "--iv-relief-border-lit-bottom": alpha(v.text, 0.05),
-  "--iv-relief-border-strong-lit-top": alpha(v.text, 0.18),
-  "--iv-relief-border-strong-lit-side": alpha(v.text, 0.12),
-  "--iv-relief-border-strong-lit-bottom": alpha(v.text, 0.08),
-  "--iv-relief-switch-thumb-bg": mix("#ffffff", v.text, 0.2),
-})
+// Under it, the selected tab is hard to tell from the tab bar.
+const MIN_TAB_CONTRAST = 1.19
+
+const barIsLighter = (v: FullVariant) => luminance(v.backgroundCard) > luminance(v.background)
+
+const selectedTab = (v: FullVariant) => {
+  const ground = barIsLighter(v) ? v.backgroundCard : v.background
+  const fill = (percent: number) => mix(v.text, ground, percent / 100)
+  let percent = 6
+  while (percent < 50 && contrastOf(fill(percent), v.backgroundCard) < MIN_TAB_CONTRAST) percent++
+  return fill(percent)
+}
+
+const darkTokens = (v: FullVariant): Record<string, string> => {
+  // Cards darker than the ground around them stand out without a bright edge.
+  const strength = barIsLighter(v) ? 0.6 : 1
+  const edge = (share: number) => alpha(v.text, Number((share * strength).toFixed(3)))
+  return {
+    "--iv-tab-selected-bg": selectedTab(v),
+    "--iv-danger-subtle": alpha(v.danger, 0.14),
+    "--iv-backdrop": alpha(v.backgroundWindow, 0.5),
+    "--iv-border": edge(0.08),
+    "--iv-border-strong": edge(0.15),
+    "--iv-agent-cursor": mix("#000000", v.accent, 0.3),
+    "--iv-relief-primary": `inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 ${alpha(v.accentContrast, 0.14)}, 0 1px 1px rgba(0, 0, 0, 0.4)`,
+    "--iv-relief-primary-press": `inset 0 1px 2px ${alpha(v.accentContrast, 0.3)}`,
+    "--iv-relief-edge-top": edge(0.18),
+    "--iv-relief-edge-side": edge(0.11),
+    "--iv-relief-edge-bottom": edge(0.07),
+    "--iv-relief-tab-edge-top": edge(0.14),
+    "--iv-relief-tab-edge-side": edge(0.07),
+    "--iv-relief-tab-edge-bottom": edge(0.03),
+    "--iv-relief-border-lit-top": edge(0.16),
+    "--iv-relief-border-lit-side": edge(0.09),
+    "--iv-relief-border-lit-bottom": edge(0.05),
+    "--iv-relief-border-strong-lit-top": edge(0.18),
+    "--iv-relief-border-strong-lit-side": edge(0.12),
+    "--iv-relief-border-strong-lit-bottom": edge(0.08),
+    "--iv-relief-switch-thumb-bg": mix("#ffffff", v.text, 0.2),
+  }
+}
 
 const lightTokens = (v: FullVariant): Record<string, string> => {
   const shade = mix("#000000", v.text, 0.4)
