@@ -19,7 +19,7 @@ The design does without dense dashboards, IDE chrome and decoration.
 
 ## Colors
 
-Forest's palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an amber signal (`--iv-attention`), a cursor-red signal (`--iv-danger`), six project hues (`--iv-project-hue-0` to `-5`) and the harness marks' brand colours. Each colour has a light counterpart in `tokens.css`. In every other built-in theme, text has a contrast of at least 4.5 on its ground; a few of forest's colours are under it.
+Forest's palette is green-tinted neutrals, one yew-green accent (`--iv-accent`), an amber signal (`--iv-attention`), a cursor-red signal (`--iv-danger`), six project hues (`--iv-project-hue-0` to `-5`) and the harness marks' brand colours. Each colour has a light counterpart in `tokens.css`. In every other built-in theme, text has a contrast of at least 4.5 on the plain grounds; a few of forest's colours are under it. Code on a diff's tinted lines is under it in every theme.
 
 - **Prose** (`--iv-text-prose`) is the transcript's text colour: slightly dimmer than `--iv-text` in dark, to soften long text; image chips and a Markdown table's first column keep `--iv-text`.
 - **Raised ground** (`--iv-bg-raised`) is for controls, the composer, sheets, menus, tooltips and dialogs. A Markdown table body, the "Changed N files" card and the `/usage` card take half of it, because a full raised ground reads as the user's bubble (`--iv-bubble`).

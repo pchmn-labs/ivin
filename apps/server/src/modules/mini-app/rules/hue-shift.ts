@@ -62,9 +62,14 @@ const shift = (rgb: Rgb, hue: number): Rgb | null => {
 
 const COLOR = /#[0-9a-fA-F]{6}\b|rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/g
 
-// Moves every tinted neutral written in the text to the hue, keeping its lightness, chroma and alpha.
-export const shiftNeutrals = (text: string, hue: number): string =>
+// Moves every tinted neutral written in the text to the hue, except the hex colours to keep.
+export const shiftNeutrals = (
+  text: string,
+  hue: number,
+  keep: ReadonlySet<string> = new Set(),
+): string =>
   text.replace(COLOR, (match, r?: string, g?: string, b?: string, alpha?: string) => {
+    if (keep.has(match)) return match
     if (r === undefined || g === undefined || b === undefined) {
       const rgb = parseHex(match)
       const shifted = rgb === null ? null : shift(rgb, hue)

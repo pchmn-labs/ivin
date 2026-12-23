@@ -82,7 +82,8 @@ export const completeVariant = (scheme: ThemeScheme, variant: ThemeVariant): Ful
       variant.backgroundWindow ??
       (dark ? mix("#000000", background, 0.6) : mix(text, background, 0.1)),
   }
-  const grounds = [background, ...Object.values(backgrounds)]
+  const { backgroundWindow: _nothingWrittenOnIt, ...written } = backgrounds
+  const grounds = [background, ...Object.values(written)]
   return {
     ...variant,
     ...backgrounds,
@@ -190,6 +191,8 @@ export const themeTokens = (scheme: ThemeScheme, variant: ThemeVariant): Record<
     ),
     ...(dark ? darkTokens(v) : lightTokens(v)),
     ...named("--iv-syntax-", v.syntax),
+    // tokens.css gives it forest's accent, which is green; another theme's may be any colour.
+    "--iv-terminal-bright-green": "var(--iv-project-hue-0-hover)",
     ...named("--iv-terminal-", v.terminal),
   }
 }

@@ -89,6 +89,7 @@ export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
         orange: "#fe8019",
         teal: "#8ec07c",
       },
+      diff: { added: "#79740e", deleted: "#cc241d" },
       syntax: {
         keyword: "#fb5440",
         string: "#b8bb26",
@@ -156,6 +157,7 @@ export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
         orange: "#fab387",
         teal: "#94e2d5",
       },
+      diff: { added: "#40a02b", deleted: "#d20f39" },
       syntax: {
         keyword: "#cba6f7",
         string: "#a6e3a1",
@@ -223,7 +225,7 @@ export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
         orange: "#ebbcba",
         teal: "#9ccfd8",
       },
-      diff: { added: "#3e8fb0", deleted: "#eb6f92" },
+      diff: { added: "#31748f", deleted: "#b4637a" },
       syntax: {
         keyword: "#3e8fb0",
         string: "#f6c177",

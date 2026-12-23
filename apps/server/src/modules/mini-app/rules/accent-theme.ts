@@ -29,13 +29,19 @@ export const themeWithAccent = (
     return theme
   }
   const hueAngle = hueOf(to.accent)
+  // A theme's hue can be as pale as a neutral, and it colours code, git and the accent itself.
+  const hues = new Set(
+    Object.entries(tokens).flatMap(([name, value]) =>
+      /^--iv-project-hue-\d$/.test(name) ? [value] : [],
+    ),
+  )
   const next: Record<string, string> = {}
   for (const [name, value] of Object.entries(tokens)) {
     const recoloured = NOT_THE_ACCENT.test(name) ? value : value.replaceAll(from.accent, to.accent)
     next[name] =
       hueAngle === null || name.startsWith("--iv-project-")
         ? recoloured
-        : shiftNeutrals(recoloured, hueAngle)
+        : shiftNeutrals(recoloured, hueAngle, hues)
   }
   next["--iv-accent-hover"] = to.hover
   next["--iv-accent-contrast"] = to.contrast

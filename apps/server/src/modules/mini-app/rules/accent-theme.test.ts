@@ -58,3 +58,19 @@ test("a cream ground moved to blue stays a pale neutral", () => {
   const cream = { ...theme, tokens: { ...theme.tokens, "--iv-bg": "#fbf1c7" } }
   expect(themeWithAccent(cream, "hue-1").tokens["--iv-bg"]).toBe("#e3f2ff")
 })
+
+test("a hue as pale as a neutral keeps its colour, as the accent and in the code", () => {
+  const rose = {
+    ...theme,
+    tokens: {
+      ...theme.tokens,
+      "--iv-project-hue-1": "#ebbcba",
+      "--iv-project-hue-2": "#9ccfd8",
+      "--iv-syntax-type": "#9ccfd8",
+    },
+  }
+  expect(themeWithAccent(rose, "hue-1").tokens).toMatchObject({
+    "--iv-accent": "#ebbcba",
+    "--iv-syntax-type": "#9ccfd8",
+  })
+})
