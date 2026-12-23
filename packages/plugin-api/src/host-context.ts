@@ -20,6 +20,7 @@ import type {
   SessionUsage,
   Settings,
   Tab,
+  TabGroup,
   TaskItem,
   Terminal,
   ToolCallItem,
@@ -34,6 +35,8 @@ import type { MenuItem } from "./components/controls.ts"
 import type { HostComponents } from "./components/host-components.ts"
 import type {
   DragReorderOptions,
+  TabsReorder,
+  TabsReorderOptions,
   ErrorMessageProps,
   ReorderItem,
   ReorderPlacement,
@@ -240,6 +243,8 @@ export interface UiHost {
   readonly useSelectedSessionId: () => string | null
   // The selected project's tabs, in tab bar order: its sessions' and its `page` views'.
   readonly useTabs: () => ReadonlyArray<Tab>
+  // The selected project's tab groups, in tab bar order.
+  readonly useTabGroups: () => ReadonlyArray<TabGroup>
   // The selected project's tabs and sessions: `loaded` once its tabs first arrive from the server,
   // `failed` while either feed is down, and `retry` restarts the one that failed.
   readonly useSessionListStatus: () => {
@@ -249,8 +254,12 @@ export interface UiHost {
   }
   // Selects the session's project and its tab, opening one if it has none.
   readonly useOpenTab: () => (sessionId: string) => void
-  // Moves a tab of the selected project before or after another of its tabs.
+  // Moves a tab of the selected project before or after another of its tabs, into that tab's group or out of its own.
   readonly useMoveTab: () => (tab: Tab, target: Tab, placement: ReorderPlacement) => void
+  // Drags the selected project's tabs, in and out of its groups, and its groups as a whole.
+  readonly useTabsReorder: (options: TabsReorderOptions) => TabsReorder
+  // The items of a tab's menu that put it in a group or take it out; a group they create is named in the Sessions list.
+  readonly useTabGroupMenu: (tab: Tab) => ReadonlyArray<MenuItem>
   // Reorders a list by dragging its items along one axis, as the tab bar does.
   readonly useDragReorder: (options: DragReorderOptions) => {
     readonly item: (key: string) => ReorderItem

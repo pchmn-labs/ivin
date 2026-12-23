@@ -1,0 +1,85 @@
+import { TabRpcs, type ProjectTabs } from "@ivin/contracts/tab"
+import {
+  groupOfKey,
+  putInGroup,
+  withGroupChanged,
+  withoutGroup,
+  type GroupedKeys,
+  type TabGroupChange,
+} from "@ivin/contracts/tab-groups"
+import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
+import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
+import { groupedKeysOf, withGroupedKeys } from "../rules/grouped-bar.ts"
+import { tabsOf } from "./list-tabs.ts"
+
+// Shows `next` at once, then the bar the server answers with; on a failure, the bar it still has.
+const changingBar =
+  (projectPath: string, next: (bar: GroupedKeys) => GroupedKeys) =>
+  <E, R>(run: Effect.Effect<ProjectTabs, E, R>) =>
+    Effect.gen(function* () {
+      const client = yield* rpcClient(TabRpcs)
+      const state = tabsOf(projectPath)
+      const before = yield* state.get
+      if (before !== null) yield* state.set(withGroupedKeys(before, next(groupedKeysOf(before))))
+      return yield* run.pipe(
+        Effect.tap(state.set),
+        Effect.onError(() =>
+          client["tab.list"]({ projectPath }).pipe(Effect.flatMap(state.set), Effect.ignore),
+        ),
+      )
+    })
+
+// Answers with the group created, or null when the tab closed meanwhile.
+export const createGroupAtom = serverRuntime
+  .fn<{ readonly projectPath: string; readonly key: string }>()(
+    Effect.fnUntraced(function* ({ projectPath, key }) {
+      const client = yield* rpcClient(TabRpcs)
+      const bar = yield* client["tab.createGroup"]({ projectPath, key, name: "New group" })
+      yield* tabsOf(projectPath).set(bar)
+      return groupOfKey(bar.groups, key) ?? null
+    }),
+    { concurrent: true },
+  )
+  .pipe(Atom.keepAlive)
+
+export const setTabGroupAtom = serverRuntime
+  .fn<{
+    readonly projectPath: string
+    readonly key: string
+    readonly groupId: string | null
+    readonly keys?: ReadonlyArray<string>
+  }>()(
+    Effect.fnUntraced(function* ({ projectPath, key, groupId, keys }) {
+      const client = yield* rpcClient(TabRpcs)
+      return yield* changingBar(projectPath, (bar) => putInGroup(bar, key, groupId, keys))(
+        client["tab.setGroup"]({ projectPath, key, groupId, keys }),
+      )
+    }),
+    { concurrent: true },
+  )
+  .pipe(Atom.keepAlive)
+
+export const changeGroupAtom = serverRuntime
+  .fn<{ readonly projectPath: string; readonly groupId: string } & TabGroupChange>()(
+    Effect.fnUntraced(function* ({ projectPath, groupId, ...change }) {
+      const client = yield* rpcClient(TabRpcs)
+      return yield* changingBar(projectPath, (bar) => withGroupChanged(bar, groupId, change))(
+        client["tab.changeGroup"]({ projectPath, groupId, ...change }),
+      )
+    }),
+    { concurrent: true },
+  )
+  .pipe(Atom.keepAlive)
+
+export const ungroupAtom = serverRuntime
+  .fn<{ readonly projectPath: string; readonly groupId: string }>()(
+    Effect.fnUntraced(function* ({ projectPath, groupId }) {
+      const client = yield* rpcClient(TabRpcs)
+      return yield* changingBar(projectPath, (bar) => withoutGroup(bar, groupId))(
+        client["tab.ungroup"]({ projectPath, groupId }),
+      )
+    }),
+    { concurrent: true },
+  )
+  .pipe(Atom.keepAlive)

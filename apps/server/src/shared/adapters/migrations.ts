@@ -476,6 +476,24 @@ export const migrations: readonly Migration[] = [
     version: 49,
     sql: "ALTER TABLE sessions ADD COLUMN parent_session_id TEXT",
   },
+  {
+    version: 50,
+    sql: `CREATE TABLE tab_groups (
+      id TEXT PRIMARY KEY,
+      project_path TEXT NOT NULL,
+      name TEXT NOT NULL,
+      color TEXT NOT NULL,
+      folded INTEGER NOT NULL
+    );
+    ALTER TABLE tabs ADD COLUMN group_id TEXT;
+    CREATE TABLE closed_tab_groups (
+      session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+      group_id TEXT NOT NULL REFERENCES tab_groups (id) ON DELETE CASCADE
+    );
+    CREATE TABLE ungrouped_sessions (
+      session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE
+    )`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

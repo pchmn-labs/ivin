@@ -1,4 +1,5 @@
 import { canonicalJson, subViewKey, tabKey, type SessionTab, type Tab } from "@ivin/contracts/tab"
+import { gatherGroups, type TabGroup, type TabGroupColor } from "@ivin/contracts/tab-groups"
 import { Effect, Layer } from "effect"
 import { Database } from "../../../shared/adapters/database.ts"
 import type { TabRef } from "../rules/tab-refs.ts"
@@ -10,9 +11,10 @@ interface TabRow {
   view: string | null
   params: string | null
   project_path: string
+  group_id: string | null
 }
 
-const TAB_COLUMNS = "rowid, session_id, view, params, project_path"
+const TAB_COLUMNS = "rowid, session_id, view, params, project_path, group_id"
 
 const toTab = (row: TabRow): Tab =>
   row.session_id === null
@@ -22,6 +24,21 @@ const toTab = (row: TabRow): Tab =>
         projectPath: row.project_path,
       }
     : { kind: "session", sessionId: row.session_id, projectPath: row.project_path }
+
+interface GroupRow {
+  id: string
+  name: string
+  color: TabGroupColor
+  folded: number
+}
+
+const toGroup = (row: GroupRow, keys: readonly string[]): TabGroup => ({
+  id: row.id,
+  name: row.name,
+  color: row.color,
+  folded: row.folded === 1,
+  keys,
+})
 
 interface SelectedRow {
   selected_session_id: string | null
@@ -61,6 +78,11 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
       db
         .prepare(`SELECT ${TAB_COLUMNS} FROM tabs WHERE project_path = ? ORDER BY position`)
         .all(projectPath) as unknown as TabRow[]
+    // Their rows in `closed_tab_groups` go with them.
+    const deleteEmptyGroups = () =>
+      db.exec(
+        "DELETE FROM tab_groups WHERE id NOT IN (SELECT group_id FROM tabs WHERE group_id IS NOT NULL)",
+      )
     return {
       find: (sessionId) =>
         Effect.sync(() => {
@@ -96,7 +118,12 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
       remove: (sessionId) =>
         Effect.sync(() => {
           db.prepare("DELETE FROM sub_views WHERE session_id = ?").run(sessionId)
+          db.prepare(
+            `INSERT OR REPLACE INTO closed_tab_groups (session_id, group_id)
+             SELECT session_id, group_id FROM tabs WHERE session_id = ? AND group_id IS NOT NULL`,
+          ).run(sessionId)
           db.prepare("DELETE FROM tabs WHERE session_id = ?").run(sessionId)
+          deleteEmptyGroups()
         }),
       removePage: (projectPath, page) =>
         Effect.sync(() => {
@@ -105,6 +132,7 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
             page.view,
             canonicalJson(page.params),
           )
+          deleteEmptyGroups()
         }),
       sessionIds: Effect.sync(() =>
         (
@@ -119,15 +147,67 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
             "DELETE FROM sub_views WHERE session_id IN (SELECT session_id FROM tabs WHERE project_path = ?)",
           ).run(projectPath)
           db.prepare("DELETE FROM tabs WHERE project_path = ?").run(projectPath)
+          deleteEmptyGroups()
         }),
-      setOrder: (projectPath, keys) =>
+      barOf: (projectPath) =>
+        Effect.sync(() => {
+          const tabs = rowsOf(projectPath).map((row) => ({
+            key: tabKey(toTab(row)),
+            groupId: row.group_id,
+          }))
+          const groups = db
+            .prepare("SELECT id, name, color, folded FROM tab_groups WHERE project_path = ?")
+            .all(projectPath) as unknown as GroupRow[]
+          return gatherGroups({
+            keys: tabs.map(({ key }) => key),
+            groups: groups.map((row) =>
+              toGroup(
+                row,
+                tabs.flatMap(({ key, groupId }) => (groupId === row.id ? [key] : [])),
+              ),
+            ),
+          })
+        }),
+      setBar: (projectPath, { keys, groups }) =>
         Effect.sync(() => {
           const rowids = new Map(rowsOf(projectPath).map((row) => [tabKey(toTab(row)), row.rowid]))
-          const update = db.prepare("UPDATE tabs SET position = ? WHERE rowid = ?")
+          const groupIds = new Map(groups.flatMap(({ id, keys }) => keys.map((key) => [key, id])))
+          const update = db.prepare("UPDATE tabs SET position = ?, group_id = ? WHERE rowid = ?")
           keys.forEach((key, position) => {
             const rowid = rowids.get(key)
-            if (rowid !== undefined) update.run(position, rowid)
+            if (rowid !== undefined) update.run(position, groupIds.get(key) ?? null, rowid)
           })
+          const save = db.prepare(
+            `INSERT INTO tab_groups (id, project_path, name, color, folded) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET name = excluded.name, color = excluded.color, folded = excluded.folded`,
+          )
+          for (const { id, name, color, folded } of groups)
+            save.run(id, projectPath, name, color, Number(folded))
+          deleteEmptyGroups()
+          db.prepare(
+            `DELETE FROM ungrouped_sessions WHERE session_id IN
+               (SELECT session_id FROM tabs WHERE project_path = ? AND group_id IS NOT NULL)`,
+          ).run(projectPath)
+        }),
+      closedGroupOf: (sessionId) =>
+        Effect.sync(() => {
+          const row = db
+            .prepare("SELECT group_id FROM closed_tab_groups WHERE session_id = ?")
+            .get(sessionId) as { group_id: string } | undefined
+          return row?.group_id ?? null
+        }),
+      isUngrouped: (sessionId) =>
+        Effect.sync(
+          () =>
+            db.prepare("SELECT 1 FROM ungrouped_sessions WHERE session_id = ?").get(sessionId) !==
+            undefined,
+        ),
+      markUngrouped: (sessionIds) =>
+        Effect.sync(() => {
+          const mark = db.prepare(
+            "INSERT OR IGNORE INTO ungrouped_sessions (session_id) VALUES (?)",
+          )
+          for (const sessionId of sessionIds) mark.run(sessionId)
         }),
       select: (projectPath, tab) =>
         Effect.sync(() => {
@@ -146,6 +226,7 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
         Effect.sync(() => {
           const remove = db.prepare("DELETE FROM tabs WHERE view = ?")
           views.forEach((view) => remove.run(view))
+          deleteEmptyGroups()
           // A project whose selected page went selects its last remaining tab.
           db.exec(
             `UPDATE open_projects SET

@@ -3,39 +3,42 @@ import {
   IconButton,
   Slot,
   Tab,
+  TabGroup,
   TabList,
-  useDragReorder,
-  useMoveTab,
+  keyOfTab,
+  tabSegments,
   useRunCommand,
+  useTabGroups,
   useTabs,
+  useTabsReorder,
   type Tab as OpenTab,
 } from "@ivin/plugin-api/ui"
 
-const keyOf = (tab: OpenTab) =>
-  "sessionId" in tab ? tab.sessionId : `${tab.view}\n${JSON.stringify(tab.params)}`
-
 export function TabBarBody() {
   const tabs = useTabs()
-  const keys = tabs.map(keyOf)
-  const moveTab = useMoveTab()
+  const segments = tabSegments(tabs, useTabGroups())
   const runCommand = useRunCommand()
-  const drag = useDragReorder({
-    axis: "x",
-    keys,
-    onMove: (moved, target, placement) => {
-      const from = tabs[keys.indexOf(moved)]
-      const to = tabs[keys.indexOf(target)]
-      if (from !== undefined && to !== undefined) moveTab(from, to, placement)
-    },
-  })
+  const reorder = useTabsReorder({ axis: "x", tabs, foldedTabs: true })
+  const drawTab = (tab: OpenTab) => <Tab key={keyOfTab(tab)} tab={tab} reorder={reorder.tab(tab)} />
   return (
     <>
       <HistoryButtons />
       <div className="tabs">
         <TabList className="list" aria-label="Open tabs">
-          {tabs.map((tab, index) => (
-            <Tab key={keys[index]} tab={tab} reorder={drag.item(keys[index]!)} />
-          ))}
+          {segments.map((segment) =>
+            "tab" in segment ? (
+              drawTab(segment.tab)
+            ) : (
+              <TabGroup
+                key={segment.group.id}
+                group={segment.group}
+                look="bar"
+                reorder={reorder.group(segment.group)}
+              >
+                {segment.tabs.map(drawTab)}
+              </TabGroup>
+            ),
+          )}
         </TabList>
         <IconButton
           icon="plus"

@@ -5,6 +5,12 @@
   min-width: var(--iv-tab-min-width);
 }
 
+.iv-session-card-trigger[data-place="tab"]:has(> .iv-tab[data-icon-only]) {
+  flex: none;
+  width: auto;
+  min-width: 0;
+}
+
 .iv-session-card__positioner {
   transition:
     top var(--iv-duration-base) var(--iv-ease-out),

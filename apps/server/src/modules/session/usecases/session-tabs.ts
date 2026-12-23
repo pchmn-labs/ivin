@@ -6,10 +6,10 @@ export class SessionTabs extends Context.Service<
   {
     // Selects the next tab when the session's was selected; no-op when the session has none.
     readonly remove: (sessionId: string) => Effect.Effect<void>
-    // Leaves the selection; at the end when the parent has no tab, no-op when the session has one.
+    // In its parent's tab group. Leaves the selection; at the end when the parent has no tab, no-op when the session has one.
     readonly openAfterParent: (
       session: Pick<Session, "id" | "projectPath">,
-      parentId: string,
+      parent: Pick<Session, "id" | "title">,
       descendants: ReadonlySet<string>,
     ) => Effect.Effect<void>
     readonly openSessionIds: (projectPath: string) => Effect.Effect<readonly string[]>

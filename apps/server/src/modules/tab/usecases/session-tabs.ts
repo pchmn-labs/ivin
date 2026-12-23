@@ -18,8 +18,12 @@ export const layerSessionTabs = Layer.effect(SessionTabs)(
           Effect.provideService(TabStore, tabs),
           Effect.provideService(PluginBridge, bridge),
         ),
-      openAfterParent: ({ id, projectPath }, parentId, descendants) =>
-        addTab(id, projectPath, { parentId, descendants }).pipe(
+      openAfterParent: ({ id, projectPath }, parent, descendants) =>
+        addTab(id, projectPath, {
+          parentId: parent.id,
+          parentTitle: parent.title,
+          descendants,
+        }).pipe(
           Effect.provideService(TabStore, tabs),
           Effect.provideService(PluginBridge, bridge),
           Effect.provideService(TabPushes, pushes),

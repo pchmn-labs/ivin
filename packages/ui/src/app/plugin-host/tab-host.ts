@@ -7,6 +7,8 @@ import { sessionsOf } from "../../modules/session/atoms/list-sessions.ts"
 import { tabsOf } from "../../modules/tab/atoms/list-tabs.ts"
 import { openTabAtom } from "../../modules/tab/atoms/open-tab.ts"
 import { useMoveTab } from "../../modules/tab/hooks/use-move-tab.ts"
+import { useTabGroupItems } from "../../modules/tab/hooks/use-group-actions.ts"
+import { useTabsReorderIn } from "../../modules/tab/hooks/use-tabs-reorder.ts"
 import { apiTabKey } from "../../modules/tab/rules/api-tab.ts"
 import { useDragReorder } from "../../core/components/drag-reorder/drag-reorder.ts"
 import { selectedSessionIdAtom } from "../../modules/tab/atoms/selected-session-id.ts"
@@ -53,6 +55,14 @@ const useSelectedSessionId: UiHost["useSelectedSessionId"] = () =>
 
 const useTabs: UiHost["useTabs"] = () => useAtomValue(tabsOf(useProjectPath()).apiTabs)
 
+const useTabGroups: UiHost["useTabGroups"] = () => useAtomValue(tabsOf(useProjectPath()).apiGroups)
+
+const useTabsReorder: UiHost["useTabsReorder"] = (options) =>
+  useTabsReorderIn(useProjectPath(), options)
+
+const useTabGroupMenu: UiHost["useTabGroupMenu"] = (tab) =>
+  useTabGroupItems(tab.projectPath, apiTabKey(tab), "list")
+
 const useOpenTab: UiHost["useOpenTab"] = () => {
   const openTab = useAtomSet(openTabAtom)
   return (sessionId) => openTab({ sessionId })
@@ -66,6 +76,9 @@ const useHostMoveTab: UiHost["useMoveTab"] = () => {
 export const tabHost = {
   useSelectedSessionId,
   useTabs,
+  useTabGroups,
+  useTabsReorder,
+  useTabGroupMenu,
   useSessionListStatus,
   useOpenTab,
   useMoveTab: useHostMoveTab,

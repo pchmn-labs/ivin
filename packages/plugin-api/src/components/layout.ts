@@ -1,6 +1,8 @@
 import type { PointerEvent, ReactNode } from "react"
 import { hostComponent } from "./define-component.ts"
+import type { Tab, TabGroup } from "../types.ts"
 import type { UsageReport } from "../usage-report.ts"
+import type { TabGroupReorder } from "./frame.ts"
 
 export interface TextProps {
   readonly as?: "p" | "span" | "div" | "strong" | "label"
@@ -37,6 +39,19 @@ export interface ReorderItem {
   readonly ref: (element: HTMLElement | null) => () => void
   readonly onPointerDown: (event: PointerEvent<HTMLElement>) => void
   readonly "data-reorder-item": ""
+}
+
+export interface TabsReorderOptions {
+  readonly axis: "x" | "y"
+  // The tabs drawn, in tab bar order.
+  readonly tabs: ReadonlyArray<Tab>
+  // Whether a folded group's tabs are drawn, as the tab bar does with their icons.
+  readonly foldedTabs: boolean
+}
+
+export interface TabsReorder {
+  readonly tab: (tab: Tab) => ReorderItem
+  readonly group: (group: TabGroup) => TabGroupReorder
 }
 
 export interface StackProps {

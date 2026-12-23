@@ -1,4 +1,5 @@
 import type { SessionTab, SubView, Tab } from "@ivin/contracts/tab"
+import type { GroupedKeys } from "@ivin/contracts/tab-groups"
 import { Context, type Effect } from "effect"
 import type { TabRef } from "../rules/tab-refs.ts"
 
@@ -24,8 +25,14 @@ export class TabStore extends Context.Service<
     readonly remove: (sessionId: string) => Effect.Effect<void>
     readonly removePage: (projectPath: string, page: SubView) => Effect.Effect<void>
     readonly removeByProject: (projectPath: string) => Effect.Effect<void>
-    // `keys` are `tabKey`s, the project's tabs in their new order.
-    readonly setOrder: (projectPath: string, keys: readonly string[]) => Effect.Effect<void>
+    readonly barOf: (projectPath: string) => Effect.Effect<GroupedKeys>
+    // `bar` names every tab of the project; a group it leaves out is deleted.
+    readonly setBar: (projectPath: string, bar: GroupedKeys) => Effect.Effect<void>
+    // The group the session's tab was in when it closed; null once that group is gone.
+    readonly closedGroupOf: (sessionId: string) => Effect.Effect<string | null>
+    // Whether the user took the session's tab out of a group since it was last in one.
+    readonly isUngrouped: (sessionId: string) => Effect.Effect<boolean>
+    readonly markUngrouped: (sessionIds: readonly string[]) => Effect.Effect<void>
     readonly select: (projectPath: string, tab: TabRef | null) => Effect.Effect<void>
     // Drops the `page` tabs of these views from every project, and the selection of a dropped one.
     readonly removePagesOfViews: (views: readonly string[]) => Effect.Effect<void>

@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { ProjectNotOpen } from "./project.ts"
 import { SessionNotFound } from "./session.ts"
+import { TabGroup, TabGroupColor } from "./tab-groups.ts"
 
 export const ViewParams = Schema.Record(Schema.String, Schema.Json)
 export type ViewParams = typeof ViewParams.Type
@@ -35,6 +36,8 @@ export type Tab = typeof Tab.Type
 export const ProjectTabs = Schema.Struct({
   projectPath: Schema.String,
   tabs: Schema.Array(Tab),
+  // In the bar's order.
+  groups: Schema.Array(TabGroup),
   selectedSessionId: Schema.NullOr(Schema.String),
   selectedPage: Schema.NullOr(SubView),
 })
@@ -83,8 +86,13 @@ export type PushedSubViews = typeof PushedSubViews.Type
 
 export const TabRpcs = RpcGroup.make(
   // Selects the session's tab, creating it at the end of its project's bar, or right after the tab whose `tabKey` is `after`.
+  // A tab created joins `groupId`, else the group it was in when it closed.
   Rpc.make("tab.open", {
-    payload: { sessionId: Schema.String, after: Schema.optional(Schema.String) },
+    payload: {
+      sessionId: Schema.String,
+      after: Schema.optional(Schema.String),
+      groupId: Schema.optional(Schema.String),
+    },
     success: ProjectTabs,
     error: Schema.Union([SessionNotFound, ProjectNotOpen]),
   }),
@@ -96,6 +104,35 @@ export const TabRpcs = RpcGroup.make(
   // `keys` are `tabKey`s; tabs missing from them keep their relative order after the named ones.
   Rpc.make("tab.reorder", {
     payload: { projectPath: Schema.String, keys: Schema.Array(Schema.String) },
+    success: ProjectTabs,
+  }),
+  // A group or a tab that is gone changes nothing: the four calls on groups answer with the bar as it is.
+  Rpc.make("tab.createGroup", {
+    payload: { projectPath: Schema.String, key: Schema.String, name: Schema.String },
+    success: ProjectTabs,
+  }),
+  // `null` takes the tab out of its group. `keys`, the bar's new order, says where a dragged tab lands.
+  Rpc.make("tab.setGroup", {
+    payload: {
+      projectPath: Schema.String,
+      key: Schema.String,
+      groupId: Schema.NullOr(Schema.String),
+      keys: Schema.optional(Schema.Array(Schema.String)),
+    },
+    success: ProjectTabs,
+  }),
+  Rpc.make("tab.changeGroup", {
+    payload: {
+      projectPath: Schema.String,
+      groupId: Schema.String,
+      name: Schema.optional(Schema.String),
+      color: Schema.optional(TabGroupColor),
+      folded: Schema.optional(Schema.Boolean),
+    },
+    success: ProjectTabs,
+  }),
+  Rpc.make("tab.ungroup", {
+    payload: { projectPath: Schema.String, groupId: Schema.String },
     success: ProjectTabs,
   }),
   // Selects the project's tab of the `page` view, creating it at the end of the bar.

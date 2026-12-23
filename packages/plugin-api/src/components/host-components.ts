@@ -19,6 +19,7 @@ import type {
   SplitProps,
   TabListProps,
   TabProps,
+  TabGroupProps,
   TabsProps,
   UpdateButtonProps,
 } from "./frame.ts"
@@ -183,6 +184,7 @@ export interface HostComponents {
   readonly Tabs: ComponentType<TabsProps>
   readonly TabList: ComponentType<TabListProps>
   readonly Tab: ComponentType<TabProps>
+  readonly TabGroup: ComponentType<TabGroupProps>
   readonly ProjectSelect: ComponentType<ProjectSelectProps>
   readonly ProjectStrip: ComponentType<ProjectStripProps>
   readonly ProjectRail: ComponentType<ProjectRailProps>

@@ -11,6 +11,16 @@ import {
   type TabSubViews,
 } from "@ivin/contracts/tab"
 import {
+  gatherGroups,
+  putInGroup,
+  withGroupChanged,
+  withNewGroup,
+  withoutGroup,
+  type GroupedKeys,
+  type TabGroup,
+} from "@ivin/contracts/tab-groups"
+import { reorder } from "../../modules/tab/rules/reorder.ts"
+import {
   noSubViews,
   withFullWidth,
   withSessionTabSelected,
@@ -40,12 +50,29 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
     subViews.get(sessionId) ?? noSubViews(sessionId)
 
   const tabsOf = (projectPath: string) => tabs.filter((tab) => tab.projectPath === projectPath)
+  const groupsOf = new Map<string, ReadonlyArray<TabGroup>>()
+  let nextGroup = 1
+  const barOf = (projectPath: string): GroupedKeys =>
+    gatherGroups({
+      keys: tabsOf(projectPath).map(tabKey),
+      groups: groupsOf.get(projectPath) ?? [],
+    })
+  const setBar = (projectPath: string, { keys, groups }: GroupedKeys) => {
+    const byKey = new Map(tabsOf(projectPath).map((tab) => [tabKey(tab), tab]))
+    tabs = [
+      ...tabs.filter((tab) => tab.projectPath !== projectPath),
+      ...keys.flatMap((key) => byKey.get(key) ?? []),
+    ]
+    groupsOf.set(projectPath, groups)
+    return projectTabs(projectPath)
+  }
   const projectTabs = (projectPath: string): ProjectTabs => {
     const bar = tabsOf(projectPath)
     const selected = bar.find((tab) => tabKey(tab) === selectedTab.get(projectPath))
     return {
       projectPath,
       tabs: bar,
+      groups: barOf(projectPath).groups,
       selectedSessionId: selected?.kind === "session" ? selected.sessionId : null,
       selectedPage: selected?.kind === "page" ? selected.page : null,
     }
@@ -81,7 +108,15 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
         await holdTabList
         return projectTabs(projectPath)
       }),
-    "tab.open": ({ sessionId, after }: { sessionId: string; after?: string | undefined }) =>
+    "tab.open": ({
+      sessionId,
+      after,
+      groupId,
+    }: {
+      sessionId: string
+      after?: string | undefined
+      groupId?: string | undefined
+    }) =>
       Effect.suspend((): Effect.Effect<ProjectTabs, SessionNotFound | ProjectNotOpen> => {
         const session = sessions.get(sessionId)
         if (!session) return Effect.fail(new SessionNotFound({ sessionId }))
@@ -91,6 +126,11 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
             const tab: Tab = { kind: "session", sessionId, projectPath: session.projectPath }
             if (at < 0) tabs.push(tab)
             else tabs.splice(at + 1, 0, tab)
+            const bar = barOf(session.projectPath)
+            setBar(
+              session.projectPath,
+              groupId === undefined ? bar : putInGroup(bar, sessionId, groupId),
+            )
           }
           selectedTab.set(session.projectPath, sessionId)
           return projectTabs(session.projectPath)
@@ -130,12 +170,22 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
           holdReorder = null
           if (!ok) throw new Error("reorder failed")
         }
-        const bar = tabsOf(projectPath)
-        const named = keys.flatMap((key) => bar.filter((tab) => tabKey(tab) === key))
-        const others = bar.filter((tab) => !keys.includes(tabKey(tab)))
-        tabs = [...tabs.filter((tab) => tab.projectPath !== projectPath), ...named, ...others]
-        return projectTabs(projectPath)
+        const bar = barOf(projectPath)
+        return setBar(projectPath, gatherGroups({ ...bar, keys: reorder(bar.keys, keys) }))
       }),
+    "tab.createGroup": ({ projectPath, key, name }) =>
+      Effect.sync(() =>
+        setBar(
+          projectPath,
+          withNewGroup(barOf(projectPath), key, { id: `group-${nextGroup++}`, name }),
+        ),
+      ),
+    "tab.setGroup": ({ projectPath, key, groupId, keys }) =>
+      Effect.sync(() => setBar(projectPath, putInGroup(barOf(projectPath), key, groupId, keys))),
+    "tab.changeGroup": ({ projectPath, groupId, ...change }) =>
+      Effect.sync(() => setBar(projectPath, withGroupChanged(barOf(projectPath), groupId, change))),
+    "tab.ungroup": ({ projectPath, groupId }) =>
+      Effect.sync(() => setBar(projectPath, withoutGroup(barOf(projectPath), groupId))),
     "tab.listSubViews": ({ sessionId }: { sessionId: string }) =>
       withSession(sessionId, () => subViewsOf(sessionId)),
     "tab.openSubView": ({ sessionId, subView }: { sessionId: string; subView: SubView }) =>
@@ -199,6 +249,15 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
         let release!: () => void
         holdTabList = new Promise<void>((resolve) => (release = resolve))
         return { release }
+      },
+      tabGroups: (projectPath: string) => barOf(projectPath).groups,
+      groupTabs: (projectPath: string, name: string, keys: ReadonlyArray<string>) => {
+        const id = `group-${nextGroup++}`
+        const bar = withNewGroup(barOf(projectPath), keys[0]!, { id, name })
+        setBar(
+          projectPath,
+          keys.slice(1).reduce((next, key) => putInGroup(next, key, id), bar),
+        )
       },
       tabOrder: (projectPath: string) => tabsOf(projectPath).map(tabKey),
       // Opens a session's tab as the server would.

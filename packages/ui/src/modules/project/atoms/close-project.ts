@@ -20,6 +20,7 @@ export const closeProjectAtom = serverRuntime.fn<string>()(
     yield* tabsOf(path).set({
       projectPath: path,
       tabs: [],
+      groups: [],
       selectedSessionId: null,
       selectedPage: null,
     })

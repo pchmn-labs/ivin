@@ -11,11 +11,18 @@ export function useStartSession() {
   const setFailure = useAtomSet(startSessionFailureAtom)
   return async (
     projectPath: string,
-    { after, parentSessionId }: { after?: string | undefined; parentSessionId?: string } = {},
+    {
+      parentSessionId,
+      ...place
+    }: {
+      readonly after?: string | undefined
+      readonly groupId?: string
+      readonly parentSessionId?: string
+    } = {},
   ) => {
     setFailure(null)
     const exit = await createSession({ projectPath, parentSessionId })
-    if (Exit.isSuccess(exit)) openTab({ sessionId: exit.value.id, after })
+    if (Exit.isSuccess(exit)) openTab({ sessionId: exit.value.id, ...place })
     else if (!Cause.hasInterruptsOnly(exit.cause)) {
       setFailure({
         projectPath,

@@ -159,7 +159,7 @@ export const createChildSession = (request: ChildRequest) =>
         Effect.tapError(() => deleteSession(id).pipe(Effect.ignore)),
       )
       // After the send, so the user cannot write the child's first message from its tab.
-      yield* openChildTab(child, parentSessionId)
+      yield* openChildTab(child, parent)
       return child
     })
     // Once allowed, the child is created even when the client stops waiting.

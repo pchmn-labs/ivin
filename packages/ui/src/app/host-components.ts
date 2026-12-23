@@ -81,6 +81,7 @@ import {
   HostUpdateButton,
 } from "./host-frame-components.tsx"
 import { TabList } from "../core/components/tab/tab.tsx"
+import { TabGroup } from "../modules/tab/ui/tab-group.tsx"
 import { HostTab } from "../modules/tab/ui/tab-item.tsx"
 import { ProjectRail } from "../modules/project/ui/project-rail.tsx"
 import { ProjectStrip } from "../modules/project/ui/project-strip.tsx"
@@ -173,6 +174,7 @@ export const hostComponents = {
   Tabs: HostTabs,
   TabList,
   Tab: HostTab,
+  TabGroup,
   ProjectSelect: HostProjectSelect,
   ProjectStrip,
   ProjectRail,

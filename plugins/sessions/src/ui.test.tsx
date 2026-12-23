@@ -3,7 +3,7 @@ import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { activatePlugin, makeTestSession, testDateTime, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
-import type { UiHost } from "@ivin/plugin-api/ui"
+import type { Tab, UiHost } from "@ivin/plugin-api/ui"
 import { activate } from "./ui.tsx"
 
 type Status = ReturnType<UiHost["useSessionListStatus"]>
@@ -80,9 +80,13 @@ test("with no open session, the Sessions heading still runs Go to session", asyn
   expect(runCommand).toHaveBeenCalledWith("session.goTo")
 })
 
-test("dragging a session's row above another moves its tab before that one", async () => {
+test("a group's sessions show under its name, and one with no open session does not show", async () => {
   const Panel = activatePlugin(activate, "sessions")("sidebar.panel")
-  const moves: Array<[string, string, string]> = []
+  const tabOf = (sessionId: string) => ({ sessionId, projectPath: "/p" })
+  const board = { view: "notes/board", params: {}, projectPath: "/p" }
+  const group = (name: string, tabs: ReadonlyArray<Tab>) =>
+    ({ id: name, name, color: "blue", folded: false, tabs }) as const
+  const drawn: Array<string> = []
   const host: UiHost = {
     ...testUiHost,
     useProjects: () => ({
@@ -91,36 +95,28 @@ test("dragging a session's row above another moves its tab before that one", asy
       ],
       selectedPath: "/p",
     }),
-    useSessions: () => [
-      makeTestSession({ id: "s1", title: "Fix the export" }),
-      makeTestSession({ id: "s2", title: "Add the import" }),
-    ],
-    useTabs: () => [
-      { sessionId: "s1", projectPath: "/p" },
-      { sessionId: "s2", projectPath: "/p" },
-    ],
-    useMoveTab: () => (tab, target, placement) =>
-      void moves.push([
-        "sessionId" in tab ? tab.sessionId : "",
-        "sessionId" in target ? target.sessionId : "",
-        placement,
-      ]),
+    useSessions: () => ["s1", "s2"].map((id) => makeTestSession({ id, title: id })),
+    useTabs: () => [tabOf("s1"), tabOf("s2"), board],
+    useTabGroups: () => [group("Checkout", [tabOf("s2")]), group("Pages", [board])],
+    components: {
+      ...testUiHost.components,
+      TabGroup: ({ group: { name }, children }) => {
+        drawn.push(name)
+        return (
+          <li aria-label={name}>
+            <ul>{children}</ul>
+          </li>
+        )
+      },
+    },
   }
   await render(
     <UiHostProvider host={host}>
       <Panel />
     </UiHostProvider>,
   )
-  await expect.element(page.getByText("Add the import")).toBeVisible()
-  const row = page.getByText("Add the import").element()
-  const pointer = (target: EventTarget, type: string, clientY: number) =>
-    target.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientY }),
-    )
-  const from = row.getBoundingClientRect().top
-  pointer(row, "pointerdown", from)
-  pointer(window, "pointermove", from - 400)
-  pointer(window, "pointerup", from - 400)
 
-  await vi.waitFor(() => expect(moves).toEqual([["s2", "s1", "before"]]))
+  const checkout = page.getByRole("listitem", { name: "Checkout" })
+  await expect.element(checkout.getByTestId("session-title")).toHaveTextContent("s2")
+  expect(new Set(drawn)).toEqual(new Set(["Checkout"]))
 })

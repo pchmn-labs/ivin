@@ -9,10 +9,11 @@ import {
   SessionMark,
   Slot,
   Stack,
+  TabGroup,
   TextField,
   defineUi,
-  useDragReorder,
-  useMoveTab,
+  keyOfTab,
+  tabSegments,
   useOpenTab,
   useProjects,
   useKeyHint,
@@ -21,20 +22,27 @@ import {
   useSelectedSessionId,
   useSessionActions,
   useSessions,
+  useTabGroupMenu,
+  useTabGroups,
   useTabs,
+  useTabsReorder,
   useSessionListStatus,
   type MenuItem,
   type ReorderItem,
   type Session,
+  type SessionTab,
+  type Tab,
 } from "@ivin/plugin-api/ui"
-import { openSessions } from "./rules/open-sessions.ts"
+import { openSessionTabs } from "./rules/open-session-tabs.ts"
 
 function SessionRow({
   session,
+  tab,
   selected,
   reorder,
 }: {
   session: Session
+  tab: SessionTab
   selected: boolean
   reorder: ReorderItem
 }) {
@@ -42,11 +50,14 @@ function SessionRow({
   const { rename, failure: renameFailure } = useRenameSession(session)
   const [draft, setDraft] = useState<string | null>(null)
   const actions = useSessionActions(session)
+  const groupItems = useTabGroupMenu(tab)
 
   const menu: ReadonlyArray<MenuItem> = [
     { label: "Rename", onSelect: () => setDraft(session.title) },
     "separator",
     ...actions.items,
+    "separator",
+    ...groupItems,
   ]
 
   const commit = () => {
@@ -124,19 +135,23 @@ function SessionsPanel() {
   const { loaded: tabsLoaded, failed, retry } = useSessionListStatus()
   const selectedSessionId = useSelectedSessionId()
   const inProject = sessions.filter((session) => session.projectPath === selectedPath)
-  const open = openSessions(inProject, tabs)
-  const moveTab = useMoveTab()
+  const open = openSessionTabs(inProject, tabs)
+  const openTabs = open.map(({ tab }) => tab)
+  const segments = tabSegments(openTabs, useTabGroups())
   const runCommand = useRunCommand()
   const goToHint = useKeyHint("Go to session", "session.goTo")
-  const reorder = useDragReorder({
-    axis: "y",
-    keys: open.map((session) => session.id),
-    onMove: (moved, target, placement) => {
-      const tabOf = (id: string) => tabs.find((tab) => "sessionId" in tab && tab.sessionId === id)
-      const [movedTab, targetTab] = [tabOf(moved), tabOf(target)]
-      if (movedTab && targetTab) moveTab(movedTab, targetTab, placement)
-    },
-  })
+  const reorder = useTabsReorder({ axis: "y", tabs: openTabs, foldedTabs: false })
+  const drawRow = (tab: Tab) => {
+    const row = open.find((each) => each.tab === tab)
+    return row === undefined ? null : (
+      <SessionRow
+        key={keyOfTab(tab)}
+        {...row}
+        selected={row.session.id === selectedSessionId}
+        reorder={reorder.tab(tab)}
+      />
+    )
+  }
 
   return (
     <Stack as="nav" aria-label="Sessions" direction="column">
@@ -164,14 +179,20 @@ function SessionsPanel() {
             />
           }
         >
-          {open.map((session) => (
-            <SessionRow
-              key={session.id}
-              session={session}
-              selected={session.id === selectedSessionId}
-              reorder={reorder.item(session.id)}
-            />
-          ))}
+          {segments.map((segment) =>
+            "tab" in segment ? (
+              drawRow(segment.tab)
+            ) : (
+              <TabGroup
+                key={segment.group.id}
+                group={segment.group}
+                look="list"
+                reorder={reorder.group(segment.group)}
+              >
+                {segment.tabs.map(drawRow)}
+              </TabGroup>
+            ),
+          )}
         </ListSection>
       )}
       <Slot slot="sidebar.section" props={{}} />

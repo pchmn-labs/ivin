@@ -175,6 +175,17 @@ export interface PageTab {
 // Tell them apart with `"sessionId" in tab`.
 export type Tab = SessionTab | PageTab
 
+export type TabGroupColor = "blue" | "purple" | "teal" | "green" | "brown"
+
+// Tabs the user put together, side by side in the tab bar; at least one.
+export interface TabGroup {
+  readonly id: string
+  readonly name: string
+  readonly color: TabGroupColor
+  readonly folded: boolean
+  readonly tabs: ReadonlyArray<Tab>
+}
+
 export interface Settings {
   readonly tabs: {
     readonly stopAgentOnClose: boolean

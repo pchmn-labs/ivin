@@ -59,6 +59,17 @@ const run = async (shot: Shot) => {
   })
   await window.getByTestId("composer-child").getByText(LONG_TITLE).waitFor()
   await shoot("long-parent-title")
+  // The child's group is named after its parent; the group's menu recolours it.
+  const name = window.locator('[data-testid="tab-group"][data-look="bar"] button[aria-expanded]')
+  await name.click({ button: "right" })
+  await window.getByRole("menuitemradio", { name: "Purple" }).waitFor()
+  await shoot("group-menu")
+  await window.keyboard.press("Escape")
+  await window.getByRole("button", { name: "New session" }).first().click()
+  await window.getByTestId("tab").nth(3).waitFor()
+  await name.click()
+  await window.locator('[data-testid="tab"][data-icon-only]').first().waitFor()
+  await shoot("group-folded")
 }
 
 export const childSession: Scenario = { name: "child-session", run }
