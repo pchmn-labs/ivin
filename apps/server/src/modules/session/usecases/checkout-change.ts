@@ -57,7 +57,7 @@ export const refreshCheckoutBranch = (session: Session) =>
     const branch = yield* (yield* Git).currentBranch(session.projectPath)
     for (const other of yield* store.listByProject(session.projectPath)) {
       if (!inCheckout(other)) continue
-      yield* store.setWorkingFolder(other.id, other.workingFolder, branch)
+      yield* store.setBranch(other.id, other.workingFolder, branch)
       yield* feed.publish(other.id)
     }
     return (yield* store.findById(session.id)) ?? session

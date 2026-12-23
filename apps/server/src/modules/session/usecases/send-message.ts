@@ -118,11 +118,10 @@ const send = (
         yield* moveToWorkspaceStart(found)
       } else {
         // The user may have switched branches in the checkout since the session was created.
-        yield* store.setWorkingFolder(
+        yield* store.setBranch(
           sessionId,
           found.workingFolder,
           yield* git.currentBranch(found.workingFolder),
-          found.inWorktree,
         )
       }
     }

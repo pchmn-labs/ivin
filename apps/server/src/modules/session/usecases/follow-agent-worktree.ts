@@ -89,7 +89,7 @@ export const followAgentWorktree = (
       if (!current) return
       const branch = yield* git.currentBranch(current.workingFolder)
       if (branch === null || branch === current.branch) return
-      yield* store.setWorkingFolder(session.id, current.workingFolder, branch, current.inWorktree)
+      yield* store.setBranch(session.id, current.workingFolder, branch)
       yield* feed.publish(session.id)
     })
 
