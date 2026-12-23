@@ -308,9 +308,10 @@ test("Installed turns a plugin off with its switch and picks the projects it run
   await page.getByRole("button", { name: "Projects of Review: All projects" }).click()
   await page.getByRole("checkbox", { name: "ivin" }).click()
   await userEvent.keyboard("{Escape}")
-  // A picked project that is not open is still listed, by its folder name.
-  await page.getByRole("button", { name: "Projects of Lint: api" }).click()
+  // Lint is picked for a closed project only.
+  await page.getByRole("button", { name: "Projects of Lint: No open project" }).click()
   await page.getByRole("checkbox", { name: "ivin" }).click()
+  await expect.element(page.getByRole("checkbox", { name: "api" })).not.toBeInTheDocument()
   await page.getByRole("checkbox", { name: "All projects" }).click()
   await userEvent.keyboard("{Escape}")
   expect(server.pluginSwitches).toEqual([

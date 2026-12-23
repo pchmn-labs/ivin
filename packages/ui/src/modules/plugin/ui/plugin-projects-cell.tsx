@@ -11,8 +11,6 @@ import "./plugin-projects-cell.css"
 const loadPopup = () => import("./plugin-projects-popup.tsx")
 const PluginProjectsPopup = lazy(loadPopup)
 
-const baseName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path
-
 const cellText = (names: ReadonlyArray<string> | null) =>
   names === null
     ? "All projects"
@@ -34,15 +32,14 @@ export function PluginProjectsCell({
   const onlyIn = useAtomValue(pluginsOnlyInAtom)
   const [shown, setShown] = useState(false)
   const pick = onlyIn.find(({ id }) => id === status.id)?.projects ?? null
-  const projectOf = (path: string) =>
-    open.find((project) => project.path === path) ?? { path, name: baseName(path) }
-  const names = pick?.map((path) => projectOf(path).name) ?? null
+  // The pick also holds closed projects, so the plugin is still on in them once they open again.
+  const picked = pick === null ? null : open.filter(({ path }) => pick.includes(path))
 
   let title: string
   let head: ProjectRow | null = null
   let rows: ReadonlyArray<ProjectRow>
   if (status.source === "project") {
-    const owners = (pick ?? []).map(projectOf)
+    const owners = picked ?? []
     const joined = owners.map(({ name }) => name).join(", ")
     title =
       owners.length > 1
@@ -56,11 +53,8 @@ export function PluginProjectsCell({
       checked: pick === null,
       onToggle: () => set({ enabled: pick !== null }),
     }
-    // A picked project that is closed now stays listed, so it can be unchecked.
-    const closed = (pick ?? []).filter((path) => !open.some((project) => project.path === path))
-    const listed = [...open, ...closed.map(projectOf)]
-    const sameName = (name: string) => listed.filter((project) => project.name === name).length > 1
-    rows = listed.map((project) => {
+    const sameName = (name: string) => open.filter((project) => project.name === name).length > 1
+    rows = open.map((project) => {
       const on = pick === null || pick.includes(project.path)
       return {
         project,
@@ -73,7 +67,7 @@ export function PluginProjectsCell({
     })
   }
 
-  const text = cellText(names)
+  const text = cellText(picked?.map(({ name }) => name) ?? null)
   const trigger = (
     <button
       type="button"
