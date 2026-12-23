@@ -17,6 +17,7 @@ import { TestTabBar } from "./test-tab-bar.tsx"
 const setup = async (
   statuses: Readonly<Record<string, SessionStatus>>,
   grouped: ReadonlyArray<string> = [],
+  notLoaded: ReadonlyArray<string> = [],
 ) => {
   const clock = makeFakeClock()
   const project = fakeProjectSlice({
@@ -33,6 +34,7 @@ const setup = async (
     server.openTab(id)
   }
   if (grouped.length > 0) server.groupTabs("/p", "Checkout", grouped)
+  for (const id of notLoaded) server.sessions.delete(id)
   await render(
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <TestTabBar projectPath="/p" />
@@ -56,6 +58,7 @@ test("a group made from a tab's menu is named right away, then takes another tab
   await expect.element(page.getByRole("textbox", { name: "Group name" })).toHaveFocus()
   await userEvent.keyboard("Checkout{Enter}")
   await expect.element(groupName()).toHaveFocus()
+  await expect.element(groupName()).toHaveAttribute("aria-expanded", "true")
 
   await tab("beta").click({ button: "right" })
   await pick("Checkout")
@@ -107,6 +110,16 @@ test("closing a group asks once for all its tabs, and Cancel keeps them", async 
 
   await vi.waitFor(() => expect(server.tabOrder("/p")).toEqual(["other"]))
   await expect.element(groupName()).not.toBeInTheDocument()
+})
+
+test("a group with a session not loaded yet stays open", async () => {
+  const server = await setup({ alpha: "working", beta: "idle" }, ["alpha", "beta"], ["alpha"])
+  await groupName().click({ button: "right" })
+  await pick("Close group")
+
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument()
+  expect(server.callsOf("tab.close")).toBe(0)
+  expect(server.tabOrder("/p")).toEqual(["alpha", "beta"])
 })
 
 const drag = async (from: Element, to: Element, past: number) => {

@@ -91,6 +91,22 @@ test("a closed session goes back to its group, unless its last tab closed meanwh
   expect(alone.groups).toEqual([])
 })
 
+test("a session taken out of the group it was reopened in does not go back to it", async () => {
+  const { ids, bar } = await withServer((client) =>
+    Effect.gen(function* () {
+      const ids = yield* openTabs(client, 2)
+      yield* groupWith(client, ids[0], ids[1])
+      yield* client["tab.close"]({ sessionId: ids[1] })
+      yield* client["tab.open"]({ sessionId: ids[1] })
+      yield* client["tab.setGroup"]({ projectPath, key: ids[1], groupId: null })
+      yield* client["tab.close"]({ sessionId: ids[1] })
+      return { ids, bar: yield* client["tab.open"]({ sessionId: ids[1] }) }
+    }),
+  )
+
+  expect(barOf(bar).groups).toEqual([[ids[0]]])
+})
+
 test("a tab opened in a group goes at its end; one opened after a tab of a group goes past the group", async () => {
   const { ids, inside, outside, bar } = await withServer((client) =>
     Effect.gen(function* () {

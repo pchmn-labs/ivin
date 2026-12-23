@@ -118,6 +118,7 @@ test("closing a project closes its tabs and keeps its sessions", async () => {
   expect(tabs).toEqual({
     projectPath: "/a/first",
     tabs: [],
+    groups: [],
     selectedSessionId: null,
     selectedPage: null,
   })

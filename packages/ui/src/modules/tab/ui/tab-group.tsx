@@ -59,7 +59,11 @@ function NameField({ group, onEnd }: { group: Group; onEnd: (name: string | null
       onKeyDown={(event) => {
         // The tab list moves between its tabs with the arrow keys.
         event.stopPropagation()
-        if (event.key === "Enter" && !event.nativeEvent.isComposing) onEnd(draft)
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          // The focus goes back to the name, which the same key press would fold.
+          event.preventDefault()
+          onEnd(draft)
+        }
         if (event.key === "Escape") onEnd(null)
       }}
     />

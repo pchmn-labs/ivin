@@ -11,20 +11,19 @@ import { groupClosePrompt } from "../rules/group-close-prompt.ts"
 import { selectedTabKey } from "../rules/selected-tab.ts"
 import { closingOfTab } from "./use-request-close-tab.ts"
 
-// Closes the tabs whatever they lose.
 export function useCloseTabs() {
   const registry = useContext(RegistryContext)
   const closeTab = useAtomSet(closeTabAtom, { mode: "promiseExit" })
   const closePage = useAtomSet(closePageAtom, { mode: "promiseExit" })
   return useCallback(
-    async (tabs: ReadonlyArray<Tab>) => {
+    async (tabs: ReadonlyArray<Tab>, discardEdits: boolean) => {
       // The selected one last, so the selection does not run through the others.
       const isSelected = (tab: Tab) =>
         selectedTabKey(registry.get(tabsOf(tab.projectPath).value)) === tabKey(tab)
       for (const tab of tabs.toSorted((a, b) => Number(isSelected(a)) - Number(isSelected(b)))) {
         const { projectPath } = tab
         if (tab.kind === "session") {
-          await closeTab({ projectPath, sessionId: tab.sessionId, discardEdits: true })
+          await closeTab({ projectPath, sessionId: tab.sessionId, discardEdits })
           continue
         }
         const closing = closingOf(registry, pageOwner(projectPath), tab.page)
@@ -51,17 +50,16 @@ export function useRequestCloseGroup(projectPath: string) {
           tab.kind === "session" ? [closingOfTab(registry, projectPath, tab.sessionId)] : [],
         ),
       )
+      // A session not loaded yet cannot tell what closing it loses.
+      const loaded = closings.filter((closing) => closing !== null)
+      if (loaded.length < closings.length) return
       const asking = tabs.flatMap((tab) => {
         if (tab.kind !== "page") return []
         const confirmation = closingOf(registry, pageOwner(projectPath), tab.page)?.confirmation
         return confirmation == null ? [] : [confirmation.title]
       })
-      const text = groupClosePrompt(
-        group.name,
-        closings.filter((closing) => closing !== null),
-        asking,
-      )
-      if (text === null) return closeTabs(tabs)
+      const text = groupClosePrompt(group.name, loaded, asking)
+      if (text === null) return closeTabs(tabs, false)
       registry.set(groupClosePromptAtom, { tabs, text, open: true })
     },
     [registry, closeTabs, projectPath],

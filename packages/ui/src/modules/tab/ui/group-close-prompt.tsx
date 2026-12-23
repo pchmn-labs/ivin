@@ -24,7 +24,7 @@ export function GroupClosePrompt() {
             onClick={() => {
               if (request === null) return
               dismiss()
-              void closeTabs(request.tabs)
+              void closeTabs(request.tabs, true)
             }}
           >
             {request?.text.confirm}

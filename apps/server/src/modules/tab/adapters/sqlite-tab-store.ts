@@ -118,8 +118,12 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
       remove: (sessionId) =>
         Effect.sync(() => {
           db.prepare("DELETE FROM sub_views WHERE session_id = ?").run(sessionId)
+          // A session closed twice keeps its group; one closed outside any group forgets an earlier one.
           db.prepare(
-            `INSERT OR REPLACE INTO closed_tab_groups (session_id, group_id)
+            "DELETE FROM closed_tab_groups WHERE session_id IN (SELECT session_id FROM tabs WHERE session_id = ?)",
+          ).run(sessionId)
+          db.prepare(
+            `INSERT INTO closed_tab_groups (session_id, group_id)
              SELECT session_id, group_id FROM tabs WHERE session_id = ? AND group_id IS NOT NULL`,
           ).run(sessionId)
           db.prepare("DELETE FROM tabs WHERE session_id = ?").run(sessionId)
