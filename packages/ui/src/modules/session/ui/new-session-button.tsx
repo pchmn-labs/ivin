@@ -19,7 +19,7 @@ export function NewSessionButton({
       label="New session"
       tooltip="New session"
       {...(size && { size })}
-      onClick={() => void startSession(projectPath, after)}
+      onClick={() => void startSession(projectPath, { after })}
     />
   )
 }

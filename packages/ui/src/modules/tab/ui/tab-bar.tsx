@@ -56,7 +56,7 @@ function TabBarModel({ projectPath }: { projectPath: string }) {
   useCommandHandlers({
     "tab.moveLeft": () => step(-1),
     "tab.moveRight": () => step(1),
-    "tab.new": () => void startSession(projectPath, newTabAfter),
+    "tab.new": () => void startSession(projectPath, { after: newTabAfter }),
     "tab.next": () => selectTab({ by: 1 }),
     "tab.previous": () => selectTab({ by: -1 }),
     "tab.goToLast": () => selectTab("last"),

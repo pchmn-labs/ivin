@@ -11,6 +11,9 @@ const MESSAGE = `Review the commits of this branch and report the bugs you find.
 - Check src/orders first: the empty list used to crash the page.
 - Run the tests of the files you doubt, and change nothing.`
 
+const LONG_TITLE =
+  "Rewrite the orders page so an empty list, a slow server and a refused payment each say what happened and what to do next"
+
 const run = async (shot: Shot) => {
   const { app, window, repo, shoot } = shot
   await openProject(shot)
@@ -45,9 +48,25 @@ const run = async (shot: Shot) => {
   if (!answer.startsWith("Created")) throw new Error(answer)
   await window.getByRole("tab", { name: /Review the commits/ }).waitFor()
   await shoot("tab")
-  await window.getByTestId("child-sessions-line").getByRole("button").click()
-  await window.getByTestId("background-line").waitFor()
+  const line = window.getByTestId("child-sessions-line")
+  await line.getByText("Child session", { exact: true }).waitFor()
   await shoot("parent-line")
+  await line.getByRole("button").click()
+  await line.getByText("Parent session", { exact: true }).waitFor()
+  await shoot("child-line")
+  await line.getByRole("button").click()
+  await line.getByText("Child session", { exact: true }).waitFor()
+  await window.getByRole("button", { name: "Session menu" }).click()
+  await window.getByRole("menuitem", { name: "New child session" }).hover()
+  await shoot("menu")
+  await window.getByRole("menuitem", { name: "New child session" }).click()
+  await window.getByTestId("composer-child").getByRole("checkbox").waitFor()
+  await shoot("composer")
+  execFileSync("node", [cli, "session", "rename", LONG_TITLE], {
+    env: { ...env, IVIN_SESSION_ID: parent },
+  })
+  await window.getByTestId("composer-child").getByText(LONG_TITLE).waitFor()
+  await shoot("long-parent-title")
 }
 
 export const childSession: Scenario = { name: "child-session", run }

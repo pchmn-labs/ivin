@@ -21,8 +21,12 @@ export const sendMessageAtom = serverRuntime
     readonly sessionId: string
     readonly draft: Draft
     readonly workingFolder?: WorkingFolderChoice
+    readonly tellParent?: boolean
   }>()(
-    Effect.fnUntraced(function* ({ projectPath, sessionId, draft, workingFolder }, get) {
+    Effect.fnUntraced(function* (
+      { projectPath, sessionId, draft, workingFolder, tellParent },
+      get,
+    ) {
       const client = yield* rpcClient(SessionRpcs)
       const text = draft.text
       const images: ReadonlyArray<ImageData> = draftImages(draft).map(
@@ -123,6 +127,7 @@ export const sendMessageAtom = serverRuntime
           text,
           ...(images.length > 0 && { images }),
           ...(workingFolder && { workingFolder }),
+          ...(tellParent !== undefined && { tellParent }),
         }),
       ).pipe(
         Effect.ensuring(Effect.sync(() => forgetSentImages(images))),

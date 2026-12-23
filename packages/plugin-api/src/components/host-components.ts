@@ -31,6 +31,7 @@ import type {
   QuickPickProps,
   SearchFieldProps,
   SelectProps,
+  CheckboxProps,
   SwitchProps,
   TextFieldProps,
   TooltipProps,
@@ -148,6 +149,7 @@ export interface HostComponents {
   readonly ChangeList: ComponentType<ChangeListProps>
   readonly SearchField: ComponentType<SearchFieldProps>
   readonly Switch: ComponentType<SwitchProps>
+  readonly Checkbox: ComponentType<CheckboxProps>
   readonly TextSearchResults: ComponentType<TextSearchResultsProps>
   readonly Chips: ComponentType<ChipsProps>
   readonly QuickPick: ComponentType<QuickPickProps>

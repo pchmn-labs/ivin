@@ -8,7 +8,7 @@ import {
 import { Cause, Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useMemo, useCallback, useContext } from "react"
-import type { AgentCommand, Harness } from "@ivin/contracts/session"
+import { type AgentCommand, awaitsFirstAgent, type Harness } from "@ivin/contracts/session"
 import {
   type AccountUsageReading,
   type AgentCommandListing,
@@ -47,6 +47,7 @@ import { showsRecalledMessage } from "../../modules/session/rules/recall.ts"
 import { sendMessageFailure } from "../../modules/session/rules/failure-message.ts"
 import { setRunOptionsAtom } from "../../modules/session/atoms/set-run-options.ts"
 import { setHarnessAtom } from "../../modules/session/atoms/set-harness.ts"
+import { tellParentOf } from "../../modules/session/atoms/tell-parent.ts"
 import { workingFolderChoiceOf } from "../../modules/session/atoms/working-folder-choice.ts"
 import {
   answerApprovalFailure,
@@ -185,15 +186,17 @@ const useQuoteInDraft: UiHost["useQuoteInDraft"] = () => {
 const useSendMessage: UiHost["useSendMessage"] = (sessionId) => {
   const session = useOpenSession(sessionId)
   const choice = useAtomValue(workingFolderChoiceOf(sessionId))
+  const tellParent = useAtomValue(tellParentOf(sessionId))
   const sendMessage = useAtomSet(sendMessageAtom)
   const failure = useAtomValue(sendFailureOf(sessionId))
   const send = (draft: Draft) => {
-    const workingFolder = session !== undefined && !session.started ? choice : undefined
+    const first = session !== undefined && !session.started
     sendMessage({
       projectPath: session?.projectPath ?? NO_PROJECT,
       sessionId,
       draft,
-      ...(workingFolder && { workingFolder }),
+      ...(first && { workingFolder: choice }),
+      ...(session?.parentSessionId != null && { tellParent }),
     })
   }
   return {
@@ -203,6 +206,18 @@ const useSendMessage: UiHost["useSendMessage"] = (sessionId) => {
       ...(failure.retryable && { onRetry: () => send(failure.draft) }),
     },
   }
+}
+
+const useTellParent: UiHost["useTellParent"] = (sessionId) => {
+  const session = useOpenSession(sessionId)
+  const [tellParent, setTellParent] = useAtom(tellParentOf(sessionId))
+  const parentId = session?.parentSessionId ?? null
+  // From the send on, the choice is made, though `started` stays false until the agent starts.
+  const open =
+    session !== undefined &&
+    (session.status === "idle" || session.status === "failed") &&
+    awaitsFirstAgent(session)
+  return parentId === null || !open ? null : { parentId, tellParent, setTellParent }
 }
 
 const useFirstMessageFailure: UiHost["useFirstMessageFailure"] = (sessionId) => {
@@ -352,6 +367,7 @@ export const sessionHost = {
   useDraft,
   useQuoteInDraft,
   useSendMessage,
+  useTellParent,
   useFirstMessageFailure,
   useRecallMessage,
   useTakeUnreadMessages,

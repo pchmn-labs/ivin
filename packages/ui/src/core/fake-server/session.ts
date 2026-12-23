@@ -178,7 +178,13 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
 
   const handlers = SessionRpcs.of({
     ...messagePart.handlers,
-    "session.create": ({ projectPath }: { projectPath: string }) =>
+    "session.create": ({
+      projectPath,
+      parentSessionId = null,
+    }: {
+      projectPath: string
+      parentSessionId?: string | null | undefined
+    }) =>
       Effect.sync(() => {
         const at = clock.tick()
         const session: Session = {
@@ -195,7 +201,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           effort: runOptions.effort.default,
           permissionMode: runOptions.permissionMode.default,
           relaunchFailure: null,
-          parentSessionId: null,
+          parentSessionId,
           firstMessageFailure: null,
           pendingMessages: [],
           unreadMessages: [],
@@ -530,6 +536,9 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           waitingFor: status === "waiting" ? (waitingFor ?? session.waitingFor) : null,
         })
       },
+      // Archives a session as another client would, and streams it to `session.watch`.
+      archiveSession: (sessionId: string) =>
+        void saveSession({ ...sessions.get(sessionId)!, archivedAt: clock.tick() }),
       // Marks the first turn after a change of run options as failed, as the server would.
       failRelaunch: (sessionId: string, failure: RelaunchFailure) =>
         void saveSession({ ...sessions.get(sessionId)!, relaunchFailure: failure }),

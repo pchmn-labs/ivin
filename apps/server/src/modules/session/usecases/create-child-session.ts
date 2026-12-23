@@ -13,22 +13,20 @@ import {
 import { Effect } from "effect"
 import { logFailure } from "../../log/usecases/log-error.ts"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
-import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { projectTrusted } from "../../project/usecases/project-trusted.ts"
 import { CurrentSettings } from "../../setting/usecases/current-settings.ts"
 import { setSetting } from "../../setting/usecases/set-setting.ts"
-import { type ChildCreation, creationApproval, descendantsOf } from "../rules/child-creation.ts"
+import { type ChildCreation, creationApproval } from "../rules/child-creation.ts"
 import { newSessionRunOptions, unofferedRequest } from "../rules/run-options.ts"
 import { createSession } from "./create-session.ts"
 import { deleteSession } from "./delete-session.ts"
+import { openChildTab } from "./open-child-tab.ts"
 import { type SentBy, sendMessage } from "./send-message.ts"
 import { pastDepthNote } from "./send-to-session.ts"
-import { SessionFeed } from "./session-feed.ts"
 import { installedProvider, newSessionProvider, runDefaultsFor } from "./session-harness.ts"
 import { sessionProjectFolder } from "./session-project-folder.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
-import { SessionTabs } from "./session-tabs.ts"
 import { sessionFolderTrusted } from "./session-trust.ts"
 
 export interface ChildRequest {
@@ -125,16 +123,6 @@ const folderChoice = (parent: Session, workingFolder: ChildWorkingFolder) =>
     } satisfies WorkingFolderChoice
   })
 
-const openTab = (child: Session, parentId: string) =>
-  Effect.gen(function* () {
-    const { projects } = yield* (yield* ProjectStore).listOpen
-    if (!projects.some(({ path }) => path === child.projectPath)) return
-    const sessions = yield* (yield* SessionStore).listByProject(child.projectPath)
-    // Before the tab: the window draws a tab only for a session it knows.
-    yield* (yield* SessionFeed).publish(child.id)
-    yield* (yield* SessionTabs).openAfterParent(child, parentId, descendantsOf(sessions, parentId))
-  })
-
 export const createChildSession = (request: ChildRequest) =>
   Effect.gen(function* () {
     const { parentSessionId, text, workingFolder = { kind: "parent" } } = request
@@ -171,7 +159,7 @@ export const createChildSession = (request: ChildRequest) =>
         Effect.tapError(() => deleteSession(id).pipe(Effect.ignore)),
       )
       // After the send, so the user cannot write the child's first message from its tab.
-      yield* openTab(child, parentSessionId)
+      yield* openChildTab(child, parentSessionId)
       return child
     })
     // Once allowed, the child is created even when the client stops waiting.

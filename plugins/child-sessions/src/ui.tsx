@@ -10,6 +10,7 @@ import {
   useParentSession,
   useRestoreSession,
   useSessions,
+  useTellParent,
   type Session,
   type SlotProps,
 } from "@ivin/plugin-api/ui"
@@ -87,7 +88,10 @@ function Status({ session }: { session: Session }) {
 }
 
 function FamilyLine({ session }: SlotProps["composer.above"]) {
-  const family = familyOf(session.id, useParentSession(session.id), useSessions())
+  const parent = useParentSession(session.id)
+  // Until its first message, the composer's own sheet names the parent.
+  const isNamedBelow = useTellParent(session.id) !== null
+  const family = familyOf(session.id, isNamedBelow ? undefined : parent, useSessions())
   const [open, setOpen] = useFold(session)
   const { open: openRelative, failure } = useOpenRelative()
   if (family.length === 0) return null

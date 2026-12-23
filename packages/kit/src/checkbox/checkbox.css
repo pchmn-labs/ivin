@@ -24,3 +24,13 @@
   display: inline-flex;
   color: var(--iv-accent-contrast);
 }
+
+.iv-checkbox-row {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--iv-space-2);
+  padding-left: var(--iv-space-1);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+}

@@ -691,6 +691,7 @@ export const useSessionLocation = (session: Session) => useHost().useSessionLoca
 export const useDraft = (sessionId: string) => useHost().useDraft(sessionId)
 export const useQuoteInDraft = () => useHost().useQuoteInDraft()
 export const useSendMessage = (sessionId: string) => useHost().useSendMessage(sessionId)
+export const useTellParent = (sessionId: string) => useHost().useTellParent(sessionId)
 export const useFirstMessageFailure = (sessionId: string) =>
   useHost().useFirstMessageFailure(sessionId)
 export const useRecallMessage = (sessionId: string) => useHost().useRecallMessage(sessionId)

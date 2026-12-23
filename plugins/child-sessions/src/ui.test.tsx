@@ -15,6 +15,7 @@ const mount = async (
     sessions?: ReadonlyArray<Session>
     parent?: Session
     restore?: () => Promise<string | null>
+    unsent?: boolean
   },
   me: Session = makeTestSession({ id: "me", title: "Me" }),
 ) => {
@@ -23,6 +24,8 @@ const mount = async (
     ...testUiHost,
     useSessions: () => given.sessions ?? [],
     useParentSession: () => given.parent,
+    useTellParent: () =>
+      given.unsent ? { parentId: "p", tellParent: true, setTellParent: () => {} } : null,
     useOpenTab: () => (sessionId) => void calls.push(`open ${sessionId}`),
     useRestoreSession: () => async (session) => {
       calls.push(`restore ${session.id}`)
@@ -86,4 +89,10 @@ test("the list stays unfolded after a session switch, and starts folded while th
 
   await show({ ...me, status: "waiting", statusChangedAt: testDateTime(5) })
   await expect.element(line()).toHaveAttribute("aria-expanded", "false")
+})
+
+test("a child session's line leaves its parent to the composer's sheet until the first message", async () => {
+  await mount({ parent: archived, unsent: true, sessions: [child("a")] })
+  await expect.element(line().getByText("Child session", { exact: true })).toBeVisible()
+  await expect.element(page.getByText("The parent")).not.toBeInTheDocument()
 })

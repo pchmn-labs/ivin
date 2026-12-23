@@ -99,9 +99,10 @@ Pick by what the user does.
 | answers an approval | `ActionSheet` on the composer, holding an `OptionList` | `Dialog`, which hides the transcript the approval depends on |
 | answers the agent's questions | `ActionSheet` on the composer, with `Steps` in its title row and a `ChoiceList` | `OptionList`, which has no check boxes, descriptions or own answer |
 | sees at a glance what else goes on beside the session (its background tasks, its parent and child sessions), and opens it | `LineSheet` on the composer, unfolding to `LineSheetRow`s | `ActionSheet`, whose title row and padding take the room of an answer to give |
-| confirms an action that cannot be undone, or fills a short form before one | `Dialog` | `ActionSheet`, which only carries what the composer waits on: an approval, the agent's questions, a failed relaunch, a first message that was not sent |
+| confirms an action that cannot be undone, or fills a short form before one | `Dialog` | `ActionSheet`, which only carries what the composer waits on: an approval, the agent's questions, a failed relaunch, a first message that was not sent, or what a child session's first message will say to its agent |
 | reads more of a cut label, a command or a path | `Tooltip` | a tooltip holding a button or a link |
 | checks several rows of a list, for one action on all of them (the Worktrees dialog) | `Checkbox` on each row | `ChoiceList`, which answers a question |
+| turns one option on or off for the message about to be sent | `Checkbox` with its label, in the `ActionSheet` on the composer | `Switch`, which changes a setting at once |
 | browses items to open or act on (sessions, archived sessions) | `ListRow`, inside a `ListSection` when the list is grouped | `OptionList`, which submits one choice |
 | browses nested items that open level by level (a folder's files) | `Tree` | nested `ListRow`s, which are not virtualised and do not take the arrow keys |
 | narrows a list or a tree by typing | `SearchField` above it | a `TextField`, which has no magnifier and does not empty on Escape |

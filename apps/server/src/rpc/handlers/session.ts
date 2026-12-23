@@ -4,6 +4,7 @@ import { layerSqliteSessionStore } from "../../modules/session/adapters/sqlite-s
 import { answerApproval } from "../../modules/session/usecases/answer-approval.ts"
 import { answerQuestion } from "../../modules/session/usecases/answer-question.ts"
 import { archiveSession } from "../../modules/session/usecases/archive-session.ts"
+import { createBlankChild } from "../../modules/session/usecases/create-blank-child.ts"
 import { createChildSession } from "../../modules/session/usecases/create-child-session.ts"
 import { createSession } from "../../modules/session/usecases/create-session.ts"
 import { deleteSession } from "../../modules/session/usecases/delete-session.ts"
@@ -105,7 +106,10 @@ export const layerSessionServices = layerSessionServicesWith()
 export const sessionHandlers = SessionRpcs.toLayer(
   logFailures(
     SessionRpcs.of({
-      "session.create": ({ projectPath }) => createSession(projectPath),
+      "session.create": ({ projectPath, parentSessionId }) =>
+        parentSessionId === undefined
+          ? createSession(projectPath)
+          : createBlankChild(projectPath, parentSessionId),
       "session.createChild": createChildSession,
       "session.setRunOptions": ({ sessionId, options }) => setRunOptions(sessionId, options),
       "session.setHarness": ({ sessionId, harness }) => setHarness(sessionId, harness),
@@ -122,9 +126,18 @@ export const sessionHandlers = SessionRpcs.toLayer(
         sendToSession(sessionId, fromSessionId, text),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),
       "session.markSeen": ({ sessionId, statusChangedAt }) => markSeen(sessionId, statusChangedAt),
-      "session.sendMessage": ({ sessionId, messageId, text, images = [], workingFolder }) =>
+      "session.sendMessage": ({
+        sessionId,
+        messageId,
+        text,
+        images = [],
+        workingFolder,
+        tellParent,
+      }) =>
         // A message the server accepted is sent even when the client stops waiting.
-        Effect.uninterruptible(sendMessage(sessionId, messageId, text, images, workingFolder)),
+        Effect.uninterruptible(
+          sendMessage(sessionId, messageId, text, images, workingFolder, {}, tellParent),
+        ),
       "session.pickWorkingFolder": ({ sessionId, workingFolder }) =>
         pickWorkingFolder(sessionId, workingFolder),
       "session.answerApproval": ({ sessionId, requestId, allow, choice }) =>
