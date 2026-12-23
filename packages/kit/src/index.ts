@@ -1,6 +1,7 @@
 export * from "./types.ts"
 export { Button, IconButton } from "./button/button.tsx"
 export { Checkbox, type CheckboxProps } from "./checkbox/checkbox.tsx"
+export { LabeledCheckbox, type LabeledCheckboxProps } from "./checkbox/labeled-checkbox.tsx"
 export { Chips } from "./chips/chips.tsx"
 export { CodeBlock } from "./code-block/code-block.tsx"
 export { CopyButton } from "./copy-button/copy-button.tsx"

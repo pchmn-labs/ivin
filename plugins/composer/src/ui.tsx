@@ -3,6 +3,7 @@ import {
   ActionSheet,
   Block,
   Button,
+  Checkbox,
   ComposerFrame,
   ErrorMessage,
   IconButton,
@@ -22,6 +23,7 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useTellParent,
   useFirstMessageFailure,
   useRecallMessage,
   useSendNow,
@@ -98,6 +100,29 @@ function PendingSheet({ session }: { session: Session }) {
       {failure && <ErrorMessage {...failure} />}
       {withdrawFailure && <ErrorMessage {...withdrawFailure} />}
     </>
+  )
+}
+
+function ChildSheet({ sessionId, parentId }: { sessionId: string; parentId: string }) {
+  const parent = useSession(parentId)
+  const [tellParent, setTellParent] = useTellParent(sessionId)
+  return (
+    <ActionSheet
+      icon="chats"
+      title={parent === undefined ? "Child session" : `Child session of “${parent.title}”`}
+      {...(parent === undefined && {
+        note: "Its parent session was archived or deleted, so it is not told when this one is done.",
+      })}
+      data-testid="composer-child"
+    >
+      {parent !== undefined && (
+        <Checkbox
+          label="Tell the parent session when done"
+          checked={tellParent}
+          onChange={setTellParent}
+        />
+      )}
+    </ActionSheet>
   )
 }
 
@@ -303,6 +328,9 @@ function Composer({ sessionId }: { sessionId: string }) {
         session && (
           <>
             <Slot slot="composer.above" props={{ session, isEmptyComposer }} />
+            {session.parentSessionId !== null && !session.started && !preparing && (
+              <ChildSheet sessionId={sessionId} parentId={session.parentSessionId} />
+            )}
             <PendingSheet session={session} />
             {relaunchSheet}
             {firstMessageSheet}

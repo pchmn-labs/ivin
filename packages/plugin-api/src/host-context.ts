@@ -304,6 +304,9 @@ export interface UiHost {
     readonly send: (draft: Draft) => void
     readonly failure: ActionError | null
   }
+  // Whether the first message of a child session asks its agent to tell the parent session when it
+  // is done; true at first, kept across session switches.
+  readonly useTellParent: (sessionId: string) => readonly [boolean, (tellParent: boolean) => void]
   // The session's first message failure: the text that was not sent, and what the composer says about it.
   readonly useFirstMessageFailure: (
     sessionId: string,
@@ -349,7 +352,7 @@ export interface UiHost {
   readonly useKeyHint: (title: string, commandId: string) => string
   // Runs a command of the window, the host's or a plugin's, as its key would.
   readonly useRunCommand: () => (commandId: string) => void
-  // Archive and Delete for the session's menu, and the last of them that failed.
+  // New child session, Archive and Delete for the session's menu, and the last of them that failed.
   readonly useSessionActions: (session: Session) => {
     readonly items: ReadonlyArray<MenuItem>
     readonly failure: string | null

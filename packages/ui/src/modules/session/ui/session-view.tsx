@@ -8,6 +8,7 @@ import { NotificationViewport } from "../../../core/components/notification/noti
 import { sessionsOf } from "../atoms/list-sessions.ts"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { useArchiveFromKey } from "../hooks/use-session-actions.ts"
+import { useStartSession } from "../hooks/use-start-session.ts"
 import { useMarkSeen } from "../hooks/use-mark-seen.ts"
 import { interruptSessionAtom } from "../atoms/interrupt-session.ts"
 import { isAgentBusy, isRunning } from "../rules/is-running.ts"
@@ -52,6 +53,12 @@ function OpenSession({
   const sheetOpen = sheetViews.selected !== null
   const interrupt = useAtomSet(interruptSessionAtom)
   const archiveFromKey = useArchiveFromKey(session)
+  const startSession = useStartSession()
+  useCommandHandler(
+    "session.newChild",
+    () => void startSession(projectPath, { parentSessionId: sessionId }),
+    session !== undefined,
+  )
   useCommandHandler("session.archive", archiveFromKey, session !== undefined)
   useCommandHandler(
     "session.interrupt",

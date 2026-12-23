@@ -32,6 +32,7 @@ export const testUiHost: UiHost = {
   useDraft: () => [emptyDraft, () => {}],
   useQuoteInDraft: () => () => {},
   useSendMessage: () => ({ send: () => {}, failure: null }),
+  useTellParent: () => [true, () => {}],
   useFirstMessageFailure: () => null,
   useRecallMessage: () => ({ recall: () => {}, recalling: false, failure: null }),
   useTakeUnreadMessages: () => {},

@@ -1,6 +1,7 @@
 import type { ImageData, MessageSender } from "@ivin/contracts/transcript"
 import {
   SendMessageError,
+  type Session,
   SessionNotFound,
   type WorkingFolderChoice,
   WorkingFolderDeleted,
@@ -38,12 +39,16 @@ export const sendMessage = (
   images: readonly ImageData[],
   workingFolder?: WorkingFolderChoice,
   sentBy: SentBy = {},
+  tellParent = false,
 ) =>
   Effect.flatMap(SessionRuns, (runs) =>
     // The worktree made below is kept by the cleanup until the agent's run is registered.
     runs.starting(
       sessionId,
-      runs.inSendOrder(sessionId, send(sessionId, messageId, text, images, workingFolder, sentBy)),
+      runs.inSendOrder(
+        sessionId,
+        send(sessionId, messageId, text, images, workingFolder, sentBy, tellParent),
+      ),
     ),
   )
 
@@ -88,6 +93,15 @@ const keepFirstMessageFailure = (sessionId: string, message: string, cause: Caus
     yield* setSessionStatus(sessionId, "failed")
   }).pipe(Effect.catchCause((failure) => logFailure("keep the first message failure", failure)))
 
+const parentToTell = ({ parentSessionId, started }: Session) =>
+  Effect.gen(function* () {
+    if (started || parentSessionId === null) return undefined
+    const parent = yield* (yield* SessionStore).findById(parentSessionId)
+    // An archived or deleted parent takes no message, so the agent is not asked to send it one.
+    if (parent === null || parent.archivedAt !== null) return undefined
+    return { sessionId: parent.id, title: parent.title }
+  })
+
 const send = (
   sessionId: string,
   messageId: string,
@@ -95,6 +109,7 @@ const send = (
   images: readonly ImageData[],
   workingFolder: WorkingFolderChoice | undefined,
   sentBy: SentBy,
+  tellParent = false,
 ) =>
   Effect.gen(function* () {
     const store = yield* SessionStore
@@ -131,6 +146,13 @@ const send = (
     const session = (yield* store.findById(sessionId)) ?? found
     if (!found.started && title !== "") yield* (yield* FirstMessageReading).read(session, text)
     yield* (yield* ImageStore).save(sessionId, yield* Clock.currentTimeMillis, images)
-    yield* runs.send(session, { id: messageId, text, images, ...sentBy })
+    const parent = tellParent ? yield* parentToTell(found) : undefined
+    yield* runs.send(session, {
+      id: messageId,
+      text,
+      images,
+      ...sentBy,
+      ...(parent !== undefined && { parentToTell: parent }),
+    })
     return (yield* store.findById(sessionId)) ?? session
   })

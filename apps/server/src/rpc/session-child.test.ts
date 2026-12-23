@@ -316,3 +316,79 @@ test("a child's message to its archived parent fails, and reaches it once restor
   expect(outcome.deleted._tag).toBe("SessionNotFound")
   expect(outcome.left).toMatchObject({ id: outcome.child.id, status: "working" })
 })
+
+const say = (
+  client: Client,
+  sessionId: string,
+  text: string,
+  options: { tellParent?: boolean } = {},
+) => client["session.sendMessage"]({ sessionId, messageId: crypto.randomUUID(), text, ...options })
+
+test("a child the user creates opens after its parent's other children, and its first message alone asks its agent to report", async () => {
+  const sent: ScriptedSend[] = []
+  const outcome = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const parent = yield* working(client, "/p")
+        const other = yield* client["session.create"]({ projectPath: "/p" })
+        yield* client["tab.open"]({ sessionId: other.id })
+        const create = client["session.create"]({
+          projectPath: "/p",
+          parentSessionId: parent.id,
+        })
+        const told = yield* create
+        const silent = yield* create
+        const { tabs } = yield* client["tab.list"]({ projectPath: "/p" })
+        for (const { id } of [told, silent])
+          yield* client["session.setHarness"]({ sessionId: id, harness: "acp" })
+        yield* say(client, told.id, "go", { tellParent: true })
+        yield* untilSession(client, told.id, ({ status }) => status === "idle")
+        yield* say(client, told.id, "go on", { tellParent: true })
+        yield* untilSession(client, told.id, ({ status }) => status === "idle")
+        yield* say(client, silent.id, "alone", { tellParent: false })
+        yield* untilSession(client, silent.id, ({ status }) => status === "idle")
+        const messages = (yield* itemsOf(client, told.id)).filter(({ type }) => type === "message")
+        return {
+          parent,
+          other,
+          told,
+          silent,
+          tabs,
+          messages,
+          asks: yield* approvalsOf(client, parent.id),
+        }
+      }),
+    { harnesses: harnesses(sent) },
+  )
+
+  const { parent, other, told, silent } = outcome
+  expect(told.parentSessionId).toBe(parent.id)
+  expect(outcome.tabs.map(tabKey)).toEqual([parent.id, told.id, silent.id, other.id])
+  expect(sent[0]?.text).toMatch(/^go\n\n\[/)
+  expect(sent[0]?.text).toContain(`(id ${parent.id})`)
+  expect(sent.slice(1).map(({ text }) => text)).toEqual(["go on", "alone"])
+  expect(outcome.messages[0]).toMatchObject({ text: "go" })
+  expect(outcome.messages[0]).not.toHaveProperty("sender")
+  expect(outcome.asks).toEqual([])
+})
+
+test("a child whose parent was archived before its first message starts without being asked to report, and an archived parent gets no new child", async () => {
+  const sent: ScriptedSend[] = []
+  const error = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        const parent = yield* working(client, "/p")
+        const create = client["session.create"]({ projectPath: "/p", parentSessionId: parent.id })
+        const child = yield* create
+        yield* client["session.setHarness"]({ sessionId: child.id, harness: "acp" })
+        yield* client["session.archive"]({ sessionId: parent.id })
+        yield* say(client, child.id, "go", { tellParent: true })
+        yield* untilSession(client, child.id, ({ status }) => status === "idle")
+        return yield* Effect.flip(create)
+      }),
+    { harnesses: harnesses(sent) },
+  )
+
+  expect(sent.map(({ text }) => text)).toEqual(["go"])
+  expect(error).toMatchObject({ _tag: "SessionOutOfReach", reason: "archived" })
+})
