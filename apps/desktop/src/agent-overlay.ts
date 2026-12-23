@@ -1,5 +1,5 @@
 import { systemPreferences, WebContentsView, type BrowserWindow, type WebContents } from "electron"
-import { agentOverlayHtml, GLIDE_MS, lookCss, type AgentOverlayLook } from "./agent-overlay-page.ts"
+import { agentOverlayHtml, lookCss, type AgentOverlayLook } from "./agent-overlay-page.ts"
 
 export interface CursorPoint {
   readonly x: number
@@ -10,11 +10,11 @@ export interface AgentTarget extends CursorPoint {
   readonly label: string
   // Shows a ripple where the cursor lands.
   readonly ripple: boolean
+  readonly moveMs: number
   // Where a cursor not drawn yet starts from; null for the page's center.
   readonly from: CursorPoint | null
 }
 
-const PRESS_MS = 120
 const READY_TIMEOUT_MS = 1_000
 const FADE_MS = 350
 const SHOT_MS = 1_600
@@ -87,7 +87,7 @@ export const createAgentOverlay = (options: {
     mark: async (target: AgentTarget) => {
       if (!view.getVisible()) return
       const shown = await run(`agent.mark(${JSON.stringify(target)})`)
-      if (shown && !reducedMotion()) await sleep(GLIDE_MS + PRESS_MS)
+      if (shown && !reducedMotion()) await sleep(target.moveMs)
     },
     shot: () => {
       if (!view.getVisible()) return

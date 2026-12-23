@@ -77,7 +77,7 @@ import { isWebUrl, linkTarget } from "./link-target.ts"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { createWebPages, type WebPages } from "./web-pages.ts"
 import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts"
-import { maxLoadedPagesFrom } from "./web-page-sleep.ts"
+import { agentCursorMsFrom, maxLoadedPagesFrom } from "./web-page-settings.ts"
 import { IMAGE_SCHEME, imageRequest } from "./image-protocol.ts"
 import { FILE_SCHEME, signedFilePath } from "@ivin/contracts/file-url"
 import { createRealpathCache, PLUGIN_SCHEME, pluginFile } from "./plugin-protocol.ts"
@@ -336,6 +336,7 @@ const createWindow = async () => {
     appPage,
     openInSystem,
     maxLoaded: () => maxLoadedPagesFrom(readSettings()),
+    agentCursorMs: () => agentCursorMsFrom(readSettings()),
   })
   appContents = window.webContents
   miniAppWindows ??= createMiniAppWindows({

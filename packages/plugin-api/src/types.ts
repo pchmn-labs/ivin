@@ -228,7 +228,7 @@ export interface Settings {
   readonly opencode: AgentSettings
   readonly agy: AgentSettings
   readonly updates: { readonly automaticCheck: boolean; readonly beta: boolean }
-  readonly webPages: { readonly maxLoaded: number }
+  readonly webPages: { readonly maxLoaded: number; readonly agentCursorMs: number }
   // Each plugin's own settings by plugin id, as its manifest declares them.
   readonly plugins: Readonly<Record<string, Readonly<Record<string, PluginSettingValue>>>>
 }

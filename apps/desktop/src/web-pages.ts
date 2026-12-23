@@ -179,8 +179,9 @@ export const createWebPages = (options: {
   readonly appPage: string
   readonly openInSystem: (url: string) => void
   readonly maxLoaded: () => number
+  readonly agentCursorMs: () => number
 }) => {
-  const { window, appPage, openInSystem, maxLoaded } = options
+  const { window, appPage, openInSystem, maxLoaded, agentCursorMs } = options
   const pages = new Map<string, Page>()
   const sleeping = new Map<string, Slept>()
   const pageLocks = new Map<string, Promise<unknown>>()
@@ -718,6 +719,7 @@ export const createWebPages = (options: {
         ...point,
         label: cursorLabel(request),
         ripple: request.kind !== "press",
+        moveMs: agentCursorMs(),
         from,
       })
     }

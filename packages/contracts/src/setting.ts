@@ -44,7 +44,10 @@ export const Settings = Schema.Struct({
   opencode: Schema.Struct({ ...RunDefaults.fields, env: EnvironmentVariables }),
   agy: Schema.Struct({ ...RunDefaults.fields, env: EnvironmentVariables }),
   updates: Schema.Struct({ automaticCheck: Schema.Boolean, beta: Schema.Boolean }),
-  webPages: Schema.Struct({ maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) }),
+  webPages: Schema.Struct({
+    maxLoaded: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+    agentCursorMs: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
 })
 export type Settings = typeof Settings.Type
 
@@ -74,7 +77,7 @@ export const defaultSettings: Settings = {
   opencode: { ...noRunDefaults, env: {} },
   agy: { ...noRunDefaults, env: {} },
   updates: { automaticCheck: true, beta: false },
-  webPages: { maxLoaded: 4 },
+  webPages: { maxLoaded: 4, agentCursorMs: 500 },
 }
 
 export const defaultSettingsFor = (version: string): Settings => ({
@@ -402,7 +405,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "views",
     title: "Views",
     description:
-      "Where the file view, the diff and the task view open, and how many web pages stay loaded.",
+      "Where the file view, the diff and the task view open, how many web pages stay loaded, and how fast the agent's cursor moves on them.",
     settings: [
       {
         path: "webPages.maxLoaded",
@@ -410,6 +413,13 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         description:
           "A web page stays loaded while its session or tab is open, so switching back finds it as it was. Past this many, the page shown least recently is put to sleep and loads again, at the address it was on, when you return to it.",
         count: { min: 1, unit: "pages" },
+      },
+      {
+        path: "webPages.agentCursorMs",
+        label: "Agent's cursor on a web page",
+        description:
+          "How long the agent's cursor takes to reach an element of a page on screen, up to 5000 ms. The agent clicks or types once it is there, so a longer move is easier to follow and slows the agent down. At 0, the agent acts at once.",
+        count: { min: 0, unit: "ms" },
       },
     ],
   },

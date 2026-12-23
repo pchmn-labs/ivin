@@ -257,6 +257,13 @@ const read = (text: string | null, defaults: Settings): Settings => {
     },
     webPages: {
       maxLoaded: wholeNumberOf(file, "webPages", "maxLoaded", defaults.webPages.maxLoaded, 1),
+      agentCursorMs: wholeNumberOf(
+        file,
+        "webPages",
+        "agentCursorMs",
+        defaults.webPages.agentCursorMs,
+        0,
+      ),
     },
   }
 }
