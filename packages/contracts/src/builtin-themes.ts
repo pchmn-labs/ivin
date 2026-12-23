@@ -70,10 +70,10 @@ export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
     name: "Graphite",
     dark: {
       background: "#1f1f1f",
-      backgroundSubtle: "#252525",
-      backgroundCard: "#272727",
+      backgroundSubtle: "#181818",
+      backgroundCard: "#181818",
       backgroundRaised: "#303030",
-      backgroundWindow: "#141414",
+      backgroundWindow: "#0f0f0f",
       text: "#efefef",
       textProse: "#dcdcdc",
       textMuted: "#b0b0b0",
