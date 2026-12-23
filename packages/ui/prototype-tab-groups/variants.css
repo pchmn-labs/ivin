@@ -1,0 +1,364 @@
+.pg-bar {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  height: 100%;
+}
+
+.pg-bar__list {
+  flex: 0 1 auto;
+}
+
+.pg-group {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+}
+
+.pg-name,
+.pg-heading {
+  display: flex;
+  align-items: center;
+  border-radius: var(--iv-radius-tab);
+  color: var(--iv-text-muted);
+  transition:
+    background-color var(--iv-duration-fast) ease-out,
+    color var(--iv-duration-fast) ease-out;
+}
+
+.pg-name {
+  flex: none;
+  height: var(--iv-tab-height);
+}
+
+.pg-name__button,
+.pg-heading__button {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.pg-name__button {
+  gap: var(--iv-space-2);
+  padding: 0 var(--iv-space-2);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-semibold);
+}
+
+.pg-name__button:focus-visible,
+.pg-heading__button:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.pg-name__text,
+.pg-heading__text {
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}
+
+.pg-name__text {
+  max-width: 160px;
+}
+
+.pg-caret {
+  display: inline-flex;
+  flex: none;
+  color: var(--iv-text-faint);
+  transition: rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+[aria-expanded="true"] > .pg-caret {
+  rotate: 90deg;
+}
+
+.pg-total {
+  flex: none;
+  margin-left: var(--iv-space-half);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-field {
+  min-width: 0;
+  height: var(--iv-control-sm);
+  margin: 0 var(--iv-space-1);
+  padding: 0 var(--iv-space-2);
+  border: 1px solid var(--iv-field-focus-border);
+  border-radius: var(--iv-radius-sm);
+  outline: 0;
+  background: var(--iv-bg-raised);
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+}
+
+/* The list */
+
+.pg-list-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+}
+
+.pg-list-group__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-list-group__rows > :is([data-reorder="drag"], [data-reorder="settle"]) {
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-raised);
+}
+
+.pg-heading {
+  height: var(--iv-row-height);
+  border-radius: var(--iv-radius-md);
+}
+
+.pg-heading__button {
+  flex: 1;
+  gap: var(--iv-space-3);
+  padding: 0 var(--iv-space-2);
+  font-size: var(--iv-text-md);
+  font-weight: var(--iv-weight-medium);
+}
+
+/* As wide as a row's mark, so the group's name lines up with the titles. */
+.pg-heading .pg-caret {
+  justify-content: center;
+  width: var(--iv-space-4);
+}
+
+.pg-heading .pg-total {
+  margin-left: calc(-1 * var(--iv-space-1));
+}
+
+.pg-heading .pg-heading__actions {
+  display: none;
+  flex: none;
+  padding-right: var(--iv-space-1);
+}
+
+.pg-heading:is(:hover, :focus-within) .pg-heading__actions,
+.pg-heading__actions:has([data-popup-open]) {
+  display: flex;
+}
+
+.pg-heading:has(.pg-field) .pg-heading__actions {
+  display: none;
+}
+
+.pg-heading .pg-field {
+  flex: 1;
+}
+
+.pg-heading[data-selected] {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
+}
+
+.pg-heading__marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-2);
+  margin-left: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pg-name:hover,
+  .pg-heading:not([data-selected]):hover {
+    background: var(--iv-bg-hover);
+    color: var(--iv-text);
+  }
+}
+
+/* A folded group keeps each session's mark, which opens it. */
+
+/* The card's trigger around the tab gives it its width. */
+.pg-bar .pg-group :has(> .pg-small-tab),
+.pg-bar .pg-group .pg-small-tab.iv-tab[data-look="bar"] {
+  flex: none;
+  width: var(--iv-control-md);
+  min-width: 0;
+}
+
+.pg-bar .pg-small-tab.iv-tab .iv-tab__tab {
+  justify-content: center;
+  padding: 0;
+}
+
+.pg-small-tab .iv-tab__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pg-list-group__rows {
+  position: relative;
+  padding-left: var(--iv-space-6);
+}
+
+.pg-list-group__rows::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 15px;
+  width: 1px;
+  background: var(--iv-border-strong);
+}
+
+.pg-dot {
+  flex: none;
+  width: var(--iv-space-2);
+  height: var(--iv-space-2);
+  border-radius: var(--iv-radius-pill);
+  background: var(--pg-hue);
+}
+
+/* As wide as the empty slot beside the menu's other items. */
+.pg-swatch {
+  display: grid;
+  width: var(--iv-space-4);
+  place-items: center;
+}
+
+.pg-heading__name {
+  display: flex;
+  min-width: 0;
+}
+
+/* Chip: the name on the group's colour, and a line under its tabs. */
+
+.pg-bar:is([data-variant="chip"], [data-variant="soft-chip"]) .pg-group {
+  height: 100%;
+}
+
+.pg-bar:is([data-variant="chip"], [data-variant="soft-chip"]) .pg-group::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--iv-line-bold);
+  border-radius: var(--iv-radius-pill);
+  background: var(--pg-hue);
+  pointer-events: none;
+}
+
+.pg-bar:is([data-variant="chip"], [data-variant="soft-chip"]) .pg-name:not(:has(.pg-field)) {
+  height: 22px;
+  background: var(--pg-hue);
+  color: var(--pg-hue-contrast);
+}
+
+.pg-sessions:is([data-variant="chip"], [data-variant="soft-chip"]) .pg-list-group__rows::before {
+  width: var(--iv-line-bold);
+  border-radius: var(--iv-radius-pill);
+  background: var(--pg-hue);
+}
+
+.pg-bar:is([data-variant="chip"], [data-variant="soft-chip"]) .pg-group + * {
+  margin-left: var(--iv-space-1);
+}
+
+/* Shared by every variant: the name in the list is a small chip. */
+
+.pg-sessions .pg-heading__button {
+  gap: var(--iv-space-2);
+}
+
+.pg-sessions .pg-heading .pg-total {
+  margin-left: 0;
+}
+
+.pg-sessions .pg-heading__name {
+  padding: 1px var(--iv-space-2);
+  border-radius: var(--iv-radius-sm);
+  background: var(--pg-hue);
+  color: var(--pg-hue-contrast);
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-semibold);
+}
+
+/* Soft: the name in its colour on a light wash, and a short bar that closes the group. */
+
+.pg-bar[data-variant="soft"] .pg-name:not(:has(.pg-field)),
+.pg-sessions[data-variant="soft"] .pg-heading__name {
+  background: color-mix(in srgb, var(--pg-hue) 20%, transparent);
+  color: color-mix(in srgb, var(--pg-hue) 70%, var(--iv-text));
+}
+
+.pg-bar[data-variant="soft"] .pg-name:not(:has(.pg-field)) {
+  height: 22px;
+}
+
+.pg-bar[data-variant="soft"] .pg-group::after {
+  content: "";
+  flex: none;
+  width: var(--iv-line-bold);
+  height: var(--iv-space-4);
+  border-radius: var(--iv-radius-pill);
+  background: color-mix(in srgb, var(--pg-hue) 60%, transparent);
+}
+
+.pg-bar[data-variant="soft"] .pg-group + * {
+  margin-left: var(--iv-space-1);
+}
+
+.pg-sessions[data-variant="soft"] .pg-list-group__rows::before {
+  width: var(--iv-line-bold);
+  border-radius: var(--iv-radius-pill);
+  background: color-mix(in srgb, var(--pg-hue) 60%, transparent);
+}
+
+/* Soft chip: Chip's shapes in Soft's colours. */
+
+.pg-bar[data-variant="soft-chip"] .pg-name:not(:has(.pg-field)),
+.pg-sessions[data-variant="soft-chip"] .pg-heading__name {
+  background: color-mix(in srgb, var(--pg-hue) 20%, transparent);
+  color: color-mix(in srgb, var(--pg-hue) 70%, var(--iv-text));
+}
+
+.pg-bar[data-variant="soft-chip"] .pg-group::after,
+.pg-sessions[data-variant="soft-chip"] .pg-list-group__rows::before {
+  background: color-mix(in srgb, var(--pg-hue) 60%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pg-bar[data-variant^="soft"] .pg-name:not(:has(.pg-field)):hover {
+    background: color-mix(in srgb, var(--pg-hue) 30%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-caret {
+    transition: none;
+  }
+}
