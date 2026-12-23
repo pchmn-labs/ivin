@@ -16,16 +16,15 @@ export const agentOverlayLookOf = (value: unknown): AgentOverlayLook => {
   return look
 }
 
-export const GLIDE_MS = 600
-export const RIPPLE_MS = 700
+const RIPPLE_MS = 700
 
 const CSS = `
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 body { font-family: var(--iv-font-sans, system-ui, sans-serif); -webkit-font-smoothing: antialiased; cursor: default; user-select: none; }
 .strip { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; background: color-mix(in srgb, var(--iv-accent) 25%, transparent); transition: opacity var(--iv-duration-slow) var(--iv-ease-out); }
 .strip::after { content: ""; position: absolute; inset: 0; width: 30%; background: var(--iv-accent); animation: strip 1300ms var(--iv-ease-in-out) infinite; }
-.ripple { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: color-mix(in srgb, var(--iv-agent-cursor) 35%, transparent); border: 1.5px solid var(--iv-agent-cursor); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); animation: ripple ${RIPPLE_MS}ms ${GLIDE_MS}ms var(--iv-ease-out) both; }
-.cursor { position: absolute; top: 0; left: 0; display: flex; align-items: flex-start; transition: transform ${GLIDE_MS}ms var(--iv-ease-in-out), opacity var(--iv-duration-slow) var(--iv-ease-out); }
+.ripple { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: color-mix(in srgb, var(--iv-agent-cursor) 35%, transparent); border: 1.5px solid var(--iv-agent-cursor); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); animation: ripple ${RIPPLE_MS}ms var(--move) var(--iv-ease-out) both; }
+.cursor { position: absolute; top: 0; left: 0; display: flex; align-items: flex-start; transition: transform var(--move) var(--iv-ease-in-out), opacity var(--iv-duration-slow) var(--iv-ease-out); }
 .cursor svg { flex: none; overflow: visible; margin: -2.5px 0 0 -2.5px; stroke-linejoin: round; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45)); }
 .cursor .edge { fill: white; stroke: white; stroke-width: 5.8; }
 .cursor .fill { fill: var(--iv-agent-cursor); stroke: var(--iv-agent-cursor); stroke-width: 2.8; }
@@ -76,6 +75,7 @@ window.agent = {
   },
   mark(target) {
     const { x, y } = target;
+    document.body.style.setProperty("--move", target.moveMs + "ms");
     if (cursor === null) {
       cursor = make("cursor");
       cursor.innerHTML = POINTER;

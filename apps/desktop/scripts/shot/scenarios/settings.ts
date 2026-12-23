@@ -158,6 +158,9 @@ const run = async (shot: Shot) => {
   await settingsSections.getByRole("button", { name: "Sessions", exact: true }).click()
   await window.getByText("New tab opens").waitFor()
   await shoot("settings-tabs")
+  await settingsSections.getByRole("button", { name: "Views", exact: true }).click()
+  await window.getByText("Agent's cursor on a web page").waitFor()
+  await shoot("settings-views")
   await settingsSections.getByRole("button", { name: "Keybindings" }).click()
   const sidebarRow = window
     .getByRole("listitem")

@@ -39,7 +39,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       opencode: defaultSettings.opencode,
       agy: defaultSettings.agy,
       updates: { automaticCheck: true, beta: false },
-      webPages: { maxLoaded: 4 },
+      webPages: { maxLoaded: 4, agentCursorMs: 500 },
     },
     problem: null,
   }
@@ -53,7 +53,7 @@ test("a setting in the file replaces its default, and one left out falls back to
     "transcript": { "stepLine": "always", "messageActions": "inline" },
     "agents": { "stopWhenIdleMinutes": 0, "promptSuggestions": false, "defaultHarness": "opencode", "sessionMessages": "allow", "sessionCreation": "allow", "sessionMessageDepth": 6 },
     "opencode": { "model": "anthropic/sonnet", "effort": "" },
-    "webPages": { "maxLoaded": 3 },
+    "webPages": { "maxLoaded": 3, "agentCursorMs": 0 },
     "editor": { "fontSize": 13 },
   }`
   expect(readWithDefaults(off, text)).toEqual({
@@ -83,7 +83,7 @@ test("a setting in the file replaces its default, and one left out falls back to
       opencode: { model: "anthropic/sonnet", effort: null, permissionMode: null, env: {} },
       agy: defaultSettings.agy,
       updates: { automaticCheck: true, beta: false },
-      webPages: { maxLoaded: 3 },
+      webPages: { maxLoaded: 3, agentCursorMs: 0 },
     },
     problem: null,
   })
