@@ -1,3 +1,4 @@
+import type { ThemeScheme } from "@ivin/contracts/theme"
 import {
   settingSections,
   isSettingsSectionKey,
@@ -10,6 +11,7 @@ export interface PageSetting {
   readonly label: string
   readonly description: string
   readonly choices?: ReadonlyArray<{ readonly value: string; readonly label: string }>
+  readonly themeFor?: ThemeScheme
   readonly count?: { readonly min: number; readonly unit: string }
   readonly plugin?: PluginSetting
 }

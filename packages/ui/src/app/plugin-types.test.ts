@@ -17,6 +17,7 @@ import type {
   Session as ContractSession,
 } from "@ivin/contracts/session"
 import type { Settings as ContractSettings } from "@ivin/contracts/setting"
+import type { ThemeFile } from "@ivin/contracts/theme"
 import type { SessionTab } from "@ivin/contracts/tab"
 import type {
   ImageData,
@@ -38,6 +39,7 @@ test("the plugin API's types match the contracts' they are converted from", () =
   expectTypeOf<AgentCommand>().toEqualTypeOf<Api.AgentCommand>()
   expectTypeOf<HarnessRunOptions>().toEqualTypeOf<Api.HarnessRunOptions>()
   expectTypeOf<ContractSettings>().toEqualTypeOf<Omit<Api.Settings, "plugins">>()
+  expectTypeOf<ThemeFile>().toEqualTypeOf<Api.ThemeFile>()
   expectTypeOf<Omit<SessionTab, "kind">>().toEqualTypeOf<Api.SessionTab>()
   expectTypeOf<ImageRef>().toEqualTypeOf<Api.ImageRef>()
   expectTypeOf<ImageData>().toEqualTypeOf<Api.ImageData>()

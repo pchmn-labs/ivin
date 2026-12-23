@@ -3,23 +3,12 @@ import { miniAppTile } from "@ivin/plugin-api/ui"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 import type { DesktopMiniAppWindow } from "../../../core/desktop-bridge.ts"
+import { useThemeVersion } from "../../../core/theme/use-theme-version.ts"
 import { miniAppWindowsBridge } from "../adapters/mini-app-windows.ts"
 import { themeColors } from "../adapters/theme-colors.ts"
 import { miniAppsOf } from "../atoms/watch-mini-apps.ts"
 import { useMiniAppRun } from "../hooks/use-mini-app-run.ts"
 import { windowStateOf } from "../rules/window-state.ts"
-
-// The status page is drawn in the theme's colours, which follow the light or dark scheme.
-function useColorScheme() {
-  const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches)
-  useEffect(() => {
-    const query = matchMedia("(prefers-color-scheme: dark)")
-    const change = () => setDark(query.matches)
-    query.addEventListener("change", change)
-    return () => query.removeEventListener("change", change)
-  }, [])
-  return dark
-}
 
 // Holds the window's run while it is open, and tells the desktop app what the window shows.
 function MiniAppWindowHolder({ window: entry }: { window: DesktopMiniAppWindow }) {
@@ -44,7 +33,7 @@ function MiniAppWindowHolder({ window: entry }: { window: DesktopMiniAppWindow }
     run,
     failure,
   })
-  const dark = useColorScheme()
+  const themeVersion = useThemeVersion()
   const name = app?.name ?? "Mini-app"
   const { letter, hue } = miniAppTile({ id: entry.appId, name, accent: app?.accent })
   useEffect(() => {
@@ -53,7 +42,7 @@ function MiniAppWindowHolder({ window: entry }: { window: DesktopMiniAppWindow }
       ...(url !== null && { url }),
       status: { name, letter, line, tone, busy, colors, font },
     })
-  }, [entry.key, url, name, letter, hue, line, tone, busy, dark])
+  }, [entry.key, url, name, letter, hue, line, tone, busy, themeVersion])
   return null
 }
 

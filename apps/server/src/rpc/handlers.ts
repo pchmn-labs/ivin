@@ -15,6 +15,7 @@ import { sessionHandlers } from "./handlers/session.ts"
 import { settingHandlers } from "./handlers/setting.ts"
 import { tabHandlers } from "./handlers/tab.ts"
 import { terminalHandlers } from "./handlers/terminal.ts"
+import { themeHandlers } from "./handlers/theme.ts"
 import { transcriptHandlers } from "./handlers/transcript.ts"
 import { worktreeHandlers } from "./handlers/worktree.ts"
 
@@ -23,6 +24,7 @@ export { layerServices, layerServicesWith } from "./handlers/services.ts"
 export const handlers = Layer.mergeAll(
   logHandlers,
   settingHandlers,
+  themeHandlers,
   keybindingHandlers,
   pluginHandlers,
   cliHandlers,

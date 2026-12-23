@@ -15,6 +15,7 @@ import { SessionRpcs } from "./session.ts"
 import { SettingRpcs } from "./setting.ts"
 import { TabRpcs } from "./tab.ts"
 import { TerminalRpcs } from "./terminal.ts"
+import { ThemeRpcs } from "./theme.ts"
 import { TranscriptRpcs } from "./transcript.ts"
 import { WorktreeRpcs } from "./worktree.ts"
 
@@ -34,6 +35,7 @@ export const Rpcs = ServerRpcs.merge(
   SettingRpcs,
   TabRpcs,
   TerminalRpcs,
+  ThemeRpcs,
   TranscriptRpcs,
   WorktreeRpcs,
 )

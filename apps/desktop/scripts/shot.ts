@@ -27,6 +27,7 @@ import { sessionMessages } from "./shot/scenarios/session-messages.ts"
 import { sessions } from "./shot/scenarios/sessions.ts"
 import { settings } from "./shot/scenarios/settings.ts"
 import { terminal } from "./shot/scenarios/terminal.ts"
+import { themes } from "./shot/scenarios/themes.ts"
 import { thinking } from "./shot/scenarios/thinking.ts"
 import { todoList } from "./shot/scenarios/todo-list.ts"
 import { transcript } from "./shot/scenarios/transcript.ts"
@@ -57,6 +58,7 @@ const scenarios: readonly Scenario[] = [
   files,
   changes,
   settings,
+  themes,
   layout,
   updates,
   agentUpdates,

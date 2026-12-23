@@ -1,6 +1,9 @@
 import type { MiniAppAccent, MiniAppTheme } from "@ivin/contracts/mini-app"
 import { hueOf, shiftNeutrals } from "./hue-shift.ts"
 
+// A theme's accent may be the same colour as one of these, which must not follow it.
+const NOT_THE_ACCENT = /^--iv-(project|syntax|git|diff|terminal)-/
+
 // The theme with the hue in place of the window's accent, and its tinted neutrals moved to the hue.
 // The tokens are computed, so every token derived from the accent holds its value as text.
 export const themeWithAccent = (
@@ -28,7 +31,7 @@ export const themeWithAccent = (
   const hueAngle = hueOf(to.accent)
   const next: Record<string, string> = {}
   for (const [name, value] of Object.entries(tokens)) {
-    const recoloured = value.replaceAll(from.accent, to.accent)
+    const recoloured = NOT_THE_ACCENT.test(name) ? value : value.replaceAll(from.accent, to.accent)
     next[name] =
       hueAngle === null || name.startsWith("--iv-project-")
         ? recoloured

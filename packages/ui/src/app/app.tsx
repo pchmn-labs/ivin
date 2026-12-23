@@ -53,6 +53,7 @@ import {
 import { ProjectWorktrees } from "../modules/worktree/ui/project-worktrees.tsx"
 import { useUpdateCommands } from "../modules/update/hooks/use-update-commands.ts"
 import { SettingsNav } from "../modules/setting/ui/settings-nav.tsx"
+import { useApplyThemes } from "../modules/theme/hooks/use-apply-themes.ts"
 import { useApplyColorScheme } from "../modules/setting/hooks/use-color-scheme.ts"
 import { usePushedTabs } from "../modules/tab/hooks/use-pushed-tabs.ts"
 import { useMiniAppChannel } from "../modules/mini-app/hooks/use-mini-app-channel.ts"
@@ -90,6 +91,7 @@ export function App({ plugins }: { plugins?: ReadonlyArray<UiPluginEntry> } = {}
   const windowLayout = useApplyWindowLayout()
   useApplySurface()
   useApplyColorScheme()
+  useApplyThemes()
   useMiniAppChannel()
   usePushedTabs()
   const current = useAtomValue(selectedProjectAtom)

@@ -44,6 +44,7 @@ import { layerFsUserPlugins } from "./modules/plugin/adapters/fs-user-plugins.ts
 import { layerChildMiniAppLauncher } from "./modules/mini-app/adapters/child-mini-app-launcher.ts"
 import { layerFsMiniAppFiles } from "./modules/mini-app/adapters/fs-mini-app-files.ts"
 import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-app-sockets.ts"
+import { layerFsThemeFiles } from "./modules/theme/adapters/fs-theme-files.ts"
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
 import {
   HarnessVariableChanges,
@@ -328,6 +329,7 @@ const startup = Effect.gen(function* () {
           layerLogger,
           layerFsKeybindingsFile(ivinHome),
           layerSettingsFile,
+          layerFsThemeFiles(ivinHome),
           layerFsUserPlugins(
             ivinHome,
             pnpmFolder,

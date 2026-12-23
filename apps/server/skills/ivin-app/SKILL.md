@@ -15,7 +15,7 @@ Then, for a new one, ask the user, in one round of questions, each of these that
 
 - User or project: see below.
 - Display: in a tab (`page`), in its own window (`window`), or with no page (`background`).
-- Colour: one of the six project hues for `accent` (`hue-0` green, `hue-1` blue, `hue-2` ochre, `hue-3` purple, `hue-4` terracotta, `hue-5` teal), or none to keep ivin's yew green.
+- Colour: one of the six project hues for `accent` (`hue-0` green, `hue-1` blue, `hue-2` ochre, `hue-3` purple, `hue-4` terracotta, `hue-5` teal), or none to keep the accent of ivin's theme (yew green by default).
 
 ## User or project
 
@@ -63,7 +63,7 @@ README.md             how to change the mini-app, for the next agent
 ```
 
 - `display`: `page` (a tab, held while open), `window` (its own window) or `background` (no page, runs until stopped; a user mini-app that is `background` runs once and acts in every open project).
-- `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of yew green, its backgrounds, borders and text are tinted from it instead of green, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps yew green and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
+- `accent` (optional): one of the six project hues, `hue-0` to `hue-5`. The page takes it as its accent in place of the theme's, its backgrounds, borders and text are tinted from it too, and the mini-app's tile (card, tab, window) takes the same hue. Without it, the page keeps the theme's accent and the tile takes a hue chosen from the folder. A change applies while the mini-app runs.
 - `start` and `edit`: the commands that run the mini-app, in its folder. ivin sets `PORT` and opens `http://127.0.0.1:$PORT`. A run gets the port it had last time when that port is free, so the page keeps its `localStorage`; never rely on it for data that matters.
 - `permissions` and `commands`: see "The channel".
 

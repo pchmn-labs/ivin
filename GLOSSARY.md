@@ -210,6 +210,10 @@ _Avoid_: error log, journal
 The `ivin` command, which reaches the running app over its socket.
 _Avoid_: ivin binary
 
+**Theme**:
+A named set of colours for the whole window, with a dark **variant**, a light one, or both. Some ship with ivin, and the user's are files of `~/.ivin/themes/`. Flat, Relief and the layout are not part of it.
+_Avoid_: skin, colour scheme (which is light or dark), palette
+
 **Keybinding**:
 A key mapped to a command, possibly limited to one area of the window.
 _Avoid_: hotkey

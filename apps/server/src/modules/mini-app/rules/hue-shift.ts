@@ -3,6 +3,10 @@ type Rgb = readonly [number, number, number]
 // Above it a colour is a signal (amber, red, a diff or project hue), not a tinted neutral.
 const NEUTRAL_MAX_CHROMA = 0.06
 
+// A pale cream moved to blue or teal at its own chroma is a vivid pastel, not a neutral; forest's pale colours are below.
+const PALE_LIGHTNESS = 0.8
+const PALE_MAX_CHROMA = 0.03
+
 const toLinear = (c: number) => {
   const v = c / 255
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
@@ -53,7 +57,7 @@ const shift = (rgb: Rgb, hue: number): Rgb | null => {
   const { L, C } = toOklch(rgb)
   // A grey has no hue to move; a saturated colour keeps its own.
   if (C < 0.002 || C > NEUTRAL_MAX_CHROMA) return null
-  return fromOklch(L, C, hue)
+  return fromOklch(L, L > PALE_LIGHTNESS ? Math.min(C, PALE_MAX_CHROMA) : C, hue)
 }
 
 const COLOR = /#[0-9a-fA-F]{6}\b|rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/g

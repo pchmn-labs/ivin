@@ -4,6 +4,7 @@ import { defaultSettings } from "@ivin/contracts/setting"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
+import { useThemeVersion } from "../../../core/theme/use-theme-version.ts"
 import { readStoredSurface } from "../../setting/adapters/surface.ts"
 import { watchedSettingsAtom } from "../../setting/atoms/settings.ts"
 import { readTheme } from "../adapters/theme.ts"
@@ -21,7 +22,7 @@ const subscribeToOsScheme = (onChange: () => void) => {
   return () => query.removeEventListener("change", onChange)
 }
 
-// Called once, by the window, after the hooks that apply the surface and the colour scheme.
+// Called once, by the window, after the hooks that apply the surface, the colour scheme and the themes.
 export function useMiniAppChannel() {
   useAtomMount(miniAppWindowRequestsAtom)
   useAtomMount(miniAppCommandsAtom)
@@ -34,6 +35,7 @@ export function useMiniAppChannel() {
   const colorScheme: MiniAppTheme["colorScheme"] =
     setting === "system" ? (osDark ? "dark" : "light") : setting
 
+  const themeVersion = useThemeVersion()
   const setTheme = useAtomSet(setMiniAppThemeAtom)
   // A restarted server comes with a new client layer and knows no theme yet.
   const client = useAtomValue(serverClientLayerAtom)
@@ -44,5 +46,5 @@ export function useMiniAppChannel() {
     if (last.current?.key === key && last.current.client === client) return
     last.current = { key, client }
     setTheme(theme)
-  }, [surface, colorScheme, osDark, setTheme, client])
+  }, [surface, colorScheme, osDark, themeVersion, setTheme, client])
 }

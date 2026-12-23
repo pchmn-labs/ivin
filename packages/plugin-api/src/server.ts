@@ -390,4 +390,7 @@ export type {
   Session,
   SessionTab,
   Tab,
+  ThemeColor,
+  ThemeFile,
+  ThemeVariant,
 } from "./types.ts"
