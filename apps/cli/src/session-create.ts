@@ -2,8 +2,8 @@ import { Harness, type ChildWorkingFolder, type Session } from "@ivin/contracts/
 import { Effect, Schema } from "effect"
 import { type Command, type Input, UsageError } from "./command.ts"
 import { Server } from "./connection.ts"
-import { sessionIdOf, sessionNotFound, sessionOption } from "./session-annotation.ts"
-import { sessionOutOfReach } from "./session-reach.ts"
+import { sessionNotFound } from "./session-annotation.ts"
+import { callerOf, sessionOutOfReach } from "./session-reach.ts"
 import { failed, sendFailures } from "./session-send.ts"
 
 const worktreeStarts: Record<string, ChildWorkingFolder> = {
@@ -97,15 +97,18 @@ const argumentsOf = (input: Input) => {
     worktree: values["worktree"],
   })
   if (parsed instanceof UsageError) return parsed
-  const sessionId = sessionIdOf(input)
-  return sessionId instanceof UsageError ? sessionId : { sessionId, given: parsed }
+  // No option names another session: an agent would then skip the approval in its own.
+  const sessionId = callerOf(input.env)
+  return sessionId === undefined
+    ? new UsageError({ message: "ivin session create works only inside an ivin session." })
+    : { sessionId, given: parsed }
 }
 
 export const sessionCreate: Command = {
   name: "session create",
   summary: "Create a child session and send it its first message",
   usage:
-    'ivin session create "<text>" [--harness <id>] [--model <id>] [--effort <id>] [--permission-mode <id>] [--worktree <start>] [--session <id>]',
+    'ivin session create "<text>" [--harness <id>] [--model <id>] [--effort <id>] [--permission-mode <id>] [--worktree <start>]',
   description:
     "Creates a session in the project of the calling session, its parent, sends it the message and prints its id. An option left out takes the value a new session starts with. The child works in the parent's folder, or in a new worktree with --worktree. While the parent's agent works, it waits until the user allows it, unless they allowed it always. ivin session harnesses lists the values the options take.",
   options: {
@@ -119,7 +122,6 @@ export const sessionCreate: Command = {
       description:
         "Works in a new worktree, from default-branch (origin's) or last-commit (the parent's)",
     },
-    session: { ...sessionOption, description: "The parent session (default: $IVIN_SESSION_ID)" },
   },
   maxArguments: 1,
   // The user may take long to answer the approval.

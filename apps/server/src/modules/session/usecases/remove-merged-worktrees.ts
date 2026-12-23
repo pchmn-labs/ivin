@@ -19,6 +19,7 @@ import {
   workingFolderState,
   type WorktreeState,
 } from "../../worktree/rules/worktree-removal.ts"
+import { isGeneratedBranchOf } from "../../worktree/rules/worktree-branch.ts"
 import { Git } from "../../worktree/usecases/git.ts"
 import {
   listWorktreesOrNone,
@@ -82,10 +83,12 @@ const mergeStateOf = (
     const git = yield* Git
     const state = yield* git.isMergedInto(worktree.path, target)
     if (state.merged) return state
-    for (const { parentSessionId } of sessions.filter((s) => s.workingFolder === workingFolder)) {
-      const branch = sessions.find(({ id }) => id === parentSessionId)?.branch ?? null
-      // A child that shares its parent's worktree is on the parent's own branch.
-      if (branch === null || branch === worktree.branch) continue
+    for (const { id, parentSessionId } of sessions) {
+      // Only the worktree ivin made for the child: it may also work in its parent's, or in another one.
+      if (parentSessionId === null || !isGeneratedBranchOf(worktree.branch, id)) continue
+      const parent = sessions.find((session) => session.id === parentSessionId)
+      const branch = parent?.branch ?? null
+      if (branch === null || parent?.workingFolder === workingFolder) continue
       const inParent = yield* git
         .isMergedInto(worktree.path, `refs/heads/${branch}`)
         .pipe(Effect.orElseSucceed(() => null))

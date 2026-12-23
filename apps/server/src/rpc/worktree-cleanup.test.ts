@@ -296,6 +296,8 @@ test("a child's worktree started from its parent's unmerged commit goes when its
       const committed = yield* child({ kind: "new_worktree", from: "parent_commit" })
       commit(committed.workingFolder, "child.txt")
       const sharing = yield* child()
+      // The parent's stored branch does not follow what a child checks out in their folder.
+      git(parent.workingFolder, "checkout", "--quiet", "-b", "review")
       for (const { id } of [untouched, committed, sharing, parent])
         yield* closeTab(project, client, id)
       const exists = (session: typeof parent) => existsSync(session.workingFolder)
