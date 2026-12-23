@@ -6,6 +6,9 @@ import { Effect, Layer } from "effect"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeEach, expect, test, vi } from "vitest"
+import { refreshCheckoutBranch } from "../modules/session/usecases/checkout-change.ts"
+import { SessionFeed } from "../modules/session/usecases/session-feed.ts"
+import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { commit, git, useClonedProject } from "./git-fixture.ts"
 import { layerSessionServices, sessionHandlers } from "./handlers/session.ts"
 import { worktreeHandlers } from "./handlers/worktree.ts"
@@ -82,6 +85,33 @@ test("on another branch, switching to the default branch checks it out level wit
   expect(existsSync(join(project, "ahead.txt"))).toBe(true)
   expect(after).toMatchObject({ branch: "main", behind: 0 })
   expect(sessions.map((s) => s.branch)).toEqual(["main", "main"])
+})
+
+test("a session moved to a worktree while the sessions of the checkout take its branch stays in the worktree", async () => {
+  const worktree = join(project, ".worktrees", "feature")
+  const moved = await withTestServer((client) =>
+    Effect.gen(function* () {
+      const store = yield* SessionStore
+      const feed = yield* SessionFeed
+      const first = yield* newSession(client)
+      const second = yield* newSession(client)
+      let movedId: string | null = null
+      const publish = (id: string) =>
+        Effect.gen(function* () {
+          if (movedId === null) {
+            movedId = id === first.id ? second.id : first.id
+            yield* store.setWorkingFolder(movedId, worktree, "feature")
+          }
+          return yield* feed.publish(id)
+        })
+      yield* refreshCheckoutBranch(first).pipe(
+        Effect.provideService(SessionFeed, { ...feed, publish }),
+      )
+      return yield* store.findById(movedId!)
+    }),
+  )
+
+  expect(moved).toMatchObject({ workingFolder: worktree, branch: "feature", inWorktree: true })
 })
 
 test("a default branch held by another worktree is reported", async () => {
