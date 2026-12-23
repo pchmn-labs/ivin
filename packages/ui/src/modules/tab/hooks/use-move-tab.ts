@@ -1,17 +1,14 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { tabKey } from "@ivin/contracts/tab"
+import { useAtomValue } from "@effect/atom-react"
 import type { ReorderPlacement } from "@ivin/plugin-api/ui"
 import { tabsOf } from "../atoms/list-tabs.ts"
-import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
-import { moveTab } from "../rules/reorder.ts"
+import { groupedKeysOf } from "../rules/grouped-bar.ts"
+import { landingOf } from "../rules/move-in-groups.ts"
+import { useLandTab } from "./use-tabs-reorder.ts"
 
 // Takes `tabKey`s.
 export const useMoveTab = (projectPath: string) => {
-  const { tabs } = useAtomValue(tabsOf(projectPath).value)
-  const reorder = useAtomSet(reorderTabsAtom)
-  return (moved: string, target: string, placement: ReorderPlacement) => {
-    const keys = tabs.map(tabKey)
-    const next = moveTab(keys, moved, target, placement)
-    if (next.some((key, index) => key !== keys[index])) reorder({ projectPath, keys: next })
-  }
+  const bar = groupedKeysOf(useAtomValue(tabsOf(projectPath).value))
+  const land = useLandTab(projectPath)
+  return (moved: string, target: string, placement: ReorderPlacement) =>
+    land(moved, landingOf(bar, moved, { tab: target }, placement, true))
 }

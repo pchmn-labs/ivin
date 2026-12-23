@@ -16,6 +16,12 @@ export const testUiHost: UiHost = {
   useSessionListStatus: () => ({ loaded: true, failed: false, retry: () => {} }),
   useOpenTab: () => () => {},
   useMoveTab: () => () => {},
+  useTabGroups: () => [],
+  useTabsReorder: () => {
+    const item = { ref: () => () => {}, onPointerDown: () => {}, "data-reorder-item": "" } as const
+    return { tab: () => item, group: () => ({ frame: item, name: item }) }
+  },
+  useTabGroupMenu: () => [],
   useDragReorder,
   usePendingApproval: () => undefined,
   usePendingQuestion: () => undefined,

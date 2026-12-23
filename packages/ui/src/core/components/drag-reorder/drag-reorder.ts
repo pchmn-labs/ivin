@@ -22,6 +22,16 @@ export const onDragReorderChange = (listener: (active: boolean) => void) => {
   return () => void listeners.delete(listener)
 }
 
+// The list as a drag shows it: `offsets` are how far each item sits from its place in `order`.
+export interface Arrangement {
+  readonly order: ReadonlyArray<string>
+  readonly elements: ReadonlyArray<HTMLElement>
+  readonly spans: ReadonlyArray<Span>
+  readonly offsets: ReadonlyArray<number>
+  readonly moved: string
+  readonly to: number
+}
+
 interface Drag {
   readonly key: string
   readonly pointerId: number
@@ -29,6 +39,7 @@ interface Drag {
   readonly owner: HTMLElement
   readonly order: string
   started: boolean
+  keys: ReadonlyArray<string>
   elements: HTMLElement[]
   spans: Span[]
   from: number
@@ -50,15 +61,23 @@ const endReordering = () => {
   setActive(false)
 }
 
-export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
+export function useDragReorder({
+  axis,
+  keys,
+  onMove,
+  onArrange,
+}: DragReorderOptions & {
+  // Runs as the dragged item moves, then with null once the items lose their offsets.
+  readonly onArrange?: (arrangement: Arrangement | null) => void
+}) {
   const elements = useRef(new Map<string, HTMLElement>())
   const refs = useRef(new Map<string, (element: HTMLElement | null) => () => void>())
   const drag = useRef<Drag | null>(null)
   const settling = useRef<{ elements: HTMLElement[]; timer: number; moved: boolean } | null>(null)
-  const latest = useRef({ axis, keys, onMove })
+  const latest = useRef({ axis, keys, onMove, onArrange })
   const detach = useRef<() => void>(() => {})
   useLayoutEffect(() => {
-    latest.current = { axis, keys, onMove }
+    latest.current = { axis, keys, onMove, onArrange }
   })
 
   const property = () => (latest.current.axis === "x" ? "--iv-reorder-x" : "--iv-reorder-y")
@@ -76,6 +95,12 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
       element.style.removeProperty("--iv-reorder-x")
       element.style.removeProperty("--iv-reorder-y")
     }
+    latest.current.onArrange?.(null)
+  }
+
+  const arrange = (current: Drag, to: number, offsets: ReadonlyArray<number>) => {
+    const { keys: order, elements: list, spans, key: moved } = current
+    latest.current.onArrange?.({ order, elements: list, spans, offsets, moved, to })
   }
 
   const endSettling = () => {
@@ -96,6 +121,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
     current.elements.forEach((element, index) =>
       place(element, offsets[index]!, index === current.from ? "settle" : "shift"),
     )
+    arrange(current, to, offsets)
     const dragged = current.elements[current.from]!
     const moved = to !== current.from
     let settled = false
@@ -131,6 +157,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
     const list = order.map((key) => elements.current.get(key))
     if (list.some((element) => element === undefined)) return false
     current.elements = list as HTMLElement[]
+    current.keys = order
     current.from = order.indexOf(current.key)
     current.to = current.from
     current.spans = current.elements.map((element) => {
@@ -157,6 +184,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
         ? place(element, offset, "drag")
         : place(element, offsets[index]!, "shift"),
     )
+    arrange(current, current.to, offsets)
   }
 
   const onPointerDown = (key: string, event: PointerEvent<HTMLElement>) => {
@@ -170,6 +198,7 @@ export function useDragReorder({ axis, keys, onMove }: DragReorderOptions) {
       owner: event.currentTarget,
       order: latest.current.keys.join("\n"),
       started: false,
+      keys: [],
       elements: [],
       spans: [],
       from: 0,

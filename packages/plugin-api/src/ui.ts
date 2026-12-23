@@ -61,6 +61,8 @@ import type {
   Settings,
   ShortenedInputField,
   Tab as OpenTab,
+  TabGroup as OpenTabGroup,
+  TabGroupColor,
   ThinkingItem,
   ToolCallFileChange,
   ToolCallItem,
@@ -79,10 +81,10 @@ import type {
   MarkedItem,
 } from "./types.ts"
 import type { CompletionSource } from "./components/composer.ts"
-import type { DragReorderOptions } from "./components/layout.ts"
+import type { DragReorderOptions, TabsReorderOptions } from "./components/layout.ts"
 import type { IconName } from "./components/marks.ts"
 import { HostContext, useHost } from "./host-context.ts"
-import { Tab as TabComponent } from "./components/frame.ts"
+import { Tab as TabComponent, TabGroup as TabGroupComponent } from "./components/frame.ts"
 import type {
   AccountUsageReading,
   ActionError,
@@ -170,6 +172,7 @@ export type {
   SessionUsage,
   PageTab,
   SessionTab,
+  TabGroupColor,
   Settings,
   ShortenedInputField,
   ThinkingItem,
@@ -194,6 +197,9 @@ export type {
 // As a type, a tab of the selected project; as a component, the host's drawing of one in the tab bar.
 export type Tab = OpenTab
 export const Tab = TabComponent
+// Likewise: a tab group of the selected project, and the host's drawing of one around its tabs.
+export type TabGroup = OpenTabGroup
+export const TabGroup = TabGroupComponent
 
 export type MessageSlotItem =
   | MessageItem
@@ -668,9 +674,12 @@ export const useSessions = () => useHost().useSessions()
 export const useProjects = () => useHost().useProjects()
 export const useSelectedSessionId = () => useHost().useSelectedSessionId()
 export const useTabs = () => useHost().useTabs()
+export const useTabGroups = () => useHost().useTabGroups()
 export const useSessionListStatus = () => useHost().useSessionListStatus()
 export const useOpenTab = () => useHost().useOpenTab()
 export const useMoveTab = () => useHost().useMoveTab()
+export const useTabsReorder = (options: TabsReorderOptions) => useHost().useTabsReorder(options)
+export const useTabGroupMenu = (tab: OpenTab) => useHost().useTabGroupMenu(tab)
 export const useDragReorder = (options: DragReorderOptions) => useHost().useDragReorder(options)
 export const usePendingApproval = (sessionId: string) => useHost().usePendingApproval(sessionId)
 export const usePendingQuestion = (sessionId: string) => useHost().usePendingQuestion(sessionId)
@@ -804,3 +813,4 @@ export {
   type RankedFile,
   type RankedName,
 } from "./rank-files.ts"
+export { keyOfTab, tabSegments, type TabSegment } from "./tab-segments.ts"

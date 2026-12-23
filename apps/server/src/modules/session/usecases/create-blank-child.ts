@@ -14,6 +14,6 @@ export const createBlankChild = (projectPath: string, parentSessionId: string) =
     if (parent.archivedAt !== null)
       return yield* new SessionOutOfReach({ sessionId: parentSessionId, reason: "archived" })
     const child = yield* createSession(projectPath, { parentSessionId })
-    yield* openChildTab(child, parentSessionId)
+    yield* openChildTab(child, parent)
     return child
   }).pipe(Effect.uninterruptible)

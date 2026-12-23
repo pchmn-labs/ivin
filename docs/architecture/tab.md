@@ -8,3 +8,7 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `tab` m
 - Sub-views, and views in the sheet or a dialog, belong to the session's working folder: they close when the session moves to another one. The server drops stored sub-views of another folder whatever moved the session, and the UI keys them by session and working folder.
 - An equal view already open in any placement is selected where it is. "Move to" is not a close, so it never asks the view's close confirmation. A move of the session the agent makes cannot ask either.
 - Closing a tab or its project closes its session's [terminals](terminal.md), whatever the setting. Close all, others, left and right skip any tab that would ask first (a working agent, a busy terminal, unsaved edits). Closing a project does not ask.
+- A tab group's tabs always stand side by side: every change of the bar goes through the rules of `@ivin/contracts/tab-groups`, which the server and the window's optimistic update share. A tab placed between two of a group goes after the group.
+- A group is deleted with its last tab. Until then, a closed session remembers it and goes back to it when reopened. Closing the project closes its tabs, so it deletes its groups.
+- A child session opens in its parent's group, or in a new one named after the parent's title at that time. A parent the user took out of a group, or ungrouped, gets no new group for its later children, until it is in a group again.
+- Move tab left and right never change a tab's group; dragging it and its menu do.

@@ -1,0 +1,256 @@
+[data-group-color="blue"] {
+  --iv-group-hue: var(--iv-project-hue-1);
+}
+
+[data-group-color="purple"] {
+  --iv-group-hue: var(--iv-project-hue-3);
+}
+
+[data-group-color="teal"] {
+  --iv-group-hue: var(--iv-project-hue-5);
+}
+
+[data-group-color="green"] {
+  --iv-group-hue: var(--iv-project-hue-0);
+}
+
+[data-group-color="brown"] {
+  --iv-group-hue: var(--iv-project-hue-4);
+}
+
+.iv-tab-group {
+  --iv-group-line: color-mix(in srgb, var(--iv-group-hue) 60%, transparent);
+  --iv-group-tint: color-mix(in srgb, var(--iv-group-hue) 20%, transparent);
+  --iv-group-text: color-mix(in srgb, var(--iv-group-hue) 70%, var(--iv-text));
+
+  position: relative;
+  display: flex;
+}
+
+.iv-tab-group[data-look="bar"] {
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: 100%;
+}
+
+.iv-tab-group[data-look="bar"]::after {
+  content: "";
+  position: absolute;
+  right: var(--iv-group-line-end, 0);
+  bottom: 0;
+  left: var(--iv-group-line-start, 0);
+  height: var(--iv-line-bold);
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-group-line);
+  pointer-events: none;
+}
+
+.iv-tab-group[data-line-moves]::after,
+.iv-tab-group[data-line-moves] > .iv-tab-group__rows::before {
+  transition: inset var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-tab-group[data-look="bar"] + * {
+  margin-left: var(--iv-space-1);
+}
+
+.iv-tab-group:is([data-reorder="drag"], [data-reorder="settle"]) {
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-raised);
+}
+
+.iv-tab-group__name {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.iv-tab-group__name:not([data-renaming]) {
+  height: 22px;
+  border-radius: var(--iv-radius-tab);
+  background: var(--iv-group-tint);
+  color: var(--iv-group-text);
+  transition: background-color var(--iv-duration-fast) ease-out;
+}
+
+.iv-tab-group__button {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: var(--iv-text-sm);
+  font-weight: var(--iv-weight-semibold);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.iv-tab-group__button:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-tab-group__text {
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}
+
+.iv-tab-group__name .iv-tab-group__text {
+  max-width: 160px;
+}
+
+.iv-tab-group .iv-tab-group__field {
+  width: auto;
+  min-width: 80px;
+  max-width: 200px;
+  margin: 0 var(--iv-space-1);
+  field-sizing: content;
+}
+
+/* As wide as the empty slot beside the menu's other items. */
+.iv-tab-group__swatch {
+  display: grid;
+  width: 14px;
+  place-items: center;
+}
+
+.iv-tab-group__swatch::before {
+  content: "";
+  width: var(--iv-space-2);
+  height: var(--iv-space-2);
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-group-hue);
+}
+
+/* In the Sessions list */
+
+.iv-tab-group[data-look="list"] {
+  flex-direction: column;
+  gap: var(--iv-space-1);
+}
+
+.iv-tab-group__heading {
+  display: flex;
+  align-items: center;
+  height: var(--iv-row-height);
+  border-radius: var(--iv-radius-md);
+  color: var(--iv-text-muted);
+  transition: background-color var(--iv-duration-fast) ease-out;
+}
+
+.iv-tab-group__heading[data-selected] {
+  background: var(--iv-bg-active);
+}
+
+.iv-tab-group__heading .iv-tab-group__button {
+  flex: 1;
+}
+
+.iv-tab-group__heading .iv-tab-group__field {
+  flex: 1;
+  max-width: none;
+}
+
+/* As wide as a row's mark, so the names line up with the titles. */
+.iv-tab-group__caret {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: var(--iv-space-4);
+  color: var(--iv-text-faint);
+  transition: rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+[aria-expanded="true"] > .iv-tab-group__caret {
+  rotate: 90deg;
+}
+
+.iv-tab-group__label {
+  display: flex;
+  min-width: 0;
+  padding: 1px var(--iv-space-2);
+  border-radius: var(--iv-radius-sm);
+  background: var(--iv-group-tint);
+  color: var(--iv-group-text);
+}
+
+.iv-tab-group__count {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+  font-weight: var(--iv-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-tab-group__marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-2);
+  margin-left: auto;
+}
+
+.iv-tab-group__actions {
+  display: none;
+  flex: none;
+  padding-right: var(--iv-space-1);
+}
+
+.iv-tab-group__heading:is(:hover, :focus-within) .iv-tab-group__actions,
+.iv-tab-group__actions:has([data-popup-open]) {
+  display: flex;
+}
+
+/* The rows start where the name's tint does. */
+.iv-tab-group__rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin: 0;
+  padding: 0 0 0 var(--iv-space-8);
+  list-style: none;
+}
+
+.iv-tab-group__rows::before {
+  content: "";
+  position: absolute;
+  top: var(--iv-group-line-start, 0);
+  bottom: var(--iv-group-line-end, 0);
+  left: 15.5px;
+  width: 1px;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-group-line);
+}
+
+.iv-tab-group__rows > :is([data-reorder="drag"], [data-reorder="settle"]) {
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  box-shadow: var(--iv-shadow-raised);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-tab-group__name:not([data-renaming]):hover {
+    background: color-mix(in srgb, var(--iv-group-hue) 30%, transparent);
+  }
+
+  .iv-tab-group__heading:not([data-selected]):hover {
+    background: var(--iv-bg-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-tab-group__caret {
+    transition: none;
+  }
+}

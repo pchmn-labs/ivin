@@ -15,9 +15,11 @@ export const listTabs = (projectPath: string) =>
       sessions.filter((session) => shown.has(session.id)),
     )
     const selected = yield* store.selectedOf(projectPath)
+    const { groups } = yield* store.barOf(projectPath)
     return {
       projectPath,
       tabs,
+      groups,
       selectedSessionId: selected?.kind === "session" ? selected.sessionId : null,
       selectedPage: selected?.kind === "page" ? selected.page : null,
     }

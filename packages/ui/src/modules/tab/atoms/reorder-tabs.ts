@@ -1,8 +1,10 @@
 import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
-import { tabKey, type ProjectTabs } from "@ivin/contracts/tab"
+import type { ProjectTabs } from "@ivin/contracts/tab"
+import { gatherGroups } from "@ivin/contracts/tab-groups"
 import { optimistic } from "@ivin/state/optimistic"
 import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
+import { groupedKeysOf, withGroupedKeys } from "../rules/grouped-bar.ts"
 import { reorder } from "../rules/reorder.ts"
 import { tabsOf } from "./list-tabs.ts"
 
@@ -15,13 +17,11 @@ export const reorderTabsAtom = serverRuntime.fn<{
     const state = tabsOf(projectPath)
     const before = yield* state.get
     if (before === null) return undefined
+    const bar = groupedKeysOf(before)
     return yield* optimistic<ProjectTabs>({
-      apply: state.set({
-        ...before,
-        tabs: reorder(before.tabs.map(tabKey), keys).map((key) =>
-          before.tabs.find((tab) => tabKey(tab) === key)!,
-        ),
-      }),
+      apply: state.set(
+        withGroupedKeys(before, gatherGroups({ ...bar, keys: reorder(bar.keys, keys) })),
+      ),
       rollback: state.set(before),
       reconcile: (answer) => state.set(answer),
     })(client["tab.reorder"]({ projectPath, keys }))

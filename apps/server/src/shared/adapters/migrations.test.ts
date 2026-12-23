@@ -322,6 +322,7 @@ test("a stored tab keeps its session, project, position and layout, and holds no
       params: null,
       full_width: 1,
       session_tab_selected: 1,
+      group_id: null,
     },
   ])
 })

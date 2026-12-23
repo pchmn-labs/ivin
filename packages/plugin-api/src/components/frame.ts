@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { Tab as OpenTab } from "../types.ts"
+import type { Tab as OpenTab, TabGroup as OpenTabGroup } from "../types.ts"
 import { hostComponent } from "./define-component.ts"
 import type { ReorderItem } from "./layout.ts"
 import type { IconName } from "./marks.ts"
@@ -39,6 +39,22 @@ export interface TabListProps {
 export interface TabProps {
   readonly tab: OpenTab
   readonly reorder?: ReorderItem
+}
+
+// Where `useTabsReorder` attaches to a group: its whole frame moves when its name is dragged.
+export interface TabGroupReorder {
+  readonly frame: ReorderItem
+  readonly name: ReorderItem
+}
+
+// A tab group of the selected project around its tabs, `children`: its name, which folds it, its colour and its menu.
+export interface TabGroupProps {
+  readonly group: OpenTabGroup
+  // `bar`: in a `TabList`, where a folded group's `Tab`s show only their icon.
+  // `list`: an `li` whose tabs are `li`s too, left out while the group is folded.
+  readonly look: "bar" | "list"
+  readonly reorder?: TabGroupReorder
+  readonly children?: ReactNode
 }
 
 // The selected project's name, which opens the list of open projects. `actions` adds the project's actions to it.
@@ -106,6 +122,7 @@ export type NoProps = Record<string, never>
 export const Tabs = hostComponent((c) => c.Tabs)
 export const TabList = hostComponent((c) => c.TabList)
 export const Tab = hostComponent((c) => c.Tab)
+export const TabGroup = hostComponent((c) => c.TabGroup)
 export const ProjectSelect = hostComponent((c) => c.ProjectSelect)
 export const ProjectStrip = hostComponent((c) => c.ProjectStrip)
 export const ProjectRail = hostComponent((c) => c.ProjectRail)

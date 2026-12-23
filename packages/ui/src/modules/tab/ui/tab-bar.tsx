@@ -13,8 +13,10 @@ import { tabsOf } from "../atoms/list-tabs.ts"
 import { openPageAtom } from "../atoms/open-page.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
+import { useGroupCommands } from "../hooks/use-group-commands.ts"
 import { useRequestCloseTab } from "../hooks/use-request-close-tab.ts"
-import { moveBy } from "../rules/reorder.ts"
+import { groupedKeysOf } from "../rules/grouped-bar.ts"
+import { moveBy } from "../rules/move-in-groups.ts"
 import { selectedTabKey } from "../rules/selected-tab.ts"
 import {
   GO_TO_TAB_NUMBERS,
@@ -22,6 +24,7 @@ import {
   tabToSelect,
   type TabTarget,
 } from "../rules/tab-to-select.ts"
+import { GroupClosePrompt } from "./group-close-prompt.tsx"
 import { TabClosePrompt } from "./tab-close-prompt.tsx"
 
 // What the tab bar does whatever draws it: the tab commands, the close prompt and the pages' lives.
@@ -42,7 +45,7 @@ function TabBarModel({ projectPath }: { projectPath: string }) {
 
   const step = (by: -1 | 1) => {
     if (selectedKey === null) return
-    const next = moveBy(keys, selectedKey, by)
+    const next = moveBy(groupedKeysOf(bar), selectedKey, by)
     if (next !== null) reorder({ projectPath, keys: next })
   }
   const selectTab = (target: TabTarget) => {
@@ -64,6 +67,7 @@ function TabBarModel({ projectPath }: { projectPath: string }) {
       GO_TO_TAB_NUMBERS.map((n) => [goToTabCommand(n), () => selectTab({ at: n - 1 })]),
     ),
   })
+  useGroupCommands(projectPath)
   useCommandHandler(
     "tab.close",
     () => void (selected !== undefined && requestClose(selected)),
@@ -77,6 +81,7 @@ function TabBarModel({ projectPath }: { projectPath: string }) {
   return (
     <>
       <TabClosePrompt />
+      <GroupClosePrompt />
       <OwnedViewLives owner={pageOwner(projectPath)} sessionId={null} views={pages} />
     </>
   )

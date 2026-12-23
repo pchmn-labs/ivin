@@ -2,12 +2,12 @@ import { TabRpcs } from "@ivin/contracts/tab"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import type { ProjectTabs } from "@ivin/contracts/tab"
-import type { Tab as ApiTab } from "@ivin/plugin-api/ui"
+import type { Tab as ApiTab, TabGroup as ApiTabGroup } from "@ivin/plugin-api/ui"
 import { makeFedState, type FedState } from "@ivin/state/fed-state"
 import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { strongFamily } from "@ivin/state/strong-family"
 import { rpcClient, serverRuntime } from "../../../core/server-client.ts"
-import { apiTab } from "../rules/api-tab.ts"
+import { apiTab, apiTabGroups } from "../rules/api-tab.ts"
 import { closeTabs } from "../rules/close-tabs.ts"
 
 const states = makeKeyedValues<ProjectTabs | null>(null)
@@ -21,9 +21,10 @@ export const tabsOf = strongFamily(
     readonly closing: Atom.Writable<ReadonlyArray<string>>
     readonly sessionTabs: Atom.Atom<ReadonlyArray<{ sessionId: string; projectPath: string }>>
     readonly apiTabs: Atom.Atom<ReadonlyArray<ApiTab>>
+    readonly apiGroups: Atom.Atom<ReadonlyArray<ApiTabGroup>>
   } => {
     const fed = makeFedState({
-      initial: { projectPath, tabs: [], selectedSessionId: null, selectedPage: null },
+      initial: { projectPath, tabs: [], groups: [], selectedSessionId: null, selectedPage: null },
       runtime: serverRuntime,
       load: Effect.gen(function* () {
         const client = yield* rpcClient(TabRpcs)
@@ -40,7 +41,8 @@ export const tabsOf = strongFamily(
       ),
     )
     const apiTabs = Atom.readable((get) => get(value).tabs.map(apiTab))
-    return { ...fed, value, closing, sessionTabs, apiTabs }
+    const apiGroups = Atom.readable((get) => apiTabGroups(get(value)))
+    return { ...fed, value, closing, sessionTabs, apiTabs, apiGroups }
   },
 )
 

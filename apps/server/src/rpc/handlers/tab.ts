@@ -8,9 +8,11 @@ import { SessionLanguageServers } from "../../modules/session/usecases/session-l
 import { SessionStore } from "../../modules/session/usecases/session-store.ts"
 import { SessionTerminals } from "../../modules/session/usecases/session-terminals.ts"
 import { layerSqliteTabStore } from "../../modules/tab/adapters/sqlite-tab-store.ts"
+import { changeGroup } from "../../modules/tab/usecases/change-group.ts"
 import { closePage } from "../../modules/tab/usecases/close-page.ts"
 import { closeSubView } from "../../modules/tab/usecases/close-sub-view.ts"
 import { closeTab } from "../../modules/tab/usecases/close-tab.ts"
+import { createGroup } from "../../modules/tab/usecases/create-group.ts"
 import { layerUnrestoredSubViewsDropped } from "../../modules/tab/usecases/drop-unrestored-sub-views.ts"
 import { layerImageCompression } from "../../modules/tab/usecases/image-compression.ts"
 import { listSubViews } from "../../modules/tab/usecases/list-sub-views.ts"
@@ -25,7 +27,9 @@ import { selectSessionTab } from "../../modules/tab/usecases/select-session-tab.
 import { layerSessionTabs } from "../../modules/tab/usecases/session-tabs.ts"
 import { layerSessionsWithTab } from "../../modules/tab/usecases/sessions-with-tab.ts"
 import { setFullWidth } from "../../modules/tab/usecases/set-full-width.ts"
+import { setTabGroup } from "../../modules/tab/usecases/set-tab-group.ts"
 import { layerTabPushes, TabPushes } from "../../modules/tab/usecases/tab-pushes.ts"
+import { ungroup } from "../../modules/tab/usecases/ungroup.ts"
 import { OpenTerminals } from "../../modules/worktree/usecases/open-terminals.ts"
 import { logFailures } from "./log-failures.ts"
 import { layerPluginDomainServices } from "./plugin.ts"
@@ -70,9 +74,15 @@ export const layerTabServices = layerTabServicesWith()
 export const tabHandlers = TabRpcs.toLayer(
   logFailures(
     TabRpcs.of({
-      "tab.open": ({ sessionId, after }) => openTab(sessionId, after),
+      "tab.open": ({ sessionId, after, groupId }) => openTab(sessionId, { after, groupId }),
       "tab.close": ({ sessionId }) => closeTab(sessionId),
       "tab.reorder": ({ projectPath, keys }) => reorderTabs(projectPath, keys),
+      "tab.createGroup": ({ projectPath, key, name }) => createGroup(projectPath, key, name),
+      "tab.setGroup": ({ projectPath, key, groupId, keys }) =>
+        setTabGroup(projectPath, key, groupId, keys),
+      "tab.changeGroup": ({ projectPath, groupId, ...change }) =>
+        changeGroup(projectPath, groupId, change),
+      "tab.ungroup": ({ projectPath, groupId }) => ungroup(projectPath, groupId),
       "tab.openPage": ({ projectPath, page }) => openPage(projectPath, page),
       "tab.closePage": ({ projectPath, page }) => closePage(projectPath, page),
       "tab.list": ({ projectPath }) => listTabs(projectPath),

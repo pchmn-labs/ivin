@@ -131,6 +131,10 @@ _Avoid_: slash command, command (which is ivin's own)
 **Tab**:
 Belongs to one project and shows a session, with its transcript and composer, or a `page` view, at a position in the project's tab bar. A session has at most one tab; a session with none is **closed**. In **full width**, a tab's sub-views cover the main area.
 
+**Tab group**:
+**Tabs** of one project that the user, or the creation of a **child session**, put together, side by side in the tab bar and the Sessions list. It has a name and a colour, can be folded, and exists as long as it holds a tab.
+_Avoid_: folder, stack
+
 **View**:
 Something a plugin shows, opened with parameters: a file, a diff, notes. It is identified by its plugin, its name and its parameters. Most views belong to a session; a `page` or `window` view belongs to none.
 _Avoid_: panel, widget

@@ -1,5 +1,12 @@
 import { RegistryContext, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { subViewKey, tabKey, type SubView, type Tab as ContractTab } from "@ivin/contracts/tab"
+import {
+  pageTabKey,
+  subViewKey,
+  tabKey,
+  type SubView,
+  type Tab as ContractTab,
+} from "@ivin/contracts/tab"
+import { groupOfKey } from "@ivin/contracts/tab-groups"
 import { useContext } from "react"
 import type { ReorderItem, Tab as ApiTab } from "@ivin/plugin-api/ui"
 import { ContextMenu } from "@ivin/kit"
@@ -19,6 +26,7 @@ import { closeTabAtom } from "../atoms/close-tab.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { openPageAtom } from "../atoms/open-page.ts"
 import { openTabAtom } from "../atoms/open-tab.ts"
+import { useTabGroupItems } from "../hooks/use-group-actions.ts"
 import { closingOfTab, useRequestCloseTab } from "../hooks/use-request-close-tab.ts"
 import { apiTabKey } from "../rules/api-tab.ts"
 import { closeScopeOf, type CloseScope } from "../rules/close-scope.ts"
@@ -28,6 +36,8 @@ import { selectedTabKey } from "../rules/selected-tab.ts"
 interface TabItemProps {
   selected: boolean
   focusable: boolean
+  // In a folded group, a tab is its icon alone.
+  iconOnly: boolean
   reorder: ReorderItem | undefined
   requestClose: () => void
   onCloseMany: (scope: CloseScope) => void
@@ -38,13 +48,14 @@ function PageTabItem({
   page,
   ...props
 }: TabItemProps & { projectPath: string; page: SubView }) {
-  const { selected, focusable, requestClose, onCloseMany } = props
+  const { selected, focusable, iconOnly, requestClose, onCloseMany } = props
   const owner = pageOwner(projectPath)
   const { title, label, icon } = useViewLook(owner, page)
   const moveTo = useMoveOutsideSessionTo(page, "page")
   const openPage = useAtomSet(openPageAtom)
+  const items = useTabGroupItems(projectPath, pageTabKey(page), "bar")
   return (
-    <ContextMenu items={tabMenu({ moveTo, close: requestClose, closeMany: onCloseMany })}>
+    <ContextMenu items={tabMenu({ items, moveTo, close: requestClose, closeMany: onCloseMany })}>
       <Tab
         {...props.reorder}
         data-testid="tab"
@@ -54,9 +65,11 @@ function PageTabItem({
         icon={icon}
         title={title}
         hint={label}
+        iconOnly={iconOnly}
         close={{ label: title, onClose: requestClose }}
         onSelect={() => openPage({ projectPath, page })}
         tabProps={{
+          title: iconOnly ? title : undefined,
           "data-view-tab": subViewKey(page),
           "data-movable": moveTo.length > 0 ? "" : undefined,
         }}
@@ -70,18 +83,23 @@ function SessionTabItem({
   sessionId,
   ...props
 }: TabItemProps & { projectPath: string; sessionId: string }) {
-  const { selected, focusable, requestClose, onCloseMany } = props
+  const { selected, focusable, iconOnly, requestClose, onCloseMany } = props
   const session = useAtomValue(sessionsOf(projectPath).item(sessionId))
   const openTab = useAtomSet(openTabAtom)
   // Both mounted, or the feed's writes to the unmounted one are dropped and a close never asks.
   useAtomMount(terminalsOf(sessionId).items)
   useAtomMount(terminalsOf(sessionId).loaded)
   const actions = useSessionActions(session, false)
+  const groupItems = useTabGroupItems(projectPath, sessionId, "bar")
   if (!session) return null
   return (
     <SessionCardTrigger session={session} place="tab">
       <ContextMenu
-        items={tabMenu({ items: actions.items, close: requestClose, closeMany: onCloseMany })}
+        items={tabMenu({
+          items: [...actions.items, "separator", ...groupItems],
+          close: requestClose,
+          closeMany: onCloseMany,
+        })}
       >
         <Tab
           {...props.reorder}
@@ -103,8 +121,11 @@ function SessionTabItem({
           labelledIcon
           title={session.title}
           hint={session.title}
-          badge={<Slot slot="session.badge" props={{ session }} />}
+          iconOnly={iconOnly}
           close={{ label: session.title, onClose: requestClose }}
+          {...(!iconOnly && {
+            badge: <Slot slot="session.badge" props={{ session }} />,
+          })}
           onSelect={() => openTab({ sessionId })}
         />
       </ContextMenu>
@@ -146,6 +167,7 @@ export function BarTab({ tab, reorder }: { tab: ContractTab; reorder?: ReorderIt
   const props: TabItemProps = {
     selected: key === selectedKey,
     focusable: key === (selectedKey ?? keys[0]),
+    iconOnly: groupOfKey(bar.groups, key)?.folded === true,
     reorder,
     requestClose: () => void requestClose(tab),
     onCloseMany: (scope) => void closeMany(scope, keys.indexOf(key)),

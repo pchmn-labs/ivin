@@ -32,6 +32,8 @@ export interface TabProps
   readonly unsaved?: boolean
   // Drawn in place of the title and its button, such as a rename field.
   readonly editor?: ReactNode | undefined
+  // The icon stands for the tab: the title is for screen readers, and only a middle click closes it.
+  readonly iconOnly?: boolean
   readonly className?: string
   readonly onSelect: () => void
   readonly onDoubleClick?: (() => void) | undefined
@@ -52,6 +54,7 @@ export function Tab({
   badge,
   unsaved = false,
   editor,
+  iconOnly = false,
   className,
   onSelect,
   onDoubleClick,
@@ -82,8 +85,9 @@ export function Tab({
       role="presentation"
       data-look={look}
       data-selected={selected || undefined}
-      data-closable={close === undefined ? undefined : ""}
+      data-closable={close === undefined || iconOnly ? undefined : ""}
       data-unsaved={unsaved || undefined}
+      data-icon-only={iconOnly || undefined}
       onMouseDown={(event) => {
         // Stops the browser's middle-click autoscroll.
         if (event.button === 1) event.preventDefault()
@@ -131,7 +135,7 @@ export function Tab({
           Unsaved edits
         </span>
       )}
-      {close !== undefined && (
+      {close !== undefined && !iconOnly && (
         // For the mouse, as in Chrome: the tab list holds only tabs.
         <button
           type="button"
