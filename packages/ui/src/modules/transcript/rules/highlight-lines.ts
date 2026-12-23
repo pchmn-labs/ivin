@@ -21,7 +21,7 @@ const withoutSpaces = (text: string) => text.replace(/\s+/g, "")
 // The range's offsets when its text is still there, else the nearest place its text is; null once it is gone.
 export const locateRange = (
   text: string,
-  range: TextRange,
+  range: TextRange & { readonly orOffsets?: boolean },
 ): { readonly start: number; readonly end: number } | null => {
   if (range.text === "") return null
   // A quote's text has line breaks between blocks that the drawn text lacks.
@@ -30,7 +30,10 @@ export const locateRange = (
   let best: number | null = null
   for (let at = text.indexOf(range.text); at !== -1; at = text.indexOf(range.text, at + 1))
     if (best === null || Math.abs(at - range.start) < Math.abs(best - range.start)) best = at
-  return best === null ? null : { start: best, end: best + range.text.length }
+  if (best !== null) return { start: best, end: best + range.text.length }
+  return range.orOffsets === true && range.end <= text.length
+    ? { start: range.start, end: range.end }
+    : null
 }
 
 // One box per line, as tall whatever the text's size: rects whose middles share a line merge.

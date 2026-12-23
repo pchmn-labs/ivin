@@ -3,6 +3,10 @@ import { quotedBlock } from "@ivin/contracts/quoted-text"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
+import {
+  NotificationProvider,
+  NotificationViewport,
+} from "../core/components/notification/notification.tsx"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import { addSession, field } from "../modules/session/ui/test-composer.tsx"
@@ -30,6 +34,9 @@ const opened = async (more: ReturnType<typeof userMessage>[] = []) => {
     <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
       <PluginsProvider plugins={builtinPlugins}>
         <Slot slot="window.overlay" props={{}} />
+        <NotificationProvider>
+          <NotificationViewport />
+        </NotificationProvider>
         <div style={{ position: "relative", height: 800, width: 1000 }}>
           <SessionView projectPath="/p" sessionId="s1" />
         </div>
@@ -102,6 +109,31 @@ test("Backspace removes a quote as a whole", async () => {
   await userEvent.keyboard("{Backspace}{Backspace}")
 
   await expect.poll(() => tiles().elements().length).toBe(0)
+})
+
+test("a quote after a tile goes to a line of its own", async () => {
+  const server = await opened()
+  await quoteMessage("m61")
+  await expect.element(tiles()).toBeVisible()
+  await userEvent.keyboard("{Backspace}after{Home}")
+  await quoteMessage("m59")
+  await expect.poll(() => tiles().elements().length).toBe(2)
+  await userEvent.keyboard("{Enter}")
+
+  await vi.waitFor(() =>
+    expect(server.sentMessages[0]?.text.match(/^<quoted-text/gm)).toHaveLength(2),
+  )
+})
+
+test("a click on a quote of another session says it is not here", async () => {
+  const quote = quotedBlock({ itemId: "elsewhere", role: "assistant", text: "gone" })
+  await opened([{ ...userMessage(62), text: `${quote}\nwhy?` } as ReturnType<typeof userMessage>])
+
+  await page.getByRole("button", { name: "Go to the quoted text: gone" }).click()
+
+  await expect
+    .element(page.getByText("The quoted text is not in this session's transcript.").first())
+    .toBeVisible()
 })
 
 test("a click on a sent quote jumps to the passage, across its paragraphs", async () => {

@@ -21,7 +21,7 @@ const run = async (shot: Shot) => {
   await window.getByRole("button", { name: "Quote selection" }).waitFor()
   await shoot("selection-menu")
   await window.getByRole("button", { name: "Quote selection" }).click()
-  await window.keyboard.type("Is there a test for it?")
+  await window.keyboard.type("Good, keep it that way.")
   const question = window
     .getByTestId("transcript-item")
     .filter({ has: window.locator('.iv-message-actions[data-role="user"]') })
@@ -29,7 +29,7 @@ const run = async (shot: Shot) => {
   await question.scrollIntoViewIfNeeded()
   await question.hover({ position: { x: 12, y: 12 } })
   await question.getByRole("button", { name: "Quote", exact: true }).click()
-  await window.keyboard.type("And close the issue.")
+  await window.keyboard.type("You can close it.")
   await window.mouse.move(0, 400)
   await shoot("draft")
   await window.keyboard.press("Enter")

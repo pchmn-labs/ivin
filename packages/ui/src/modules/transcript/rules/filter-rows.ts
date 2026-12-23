@@ -1,3 +1,4 @@
+import { withBlockLabels } from "@ivin/contracts/message-block"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import type {
   TranscriptItem as PluginTranscriptItem,
@@ -54,7 +55,10 @@ export const foldedRowSummary = (item: TranscriptItem): string => {
     case "thinking":
       return thinkingTitle(item.text)
     case "message":
-      return firstLine(item.text) || (item.role === "user" ? "User message" : "Assistant message")
+      return (
+        firstLine(withBlockLabels(item.text)) ||
+        (item.role === "user" ? "User message" : "Assistant message")
+      )
     case "approval":
       return `Approval: ${item.name}`
     case "question":

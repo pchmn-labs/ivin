@@ -1,20 +1,18 @@
-const OPEN = '<pasted-text chars="'
-const CLOSE = "\n</pasted-text>"
+const OPEN = /<(pasted|quoted)-text chars="(\d+)"[^>\n]*>\n/g
 
-// Plugins import no contracts, so this reads the block format of `@ivin/contracts/pasted-text` itself.
+// Plugins import no contracts, so this reads the block formats of `@ivin/contracts/message-block` itself.
 export const pastedTexts = (text: string): ReadonlyArray<string> => {
   const found: Array<string> = []
   let at = 0
-  for (let open = text.indexOf(OPEN); open !== -1; open = text.indexOf(OPEN, at)) {
-    const sizeEnd = text.indexOf('">\n', open + OPEN.length)
-    const size = sizeEnd === -1 ? NaN : Number(text.slice(open + OPEN.length, sizeEnd))
-    const start = sizeEnd + 3
-    if (!Number.isInteger(size) || !text.startsWith(CLOSE, start + size)) {
-      at = open + 1
-      continue
-    }
-    found.push(text.slice(start, start + size))
-    at = start + size + CLOSE.length
+  for (const match of text.matchAll(OPEN)) {
+    if (match.index < at) continue
+    const [tag, kind, chars] = match
+    const start = match.index + tag.length
+    const end = start + Number(chars)
+    const close = `\n</${kind}-text>`
+    if (!text.startsWith(close, end)) continue
+    if (kind === "pasted") found.push(text.slice(start, end))
+    at = end + close.length
   }
   return found
 }

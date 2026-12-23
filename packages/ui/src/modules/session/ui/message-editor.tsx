@@ -326,6 +326,14 @@ const charAround = (range: Range, side: "before" | "after") => {
   return side === "before" ? text.slice(-1) : text.slice(0, 1)
 }
 
+const startsLine = (range: Range) => {
+  const { startContainer: node, startOffset } = range
+  // After a marker, Chrome puts the caret at the start of the next text.
+  if (node.nodeType === Node.TEXT_NODE && startOffset === 0)
+    return node.previousSibling === null || node.previousSibling.nodeName === "BR"
+  return /^\n?$/.test(charAround(range, "before"))
+}
+
 const contentsEnd = (element: HTMLElement) => {
   const end = document.createRange()
   end.selectNodeContents(element)
@@ -588,7 +596,7 @@ export function MessageEditor({
       const range = at && element.contains(at.startContainer) ? at : contentsEnd(element)
       range.collapse(false)
       select(range)
-      if (!/^\n?$/.test(charAround(range, "before"))) document.execCommand("insertLineBreak")
+      if (!startsLine(range)) document.execCommand("insertLineBreak")
       insertPieces([quoteMarkerElement(quote)], null, false)
       document.execCommand("insertLineBreak")
       emit()

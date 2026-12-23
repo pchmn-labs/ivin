@@ -87,7 +87,7 @@ function PendingSheet({ session }: { session: Session }) {
                   />
                 }
               >
-                <Text size="sm" truncate title={message.text}>
+                <Text size="sm" truncate title={pendingText(message)}>
                   {pendingText(message)}
                 </Text>
               </Block>
