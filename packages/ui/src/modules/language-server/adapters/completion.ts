@@ -110,8 +110,15 @@ const offsetFinder = (plugin: LSPPlugin, doc: Text) => (position: LspPosition) =
 
 const completionSource: CompletionSource = async (context) => {
   const plugin = context.view && LSPPlugin.get(context.view)
-  const provider = plugin?.client.serverCapabilities?.completionProvider
-  if (!plugin || !provider) return null
+  if (!plugin) return null
+  if (!plugin.client.serverCapabilities) {
+    // An edit during the wait asks again from the new text.
+    context.addEventListener("abort", () => {}, { onDocChange: true })
+    await plugin.client.initializing
+    if (context.aborted || !plugin.view.hasFocus) return null
+  }
+  const provider = plugin.client.serverCapabilities?.completionProvider
+  if (!provider) return null
   const character = context.state.sliceDoc(context.pos - 1, context.pos)
   const triggered = isTriggerCharacter(character, provider.triggerCharacters)
   if (!context.explicit && !triggered && !isIdentifierCharacter(character)) return null

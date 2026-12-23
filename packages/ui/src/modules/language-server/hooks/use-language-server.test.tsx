@@ -262,7 +262,7 @@ const lspAnswers = (
 
 const documentText = () => document.querySelector(".cm-content")?.textContent ?? ""
 
-// A key typed before the client opens the file sends no request, so its popup never comes.
+// A key typed before the editor has the client sends no request, so its popup never comes.
 const fileOpened = (server: LspServer) =>
   vi.waitFor(() =>
     expect(server.languageServer.sent.map((data) => JSON.parse(data).method)).toContain(
@@ -322,6 +322,57 @@ test("accepting a symbol another file exports adds its import, and a space asks 
   // The next letter asks again, so a request for the space would show up first.
   await userEvent.keyboard(" x")
   await vi.waitFor(() => expect(completions()).toBe(before + 1))
+})
+
+// Types `useT` in an editor whose server has not answered `initialize` yet.
+const typeWhileServerStarts = async () => {
+  let startServer = () => {}
+  const { server } = await mount(
+    "a.ts",
+    tsServer,
+    (fake) => {
+      lspAnswers(fake, {
+        "textDocument/completion": () => ({ items: [{ label: "useThing", kind: 3 }] }),
+        "completionItem/resolve": (item) => item,
+      })
+      const answer = fake.languageServer.onSend!
+      fake.languageServer.onSend = (data) => {
+        if (JSON.parse(data).method === "initialize") startServer = () => answer(data)
+        else answer(data)
+      }
+    },
+    "",
+  )
+  const editor = page.getByRole("textbox", { name: "a.ts" })
+  await expect.element(editor).toHaveAttribute("aria-autocomplete", "list")
+  await editor.click()
+  await userEvent.keyboard("useT")
+  // Longer than the editor waits after a letter before it asks for completions.
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  return { server, startServer: () => startServer() }
+}
+
+test("a word typed while the server starts gets its completions once the server is ready", async () => {
+  const { server, startServer } = await typeWhileServerStarts()
+
+  startServer()
+
+  await expect.element(page.getByRole("option", { name: /useThing/ })).toBeVisible()
+  const asked = server.languageServer.sent
+    .map((data) => JSON.parse(data))
+    .filter((message) => message.method === "textDocument/completion")
+  expect(asked.map((message) => message.params.position)).toEqual([{ line: 0, character: 4 }])
+})
+
+test("a word typed while the server starts opens no menu once the user has left the editor", async () => {
+  const { server, startServer } = await typeWhileServerStarts()
+  ;(document.activeElement as HTMLElement).blur()
+
+  startServer()
+
+  await fileOpened(server)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(document.querySelector(".cm-tooltip-autocomplete")).toBeNull()
 })
 
 test("typing ( shows the call's signature, a comma moves to the next parameter, and the arrows go through the overloads", async () => {

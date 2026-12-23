@@ -11,6 +11,8 @@ const run = async (shot: Shot) => {
     .click()
   const editor = window.getByRole("textbox", { name: "total.ts" })
   await editor.click()
+  // Letters typed before the editor has the language client never open the menu.
+  await editor.and(window.locator("[aria-autocomplete]")).waitFor({ timeout: 30_000 })
   await window.keyboard.press(`${mod}+ArrowDown`)
   await window.keyboard.type("\nconst server = useL")
   await window.locator(".iv-lsp-completion-signature").waitFor({ timeout: 30_000 })
