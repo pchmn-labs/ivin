@@ -192,6 +192,39 @@ test("the first message creates one worktree per repository on one branch, the c
   ])
 })
 
+test("a workspace session's child works in its folder on its branch, or in new worktrees from each one's last commit", async () => {
+  const { worktrees, workspace, webApp } = cloneWorkspace()
+  const { parent, sharing, continued } = await withServer(worktrees, [], (client) =>
+    Effect.gen(function* () {
+      yield* openTrusted(client, workspace)
+      const { id } = yield* client["session.create"]({ projectPath: workspace })
+      const parent = yield* client["session.sendMessage"]({
+        sessionId: id,
+        messageId: "m1",
+        text: "go",
+      })
+      commit(join(parent.workingFolder, "app"), "work.txt")
+      const child = { parentSessionId: id, text: "go" }
+      return {
+        parent,
+        sharing: yield* client["session.createChild"](child),
+        continued: yield* client["session.createChild"]({
+          ...child,
+          workingFolder: { kind: "new_worktree", from: "parent_commit" },
+        }),
+      }
+    }),
+  )
+
+  expect(sharing).toMatchObject({ workingFolder: parent.workingFolder, branch: parent.branch })
+  expect(continued.workingFolder).not.toBe(parent.workingFolder)
+  const headOf = (folder: string) => git(folder, "rev-parse", "HEAD")
+  expect(headOf(join(continued.workingFolder, "app"))).toBe(
+    headOf(join(parent.workingFolder, "app")),
+  )
+  expect(headOf(join(continued.workingFolder, "app-2"))).toBe(headOf(webApp))
+})
+
 test("each worktree of the working folder gets the ignored files its own project folder's .worktreeinclude lists", async () => {
   const { worktrees, workspace, apiApp, webApp } = cloneWorkspace()
   for (const [folder, text] of [

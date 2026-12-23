@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { EnvironmentVariables } from "./environment-variable.ts"
-import { RunDefaults, UserHarness, noRunDefaults } from "./harness.ts"
+import { RunDefaults, UserHarness, noRunDefaults, userHarnessNames } from "./harness.ts"
 
 export const Settings = Schema.Struct({
   tabs: Schema.Struct({
@@ -29,6 +29,7 @@ export const Settings = Schema.Struct({
     promptSuggestions: Schema.Boolean,
     defaultHarness: UserHarness,
     sessionMessages: Schema.Literals(["ask", "allow"]),
+    sessionCreation: Schema.Literals(["ask", "allow"]),
     sessionMessageDepth: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   }),
   claude: Schema.Struct({
@@ -55,6 +56,7 @@ export const defaultSettings: Settings = {
     promptSuggestions: true,
     defaultHarness: "claude",
     sessionMessages: "ask",
+    sessionCreation: "ask",
     sessionMessageDepth: 0,
   },
   claude: { ...noRunDefaults, showThinking: true, env: {} },
@@ -154,6 +156,16 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         }),
       },
       {
+        path: "agents.sessionCreation",
+        label: "An agent creates a child session",
+        description:
+          "An agent can create a session in its project, on any installed agent, model and permission mode, to hand it work. Asking shows each choice and the first message in the session that creates it. A session that is itself a child always asks.",
+        choices: choicesOf(Settings.fields.agents.fields.sessionCreation, {
+          ask: "After asking",
+          allow: "Without asking",
+        }),
+      },
+      {
         path: "agents.sessionMessageDepth",
         label: "Ask after messages between agents",
         description:
@@ -189,11 +201,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         label: "New sessions run on",
         description:
           "The agent a new session runs on, until you pick another before its first message. A project's own default wins over it. When this agent is not installed, a new session takes the first one that is.",
-        choices: choicesOf(Settings.fields.agents.fields.defaultHarness, {
-          claude: "Claude Code",
-          opencode: "OpenCode",
-          agy: "Antigravity",
-        }),
+        choices: choicesOf(Settings.fields.agents.fields.defaultHarness, userHarnessNames),
       },
       {
         path: "claude.model",

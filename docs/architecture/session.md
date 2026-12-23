@@ -25,6 +25,13 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 - After a shell command, the session takes the branch git has checked out in its folder, so a `git checkout -b` in place changes its branch without moving it. Other sessions in that folder keep theirs, so the branch's pull request is not linked to them.
 - Switching to the default branch or fast-forwarding before the first message never merges or rebases, and neither runs while another session's agent works in the checkout.
 
+## Child sessions
+
+- Everything a child session's creation needs is checked before its approval: a harness or a run option it cannot have fails without asking the user.
+- A child whose first message cannot be sent, such as when git refuses its worktree, is deleted: the agent that asked reads why, and may try again.
+- A deleted parent stays named in its children, so a child stays one and still asks before it creates a session.
+- `ivin mcp` marks `send_to_session` as read-only, although it starts a turn: Claude Code's Plan mode would otherwise ask, and a child in it must report. ivin itself asks for the sends that need an approval.
+
 ## Title and run options
 
 - The user's title always wins over the agent's and the first message's.

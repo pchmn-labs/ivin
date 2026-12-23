@@ -121,6 +121,11 @@ export class SessionMessageDenied extends Schema.TaggedError<SessionMessageDenie
   { sessionId: Schema.String },
 ) {}
 
+export class SessionCreationDenied extends Schema.TaggedError<SessionCreationDenied>()(
+  "SessionCreationDenied",
+  { parentSessionId: Schema.String },
+) {}
+
 export class RunOptionNotOffered extends Schema.TaggedError<RunOptionNotOffered>()(
   "RunOptionNotOffered",
   { option: RunOption, value: Schema.String },
@@ -162,6 +167,8 @@ export const WorkingFolderChoice = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("new_worktree"),
     folder: Schema.optionalKey(Schema.String),
+    // The session whose last commit it starts from, instead of origin's default branch.
+    fromSessionId: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ kind: Schema.Literal("existing_worktree"), path: Schema.String }),
 ])
@@ -178,10 +185,15 @@ export const WorktreeFailure = Schema.Literals([
 ])
 export type WorktreeFailure = typeof WorktreeFailure.Type
 
-// With `reason: "git"`, git's output is in the session's transcript.
+// With `reason: "git"`, `gitMessage` is git's output, which the session's transcript shows too.
 export class WorktreeNotCreated extends Schema.TaggedError<WorktreeNotCreated>()(
   "WorktreeNotCreated",
-  { sessionId: Schema.String, reason: WorktreeFailure, folder: Schema.optional(Schema.String) },
+  {
+    sessionId: Schema.String,
+    reason: WorktreeFailure,
+    folder: Schema.optional(Schema.String),
+    gitMessage: Schema.optional(Schema.String),
+  },
 ) {}
 
 // Switching and fast-forwarding move the checkout under the agent, so only before the first message.
@@ -261,8 +273,20 @@ export const FirstMessageFailure = Schema.Struct({
 })
 export type FirstMessageFailure = typeof FirstMessageFailure.Type
 
+// `parent_commit`: the last commit of the parent session's working folder.
+export const ChildWorkingFolder = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("parent") }),
+  Schema.Struct({
+    kind: Schema.Literal("new_worktree"),
+    from: Schema.Literals(["default_branch", "parent_commit"]),
+  }),
+])
+export type ChildWorkingFolder = typeof ChildWorkingFolder.Type
+
 export const Session = Schema.Struct({
   id: Schema.String,
+  // The session it was created from, which may be archived or deleted since.
+  parentSessionId: Schema.NullOr(Schema.String),
   projectPath: Schema.String,
   workingFolder: Schema.String,
   inWorktree: Schema.Boolean,
@@ -397,6 +421,26 @@ export const SessionRpcs = RpcGroup.make(
     },
     success: Session,
     error: Schema.Union([SendMessageError, SessionOutOfReach, SessionMessageDenied]),
+  }),
+  // Asks for the user's approval in the parent session while its agent works, unless the settings
+  // allow it; a run option left out is a new session's.
+  Rpc.make("session.createChild", {
+    payload: {
+      parentSessionId: Schema.String,
+      text: Schema.String,
+      harness: Schema.optional(Harness),
+      model: Schema.optional(Schema.String),
+      effort: Schema.optional(Schema.String),
+      permissionMode: Schema.optional(Schema.String),
+      workingFolder: Schema.optional(ChildWorkingFolder),
+    },
+    success: Session,
+    error: Schema.Union([
+      SendMessageError,
+      SessionOutOfReach,
+      RunOptionNotOffered,
+      SessionCreationDenied,
+    ]),
   }),
   // The renderer picks `messageId`, so its optimistic message and the stored event share an id.
   // `workingFolder` is read on the first message only; the checkout when absent.

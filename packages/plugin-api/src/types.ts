@@ -201,6 +201,7 @@ export interface Settings {
     readonly promptSuggestions: boolean
     readonly defaultHarness: "claude" | "opencode" | "agy"
     readonly sessionMessages: "ask" | "allow"
+    readonly sessionCreation: "ask" | "allow"
     readonly sessionMessageDepth: number
   }
   readonly claude: {
@@ -326,6 +327,7 @@ export type SendMessageError =
         | "not_a_worktree"
         | "not_a_project_folder"
       readonly folder?: string | undefined
+      readonly gitMessage?: string | undefined
     }
   | { readonly _tag: "WorkingFolderDeleted"; readonly sessionId: string }
   | {
@@ -358,6 +360,8 @@ export interface BackgroundTask {
 
 export interface Session {
   readonly id: string
+  // The session it was created from, which may be archived or deleted since; null for any other.
+  readonly parentSessionId: string | null
   // A workspace project's is the path of its `.code-workspace` file, not a folder.
   readonly projectPath: string
   readonly workingFolder: string

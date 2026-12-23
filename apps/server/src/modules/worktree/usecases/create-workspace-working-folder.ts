@@ -30,8 +30,13 @@ const inFolder =
     effect.pipe(Effect.mapError((error) => new WorkspaceFolderFailed({ folder, error })))
 
 // One worktree per project folder that is a git repository, all on one branch, in a new folder
-// of ivin's own. Nothing is left behind when one of them fails.
-export const createWorkspaceWorkingFolder = (workspace: string, sessionId: string) =>
+// of ivin's own. Nothing is left behind when one of them fails. A repository with a commit in
+// `startCommits` starts there instead of at the default branch of its origin.
+export const createWorkspaceWorkingFolder = (
+  workspace: string,
+  sessionId: string,
+  startCommits: ReadonlyMap<string, string> = new Map(),
+) =>
   Effect.gen(function* () {
     const git = yield* Git
     const origin = yield* OriginFetch
@@ -70,6 +75,8 @@ export const createWorkspaceWorkingFolder = (workspace: string, sessionId: strin
     for (const repository of repositories) {
       const base = yield* inFolder(repository)(
         Effect.gen(function* () {
+          const startCommit = startCommits.get(repository)
+          if (startCommit !== undefined) return startCommit
           if (yield* git.hasRemote(repository, "origin")) {
             yield* origin.fetch(repository, {
               reuseMs: WORKTREE_FETCH_REUSE_MS,

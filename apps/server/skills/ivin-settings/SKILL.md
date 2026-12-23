@@ -13,6 +13,8 @@ To link a pull request or an issue to this session, or to retitle it, call the `
 
 To work with the other sessions of this project, call `list_sessions`, `read_session` and `send_to_session`; without the MCP server, run `ivin session list`, `ivin session read <id>` and `ivin session send <id> "<text>"`. A message you send may wait for the user to allow it, and the other agent answers only by sending one back.
 
+To hand work to a new session on any installed agent and model, call `list_harnesses` then `create_session`; without the MCP server, run `ivin session harnesses` and `ivin session create "<text>"` with the options its `--help` lists. The user may have to allow it, and the child messages this session when it is done or blocked.
+
 ## Read or change ivin's settings
 
 ```sh

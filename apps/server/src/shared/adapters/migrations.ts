@@ -472,6 +472,10 @@ export const migrations: readonly Migration[] = [
     sql: `CREATE INDEX todo_lists_by_agent ON transcript_items (session_id, parent_tool_call_id, position)
       WHERE type = 'tool_call' AND payload ->> '$.todos' IS NOT NULL`,
   },
+  {
+    version: 49,
+    sql: "ALTER TABLE sessions ADD COLUMN parent_session_id TEXT",
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

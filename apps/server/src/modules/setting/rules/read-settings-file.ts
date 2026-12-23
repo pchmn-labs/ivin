@@ -212,6 +212,13 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.agents.fields.sessionMessages.literals,
         defaults.agents.sessionMessages,
       ),
+      sessionCreation: choiceOf(
+        file,
+        "agents",
+        "sessionCreation",
+        Settings.fields.agents.fields.sessionCreation.literals,
+        defaults.agents.sessionCreation,
+      ),
       sessionMessageDepth: wholeNumberOf(
         file,
         "agents",

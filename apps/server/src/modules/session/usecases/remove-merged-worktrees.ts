@@ -70,6 +70,30 @@ const sessionUses = (
     )
   })
 
+// A child session's worktree started from its parent's last commit has no commit of its own while
+// the parent's branch holds its HEAD, even with the parent's work not merged.
+const mergeStateOf = (
+  worktree: Pick<WorkingFolderWorktree, "path" | "branch">,
+  target: string,
+  workingFolder: string,
+  sessions: readonly Session[],
+) =>
+  Effect.gen(function* () {
+    const git = yield* Git
+    const state = yield* git.isMergedInto(worktree.path, target)
+    if (state.merged) return state
+    for (const { parentSessionId } of sessions.filter((s) => s.workingFolder === workingFolder)) {
+      const branch = sessions.find(({ id }) => id === parentSessionId)?.branch ?? null
+      // A child that shares its parent's worktree is on the parent's own branch.
+      if (branch === null || branch === worktree.branch) continue
+      const inParent = yield* git
+        .isMergedInto(worktree.path, `refs/heads/${branch}`)
+        .pipe(Effect.orElseSucceed(() => null))
+      if (inParent?.merged === true && !inParent.hasCommits) return inParent
+    }
+    return state
+  })
+
 // The worktree is already gone: a branch git keeps is only logged.
 const deleteMergedBranch = (worktree: WorkingFolderWorktree, target: string, tip: string | null) =>
   Effect.gen(function* () {
@@ -141,13 +165,16 @@ const removeMergedCheckoutWorktrees = (
         // Read before the branch is judged, so a commit made since keeps the branch.
         const tip = yield* git.headCommit(path)
         const clean = yield* git.isClean(path)
-        const state = { clean, ...(yield* git.isMergedInto(path, target)) }
+        const branch = worktrees.find((w) => w.path === path)?.branch ?? null
+        const state = {
+          clean,
+          ...(yield* mergeStateOf({ path, branch }, target, path, sessions)),
+        }
         if (!isRemovable(origin, state)) return
         // A tab may have reopened, an agent started or a terminal opened while git answered.
         if (isInUse(path, yield* uses) || (yield* terminalOpenIn(path))) return
         yield* git.removeWorktree(projectPath, path)
         yield* forgetFolder(path)
-        const branch = worktrees.find((w) => w.path === path)?.branch ?? null
         yield* deleteMergedBranch({ repository: projectPath, path, branch }, target, tip)
       }).pipe(
         Effect.catch((error) =>
@@ -273,7 +300,7 @@ const removeMergedWorkingFolders = (workspace: string, uses: SessionUses, scope:
           if (!target) return
           tips.set(worktree.path, yield* git.headCommit(worktree.path))
           const clean = yield* git.isClean(worktree.path)
-          states.push({ clean, ...(yield* git.isMergedInto(worktree.path, target)) })
+          states.push({ clean, ...(yield* mergeStateOf(worktree, target, path, sessions)) })
         }
         const judgedAs = isRemovalCutShort(path, sessions) ? "closedSession" : origin
         if (!isRemovable(judgedAs, workingFolderState(states))) return

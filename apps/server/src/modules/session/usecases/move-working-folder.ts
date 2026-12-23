@@ -1,4 +1,4 @@
-import { type Session, WorktreeNotCreated } from "@ivin/contracts/session"
+import { type Session, type WorkingFolderChoice, WorktreeNotCreated } from "@ivin/contracts/session"
 import type { HarnessEvent } from "@ivin/contracts/transcript"
 import { DateTime, Effect } from "effect"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
@@ -10,11 +10,12 @@ import {
 import { ProjectStore } from "../../project/usecases/project-store.ts"
 import { checkoutStart } from "../../worktree/rules/workspace-folder.ts"
 import { createWorktree } from "../../worktree/usecases/create-worktree.ts"
-import { Git } from "../../worktree/usecases/git.ts"
+import { Git, GitError } from "../../worktree/usecases/git.ts"
 import {
   listCheckoutWorktreesOrNone,
   listWorktreesOrNone,
 } from "../../worktree/usecases/list-worktrees.ts"
+import { lastCommitsOf } from "./last-commits.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { SessionRuns } from "./session-runs.ts"
 import { SessionStore } from "./session-store.ts"
@@ -62,8 +63,23 @@ const projectFolder = (session: Session, folder: string) =>
     return yield* new WorktreeNotCreated({ sessionId: session.id, reason: "not_a_project_folder" })
   })
 
+type NewWorktree = Omit<Extract<WorkingFolderChoice, { kind: "new_worktree" }>, "kind">
+
+const startCommitsOf = (fromSessionId: string | undefined) =>
+  Effect.gen(function* () {
+    if (fromSessionId === undefined) return new Map<string, string>()
+    const from = yield* (yield* SessionStore).findById(fromSessionId)
+    if (from === null)
+      return yield* new GitError({ message: `The session ${fromSessionId} no longer exists.` })
+    return yield* lastCommitsOf(from)
+  })
+
 // On a workspace, `folder` makes a worktree of that project folder alone.
-export const moveToNewWorktree = (session: Session, cause: Cause, folder?: string) =>
+export const moveToNewWorktree = (
+  session: Session,
+  cause: Cause,
+  { folder, fromSessionId }: NewWorktree = {},
+) =>
   Effect.gen(function* () {
     const workspace = isWorkspaceFile(session.projectPath)
     const repository =
@@ -78,14 +94,15 @@ export const moveToNewWorktree = (session: Session, cause: Cause, folder?: strin
       )
 
     yield* setStatus("preparing_worktree")
-    const create =
-      repository !== null
-        ? createWorktree(repository, session.id)
-        : workspace
-          ? createWorkspaceWorkingFolder(session.projectPath, session.id).pipe(
-              Effect.map((made) => ({ ...made, worktreesIgnored: true })),
-            )
-          : createWorktree(session.projectPath, session.id)
+    const create = Effect.gen(function* () {
+      const commits = yield* startCommitsOf(fromSessionId)
+      if (workspace && repository === null) {
+        const made = yield* createWorkspaceWorkingFolder(session.projectPath, session.id, commits)
+        return { ...made, worktreesIgnored: true }
+      }
+      const repo = repository ?? session.projectPath
+      return yield* createWorktree(repo, session.id, commits.get(repo))
+    })
     const created = yield* create.pipe(
       Effect.mapError((failure: CreateFailure) =>
         failure._tag === "WorkspaceFolderFailed" ? failure : { error: failure, folder: undefined },
@@ -103,7 +120,12 @@ export const moveToNewWorktree = (session: Session, cause: Cause, folder?: strin
       ),
       Effect.mapError(
         ({ error, folder }) =>
-          new WorktreeNotCreated({ sessionId: session.id, reason: REASONS[error._tag], folder }),
+          new WorktreeNotCreated({
+            sessionId: session.id,
+            reason: REASONS[error._tag],
+            folder,
+            ...(error._tag === "GitError" && { gitMessage: error.message }),
+          }),
       ),
     )
     yield* moveTo(

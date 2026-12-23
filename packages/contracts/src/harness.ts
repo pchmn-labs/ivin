@@ -7,6 +7,16 @@ export type Harness = typeof Harness.Type
 export const UserHarness = Schema.Literals(["claude", "opencode", "agy"])
 export type UserHarness = typeof UserHarness.Type
 
+export const userHarnessNames: Record<UserHarness, string> = {
+  claude: "Claude Code",
+  opencode: "OpenCode",
+  agy: "Antigravity",
+}
+
+// Its id for a harness the user cannot pick.
+export const harnessName = (harness: Harness) =>
+  Schema.is(UserHarness)(harness) ? userHarnessNames[harness] : harness
+
 // Null leaves the choice to the next level: the settings, then the harness's own default.
 export const RunDefaults = Schema.Struct({
   model: Schema.NullOr(Schema.String),

@@ -4,6 +4,7 @@ import { layerSqliteSessionStore } from "../../modules/session/adapters/sqlite-s
 import { answerApproval } from "../../modules/session/usecases/answer-approval.ts"
 import { answerQuestion } from "../../modules/session/usecases/answer-question.ts"
 import { archiveSession } from "../../modules/session/usecases/archive-session.ts"
+import { createChildSession } from "../../modules/session/usecases/create-child-session.ts"
 import { createSession } from "../../modules/session/usecases/create-session.ts"
 import { deleteSession } from "../../modules/session/usecases/delete-session.ts"
 import { fastForward } from "../../modules/session/usecases/fast-forward.ts"
@@ -57,6 +58,7 @@ export const layerSessionOnlyNoopPorts = Layer.mergeAll(
   Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
   Layer.succeed(SessionTabs)({
     remove: () => Effect.void,
+    openAfterParent: () => Effect.void,
     openSessionIds: () => Effect.succeed([]),
   }),
   Layer.succeed(SessionTerminals)({
@@ -104,6 +106,7 @@ export const sessionHandlers = SessionRpcs.toLayer(
   logFailures(
     SessionRpcs.of({
       "session.create": ({ projectPath }) => createSession(projectPath),
+      "session.createChild": createChildSession,
       "session.setRunOptions": ({ sessionId, options }) => setRunOptions(sessionId, options),
       "session.setHarness": ({ sessionId, harness }) => setHarness(sessionId, harness),
       "session.list": ({ projectPath }) => listSessions(projectPath),

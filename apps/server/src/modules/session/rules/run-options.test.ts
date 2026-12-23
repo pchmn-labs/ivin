@@ -6,6 +6,7 @@ import {
   runOptionChanges,
   sameRunOptions,
   unofferedChange,
+  unofferedRequest,
 } from "./run-options.ts"
 
 const offer = (value: string) => ({ value, name: value.toUpperCase(), description: null })
@@ -119,5 +120,17 @@ test("a new session's effort moves down to one its default model takes, when def
     model: "a",
     effort: "high",
     permissionMode: "ask",
+  })
+})
+
+test("an effort asked for is refused when the harness offers it but the model does not take it", () => {
+  const withEfforts = {
+    ...offered,
+    model: { values: [{ ...offer("a"), efforts: ["low"], older: false }], default: "a" },
+  }
+  expect(unofferedRequest(withEfforts, { effort: "low" }, { model: "a" })).toBeNull()
+  expect(unofferedRequest(withEfforts, { effort: "high" }, { model: "a" })).toEqual({
+    option: "effort",
+    value: "high",
   })
 })

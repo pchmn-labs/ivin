@@ -1,5 +1,9 @@
 import { ProjectRpcs } from "@ivin/contracts/project"
-import { SessionRpcs, type WorkingFolderChoice } from "@ivin/contracts/session"
+import {
+  type ChildWorkingFolder,
+  SessionRpcs,
+  type WorkingFolderChoice,
+} from "@ivin/contracts/session"
 import { SettingRpcs } from "@ivin/contracts/setting"
 import { TabRpcs } from "@ivin/contracts/tab"
 import type { HarnessOutput } from "@ivin/contracts/transcript"
@@ -274,6 +278,38 @@ const startSessionWithoutTab = (project: string, client: Client) =>
   })
 
 const checkAllProjects = Effect.flatMap(WorktreeCleanup, (cleanup) => cleanup.checkAllProjects(0))
+
+test("a child's worktree started from its parent's unmerged commit goes when its tab closes, unless it has a commit of its own, and the parent's stays", async () => {
+  const { project } = clone()
+  const outcome = await withServer((client) =>
+    Effect.gen(function* () {
+      yield* client["project.open"]({ path: project })
+      const parent = yield* startSession(project, client, { kind: "new_worktree" })
+      commit(parent.workingFolder, "parent.txt")
+      const child = (workingFolder?: ChildWorkingFolder) =>
+        client["session.createChild"]({
+          parentSessionId: parent.id,
+          text: "go",
+          ...(workingFolder && { workingFolder }),
+        })
+      const untouched = yield* child({ kind: "new_worktree", from: "parent_commit" })
+      const committed = yield* child({ kind: "new_worktree", from: "parent_commit" })
+      commit(committed.workingFolder, "child.txt")
+      const sharing = yield* child()
+      for (const { id } of [untouched, committed, sharing, parent])
+        yield* closeTab(project, client, id)
+      const exists = (session: typeof parent) => existsSync(session.workingFolder)
+      return {
+        untouched: exists(untouched),
+        committed: exists(committed),
+        shared: sharing.workingFolder === parent.workingFolder,
+        parent: exists(parent),
+      }
+    }),
+  )
+
+  expect(outcome).toEqual({ untouched: false, committed: true, shared: true, parent: true })
+})
 
 test("the background check removes a squash-merged worktree whose tab closed before the merge", async () => {
   const { project, upstream } = clone()

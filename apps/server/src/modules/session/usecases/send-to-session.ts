@@ -11,6 +11,9 @@ import { SessionRuns } from "./session-runs.ts"
 
 const deny = { id: "deny", label: "Deny", deny: true }
 
+export const pastDepthNote = (limit: number) =>
+  `Agents have sent ${limit} message${limit === 1 ? "" : "s"} in a row to each other without one from you.`
+
 const approvalOf = (title: string, depthLimit: number | null, text: string): PluginApproval =>
   depthLimit === null
     ? {
@@ -26,7 +29,7 @@ const approvalOf = (title: string, depthLimit: number | null, text: string): Plu
     : {
         plugin: "ivin",
         title: `Send a message to the session "${title}"`,
-        detail: `Agents have sent ${depthLimit} message${depthLimit === 1 ? "" : "s"} in a row to each other without one from you.\n\n${text}`,
+        detail: `${pastDepthNote(depthLimit)}\n\n${text}`,
         choices: [{ id: "session", label: "Allow" }, deny],
       }
 
@@ -48,10 +51,12 @@ export const sendToSession = (sessionId: string, fromSessionId: string | undefin
       return yield* send(sessionId, text, { sender })
     }
     const grants = yield* SessionMessageGrants
+    const related = from.parentSessionId === to.id || to.parentSessionId === from.id
+    const allowed = related || (yield* grants.has(from.id, to.id))
     const { agents } = yield* (yield* CurrentSettings).get
     let chainDepth = (yield* runs.chainDepth(from.id)) + 1
     const pastDepth = agents.sessionMessageDepth > 0 && chainDepth > agents.sessionMessageDepth
-    if (pastDepth || (agents.sessionMessages === "ask" && !(yield* grants.has(from.id, to.id)))) {
+    if (pastDepth || (agents.sessionMessages === "ask" && !allowed)) {
       const choice = yield* runs.ask(
         from.id,
         approvalOf(to.title, pastDepth ? agents.sessionMessageDepth : null, text),
