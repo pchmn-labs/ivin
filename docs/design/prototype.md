@@ -8,6 +8,4 @@ What the user expects of a UI prototype, whichever prototype skill is installed.
 - Alignment and spacing are right before the user sees it: check them on a zoomed capture, since this is what they correct most often.
 - Show the cases that could change the choice, such as long text or a narrow window.
 - A starter exists: copy `packages/ui/prototype-starter/` to `packages/ui/prototype-<slug>/` and write your variants in `variants.tsx` and what they show in `cases.ts`; `pnpm vp dev packages/ui/prototype-<slug>` serves it, and `pnpm --filter @ivin/ui shot prototype-<slug>` captures every variant in every case.
-- A variant that replaces part of the app, instead of adding to it, takes one of two ways in the prototype's folder:
-  - The part comes from a built-in plugin (`plugins/`), such as the tab bar or the Sessions list: filter that plugin out of `builtinPlugins` in `frame.tsx`, and add yours to the same slot in `variants.tsx`.
-  - The part is a file of `packages/ui/src/`, such as a section of the settings: in `vite.config.ts`, add a plugin with `enforce: "pre"` whose `resolveId` returns your file when the import ends with the path of the app's file.
+- A variant can also replace a part of the app from its own folder, for example by leaving a built-in plugin out in `frame.tsx`, or by pointing an import of the app to your file in `vite.config.ts`.
