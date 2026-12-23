@@ -211,13 +211,14 @@
   display: flex;
 }
 
+/* The rows start where the name's tint does. */
 .iv-tab-group__rows {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-1);
   margin: 0;
-  padding: 0 0 0 var(--iv-space-6);
+  padding: 0 0 0 var(--iv-space-8);
   list-style: none;
 }
 
@@ -226,8 +227,8 @@
   position: absolute;
   top: var(--iv-group-line-start, 0);
   bottom: var(--iv-group-line-end, 0);
-  left: 15px;
-  width: var(--iv-line-bold);
+  left: 15.5px;
+  width: 1px;
   border-radius: var(--iv-radius-pill);
   background: var(--iv-group-line);
 }
