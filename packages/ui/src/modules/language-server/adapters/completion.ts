@@ -115,7 +115,7 @@ const completionSource: CompletionSource = async (context) => {
     // An edit during the wait asks again from the new text.
     context.addEventListener("abort", () => {}, { onDocChange: true })
     await plugin.client.initializing
-    if (context.aborted) return null
+    if (context.aborted || !plugin.view.hasFocus) return null
   }
   const provider = plugin.client.serverCapabilities?.completionProvider
   if (!provider) return null

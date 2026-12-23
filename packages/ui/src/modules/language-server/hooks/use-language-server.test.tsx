@@ -324,7 +324,8 @@ test("accepting a symbol another file exports adds its import, and a space asks 
   await vi.waitFor(() => expect(completions()).toBe(before + 1))
 })
 
-test("a word typed while the server starts gets its completions once the server is ready", async () => {
+// Types `useT` in an editor whose server has not answered `initialize` yet.
+const typeWhileServerStarts = async () => {
   let startServer = () => {}
   const { server } = await mount(
     "a.ts",
@@ -348,6 +349,11 @@ test("a word typed while the server starts gets its completions once the server 
   await userEvent.keyboard("useT")
   // Longer than the editor waits after a letter before it asks for completions.
   await new Promise((resolve) => setTimeout(resolve, 300))
+  return { server, startServer: () => startServer() }
+}
+
+test("a word typed while the server starts gets its completions once the server is ready", async () => {
+  const { server, startServer } = await typeWhileServerStarts()
 
   startServer()
 
@@ -356,6 +362,17 @@ test("a word typed while the server starts gets its completions once the server 
     .map((data) => JSON.parse(data))
     .filter((message) => message.method === "textDocument/completion")
   expect(asked.map((message) => message.params.position)).toEqual([{ line: 0, character: 4 }])
+})
+
+test("a word typed while the server starts opens no menu once the user has left the editor", async () => {
+  const { server, startServer } = await typeWhileServerStarts()
+  ;(document.activeElement as HTMLElement).blur()
+
+  startServer()
+
+  await fileOpened(server)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(document.querySelector(".cm-tooltip-autocomplete")).toBeNull()
 })
 
 test("typing ( shows the call's signature, a comma moves to the next parameter, and the arrows go through the overloads", async () => {
