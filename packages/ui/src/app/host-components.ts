@@ -1,5 +1,6 @@
 import type { HostComponents } from "@ivin/plugin-api/ui"
 import { ActionSheet } from "../core/components/action-sheet/action-sheet.tsx"
+import { LineSheet, LineSheetRow } from "../core/components/line-sheet/line-sheet.tsx"
 import { KeyHints } from "../core/components/key-hints/key-hints.tsx"
 import { Block } from "../core/components/block/block.tsx"
 import {
@@ -116,6 +117,8 @@ export const hostComponents = {
   DiffText,
   ChangedFiles,
   ActionSheet,
+  LineSheet,
+  LineSheetRow,
   KeyHints,
   OptionList,
   ChoiceList,

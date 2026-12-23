@@ -235,6 +235,10 @@ export interface UiHost {
   readonly useSession: (sessionId: string) => Session | undefined
   // Every open project's sessions, project by project in their order, each newest activity first.
   readonly useSessions: () => ReadonlyArray<Session>
+  // The session this one was created from, archived or not; undefined without one, or once it is deleted.
+  readonly useParentSession: (sessionId: string) => Session | undefined
+  // Puts an archived session back in the lists, or returns why it could not.
+  readonly useRestoreSession: () => (session: Session) => Promise<string | null>
   readonly useProjects: () => OpenProjects
   // The session on screen: the selected project's selected tab; null while a `page` view's tab is selected.
   readonly useSelectedSessionId: () => string | null

@@ -65,3 +65,24 @@
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+
+/* What a short window has left once the bars, the transcript's minimum height and the composer are drawn. */
+.iv-session-view__dock {
+  --iv-line-sheet-list-max-height: clamp(88px, 100dvh - 500px, 240px);
+}
+
+/* The view sheet above gives up the room an open list takes. */
+.iv-session-view__dock:has(.iv-line-sheet__line[aria-expanded="true"]) .iv-sheet {
+  max-height: calc(100dvh - 316px - var(--iv-line-sheet-list-max-height));
+}
+
+/* A plugin's line over the tasks' one: two open lists share the room of one. */
+.iv-session-view__dock:has(iv-plugin .iv-line-sheet__line[aria-expanded="true"]):has(
+    .iv-composer__sheets > .iv-line-sheet > .iv-line-sheet__line[aria-expanded="true"]
+  ) {
+  --iv-line-sheet-list-max-height: clamp(44px, (100dvh - 536px) / 2, 120px);
+
+  .iv-sheet {
+    max-height: calc(100dvh - 352px - 2 * var(--iv-line-sheet-list-max-height));
+  }
+}

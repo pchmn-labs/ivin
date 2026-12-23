@@ -146,7 +146,7 @@ test("the sheet follows the tasks as they end, and leaves with the last one", as
   await expect.element(line()).toHaveTextContent("2 background tasks")
 
   server.setBackgroundTasks("s1", [tests])
-  await expect.element(line()).toHaveTextContent("1 background task")
+  await expect.element(line().getByText("1 background task", { exact: true })).toBeVisible()
   await expect.element(rows()).not.toBeInTheDocument()
   await line().click()
   await expect.element(rows().getByText("End-to-end tests")).toBeVisible()

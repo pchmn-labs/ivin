@@ -1,76 +1,3 @@
-/* What a short window has left once the bars, the transcript's minimum height and the composer are drawn. */
-.iv-session-view__dock {
-  --iv-tasks-list-max-height: clamp(88px, 100dvh - 500px, 240px);
-}
-
-/* The task view above gives up the room the open list takes. */
-.iv-session-view__dock:has(.iv-tasks-sheet [aria-expanded="true"]) .iv-sheet {
-  max-height: calc(100dvh - 316px - var(--iv-tasks-list-max-height));
-}
-
-.iv-action-sheet.iv-tasks-sheet {
-  padding: var(--iv-space-1);
-}
-
-.iv-tasks-sheet__line {
-  display: flex;
-  align-items: center;
-  gap: var(--iv-space-2);
-  width: 100%;
-  height: 28px;
-  padding: 0 var(--iv-space-2);
-  border: 0;
-  border-radius: var(--iv-radius-md);
-  background: none;
-  color: var(--iv-text-muted);
-  font: inherit;
-  white-space: nowrap;
-  cursor: default;
-}
-
-.iv-tasks-sheet__line:hover {
-  background: var(--iv-bg-hover);
-  color: var(--iv-text);
-}
-
-.iv-tasks-sheet__line:focus-visible {
-  outline: 2px solid var(--iv-focus-ring);
-  outline-offset: -2px;
-}
-
-.iv-tasks-sheet__dot {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-}
-
-/* Points up while folded: the list opens above the composer. */
-.iv-tasks-sheet__chevron {
-  display: inline-flex;
-  margin-left: auto;
-  color: var(--iv-text-faint);
-  transform: rotate(-90deg);
-  transition: transform var(--iv-duration-base) var(--iv-ease-out);
-}
-
-.iv-tasks-sheet__chevron[data-open] {
-  transform: rotate(90deg);
-}
-
-.iv-tasks-sheet__list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: var(--iv-tasks-list-max-height);
-  overflow-y: auto;
-}
-
-.iv-tasks-sheet__line + .iv-tasks-sheet__list {
-  margin-top: 2px;
-}
-
 .iv-task {
   display: flex;
   flex: none;
@@ -170,7 +97,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-tasks-sheet__chevron,
   .iv-task__chevron {
     transition: none;
   }

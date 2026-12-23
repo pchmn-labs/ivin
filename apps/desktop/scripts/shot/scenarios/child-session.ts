@@ -45,6 +45,9 @@ const run = async (shot: Shot) => {
   if (!answer.startsWith("Created")) throw new Error(answer)
   await window.getByRole("tab", { name: /Review the commits/ }).waitFor()
   await shoot("tab")
+  await window.getByTestId("child-sessions-line").getByRole("button").click()
+  await window.getByTestId("background-line").waitFor()
+  await shoot("parent-line")
 }
 
 export const childSession: Scenario = { name: "child-session", run }

@@ -10,6 +10,8 @@ const callMethod = async () => ({ value: null as never })
 export const testUiHost: UiHost = {
   useSession: () => undefined,
   useSessions: () => [],
+  useParentSession: () => undefined,
+  useRestoreSession: () => async () => null,
   useProjects: () => ({ projects: [], selectedPath: null }),
   useSelectedSessionId: () => null,
   useTabs: () => [],

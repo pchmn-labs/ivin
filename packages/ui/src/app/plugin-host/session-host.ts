@@ -18,6 +18,9 @@ import {
 import { answerApprovalAtom } from "../../modules/session/atoms/answer-approval.ts"
 import { answerQuestionAtom } from "../../modules/session/atoms/answer-question.ts"
 import { openSessionsAtom } from "../../modules/session/atoms/open-sessions.ts"
+import { parentSessionOf } from "../../modules/session/atoms/parent-session.ts"
+import { restoreSessionAtom } from "../../modules/session/atoms/restore-session.ts"
+import { sessionActionFailureOf } from "../../modules/session/atoms/session-action-failure.ts"
 import {
   useAllSessionsActions,
   useSessionActions,
@@ -101,6 +104,18 @@ const accountUsageReading = (
 }
 
 const useSessions: UiHost["useSessions"] = () => useAtomValue(openSessionsAtom)
+
+const useParentSession: UiHost["useParentSession"] = (sessionId) =>
+  useAtomValue(parentSessionOf(sessionId))
+
+const useRestoreSession: UiHost["useRestoreSession"] = () => {
+  const registry = useContext(RegistryContext)
+  const restore = useAtomSet(restoreSessionAtom, { mode: "promiseExit" })
+  return async (session) => {
+    await restore({ projectPath: session.projectPath, sessionId: session.id })
+    return registry.get(sessionActionFailureOf(session.id))
+  }
+}
 
 const usePendingApproval: UiHost["usePendingApproval"] = (sessionId) =>
   useAtomValue(pendingApprovalOf(sessionId))
@@ -322,6 +337,8 @@ const useAccountUsage: UiHost["useAccountUsage"] = (sessionId) => {
 
 export const sessionHost = {
   useSessions,
+  useParentSession,
+  useRestoreSession,
   useSession: useOpenSession,
   usePendingApproval,
   usePendingQuestion,

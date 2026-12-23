@@ -24,6 +24,44 @@ export interface ActionSheetProps {
   readonly "data-testid"?: string
 }
 
+export interface LineSheetMark {
+  readonly id: string
+  readonly mark: ReactNode
+  readonly muted?: boolean
+}
+
+// One line docked on the composer that says what else goes on beside the session.
+export interface LineSheetProps {
+  readonly icon: IconName
+  // Counts what the line stands for, such as "3 child sessions".
+  readonly label: string
+  // The first 6 show while the line is folded, then how many more there are; only the first beside a `title`.
+  readonly marks?: ReadonlyArray<LineSheetMark>
+  // Names the only item, in place of the marks of several.
+  readonly title?: string
+  // On the right of `title`.
+  readonly meta?: ReactNode
+  // In amber while folded, such as "1 needs you".
+  readonly attention?: string
+  // With `onOpenChange` the line folds and unfolds `children`; without it, a click calls `onSelect`.
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+  readonly onSelect?: () => void
+  // Always shown under the line and its list, such as an `ErrorMessage`.
+  readonly below?: ReactNode
+  readonly children?: ReactNode
+  readonly "data-testid"?: string
+}
+
+export interface LineSheetRowProps {
+  readonly mark: ReactNode
+  readonly muted?: boolean
+  readonly title: string
+  readonly meta?: ReactNode
+  readonly onSelect: () => void
+  readonly "data-testid"?: string
+}
+
 export interface StepsProps {
   readonly label: string
   readonly steps: ReadonlyArray<{ readonly label: string; readonly done: boolean }>
@@ -80,6 +118,8 @@ export interface OptionListProps {
 }
 
 export const ActionSheet = hostComponent((c) => c.ActionSheet)
+export const LineSheet = hostComponent((c) => c.LineSheet)
+export const LineSheetRow = hostComponent((c) => c.LineSheetRow)
 export const KeyHints = hostComponent((c) => c.KeyHints)
 export const OptionList = hostComponent((c) => c.OptionList)
 export const ChoiceList = hostComponent((c) => c.ChoiceList)

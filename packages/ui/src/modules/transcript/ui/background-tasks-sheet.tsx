@@ -3,6 +3,7 @@ import type { BackgroundTask } from "@ivin/contracts/session"
 import { DateTime, Exit } from "effect"
 import { useContext, useState } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
+import { LineSheet } from "../../../core/components/line-sheet/line-sheet.tsx"
 import { Button, Icon } from "@ivin/kit"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { backgroundTasksOf, openSessionOf } from "../../session/atoms/open-sessions.ts"
@@ -13,8 +14,7 @@ import { openViewFailure } from "../../tab/rules/sub-view-failure.ts"
 import { runningTasks, type TaskItem } from "../rules/background-tasks.ts"
 import { isTodoCall } from "../rules/todo-outline.ts"
 import { AgentRun, CommandOutput } from "./task-run.tsx"
-import { ElapsedClock, LiveDot } from "./turn-work.tsx"
-import "../../../core/components/action-sheet/action-sheet.css"
+import { ElapsedClock } from "./turn-work.tsx"
 import "./background-tasks-sheet.css"
 
 const FOLD_KEY = "background-tasks"
@@ -169,41 +169,28 @@ function Sheet({ sessionId, tasks }: { sessionId: string; tasks: ReadonlyArray<B
   const label = `${tasks.length} background ${tasks.length === 1 ? "task" : "tasks"}`
 
   return (
-    <div
-      className="iv-action-sheet iv-tasks-sheet"
-      data-tone="neutral"
-      role="group"
-      aria-label={label}
+    <LineSheet
+      icon="stack"
+      label={label}
+      marks={tasks.map(({ taskId, kind }) => ({
+        id: taskId,
+        mark: <Icon name={taskIcon(kind)} size={14} />,
+      }))}
+      {...(tasks.length === 1 && { title: tasks[0]!.description })}
+      open={open}
+      onOpenChange={(next) => setFold({ sessionId, key, open: next })}
       data-testid="background-tasks-sheet"
+      lineTestId="background-line"
     >
-      <button
-        type="button"
-        className="iv-tasks-sheet__line"
-        aria-expanded={open}
-        data-testid="background-line"
-        onClick={() => setFold({ sessionId, key, open: !open })}
-      >
-        <span className="iv-tasks-sheet__dot">
-          <LiveDot quiet />
-        </span>
-        {label}
-        <span className="iv-tasks-sheet__chevron" data-open={open || undefined}>
-          <Icon name="chevron-right" size={12} />
-        </span>
-      </button>
-      {open && (
-        <div className="iv-tasks-sheet__list">
-          {running.map((task) => (
-            <TaskRow
-              key={task.taskId}
-              sessionId={sessionId}
-              task={task}
-              stopping={stopping.has(task.taskId)}
-              onStop={() => void stop(task)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+      {running.map((task) => (
+        <TaskRow
+          key={task.taskId}
+          sessionId={sessionId}
+          task={task}
+          stopping={stopping.has(task.taskId)}
+          onStop={() => void stop(task)}
+        />
+      ))}
+    </LineSheet>
   )
 }
