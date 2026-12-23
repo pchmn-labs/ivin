@@ -137,8 +137,13 @@
   align-items: center;
   height: var(--iv-row-height);
   border-radius: var(--iv-radius-md);
-  color: var(--iv-text-muted);
+  color: var(--iv-group-text);
   transition: background-color var(--iv-duration-fast) ease-out;
+}
+
+/* Weaker than a hover, so an unfolded group never looks selected. */
+.iv-tab-group__heading:not([data-folded]) {
+  background: color-mix(in srgb, var(--iv-text) 3%, transparent);
 }
 
 .iv-tab-group__heading[data-selected] {
@@ -147,6 +152,7 @@
 
 .iv-tab-group__heading .iv-tab-group__button {
   flex: 1;
+  gap: var(--iv-space-3);
 }
 
 .iv-tab-group__heading .iv-tab-group__field {
@@ -171,15 +177,15 @@
 .iv-tab-group__label {
   display: flex;
   min-width: 0;
-  padding: 1px var(--iv-space-2);
+  margin: 0 calc(-1 * var(--iv-space-1));
+  padding: 1px var(--iv-space-1);
   border-radius: var(--iv-radius-sm);
   background: var(--iv-group-tint);
-  color: var(--iv-group-text);
 }
 
 .iv-tab-group__count {
   flex: none;
-  color: var(--iv-text-faint);
+  color: var(--iv-text-muted);
   font-size: var(--iv-text-xs);
   font-weight: var(--iv-weight-medium);
   font-variant-numeric: tabular-nums;
@@ -204,7 +210,6 @@
   display: flex;
 }
 
-/* The rows start where the name's tint does. */
 .iv-tab-group__rows {
   position: relative;
   display: flex;
