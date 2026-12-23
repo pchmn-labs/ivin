@@ -33,17 +33,12 @@
   flex: 1 1 auto;
 }
 
-.iv-tab[data-selected] {
+.iv-tab:is([data-selected], [data-in-selection]) {
   color: var(--iv-text);
 }
 
-.iv-tab[data-look="bar"][data-selected] {
+.iv-tab[data-look="bar"]:is([data-selected], [data-in-selection]) {
   background: color-mix(in srgb, var(--iv-accent) 12%, var(--iv-bg-raised));
-}
-
-.iv-tab[data-in-selection]:not([data-selected]) {
-  background: var(--iv-bg-active);
-  color: var(--iv-text);
 }
 
 .iv-tab[data-look="row"][data-selected] {
@@ -186,6 +181,12 @@
 .iv-tab:is([data-selected], [data-unsaved], :focus-within) .iv-tab__close {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* The click that selects a tab with others focuses it, but only the shown tab keeps its close button. */
+.iv-tab[data-in-selection]:not([data-selected], [data-unsaved], :hover) .iv-tab__close {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .iv-tab__unsaved {
