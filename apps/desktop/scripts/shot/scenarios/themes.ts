@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { type Scenario, type Shot, askHowManyFiles, openProject, openSettings } from "../app.ts"
 
-const THEMES = ["forest", "gruvbox", "catppuccin", "ayu", "terracotta"] as const
+const THEMES = ["forest", "graphite", "gruvbox", "catppuccin", "ayu", "terracotta"] as const
 const SCHEMES = ["dark", "light"] as const
 const SURFACES = ["flat", "relief"] as const
 

@@ -4,7 +4,14 @@ import { parseJsonc } from "./jsonc.ts"
 
 export const THEME_FORMAT_VERSION = 1
 export const DEFAULT_THEME_ID = "forest"
-export const BUILTIN_THEME_IDS = ["forest", "gruvbox", "catppuccin", "ayu", "terracotta"] as const
+export const BUILTIN_THEME_IDS = [
+  "forest",
+  "graphite",
+  "gruvbox",
+  "catppuccin",
+  "ayu",
+  "terracotta",
+] as const
 
 export const themeSchemes = ["dark", "light"] as const
 export type ThemeScheme = (typeof themeSchemes)[number]
