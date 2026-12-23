@@ -77,9 +77,9 @@ export const tabHandlers = TabRpcs.toLayer(
       "tab.open": ({ sessionId, after, groupId }) => openTab(sessionId, { after, groupId }),
       "tab.close": ({ sessionId }) => closeTab(sessionId),
       "tab.reorder": ({ projectPath, keys }) => reorderTabs(projectPath, keys),
-      "tab.createGroup": ({ projectPath, key, name }) => createGroup(projectPath, key, name),
-      "tab.setGroup": ({ projectPath, key, groupId, keys }) =>
-        setTabGroup(projectPath, key, groupId, keys),
+      "tab.createGroup": ({ projectPath, keys, name }) => createGroup(projectPath, keys, name),
+      "tab.setGroup": ({ projectPath, keys, groupId, order }) =>
+        setTabGroup(projectPath, keys, groupId, order),
       "tab.changeGroup": ({ projectPath, groupId, ...change }) =>
         changeGroup(projectPath, groupId, change),
       "tab.ungroup": ({ projectPath, groupId }) => ungroup(projectPath, groupId),

@@ -105,7 +105,9 @@
 }
 
 /* On the ground, the selected tab takes the shadow and highlight of the card it shows, a lit edge of its own, and in dark a lighter fill so it stands out. */
-.iv-app[data-window-layout="panels"] .iv-main-top-bar .iv-tab[data-look="bar"][data-selected] {
+.iv-app[data-window-layout="panels"]
+  .iv-main-top-bar
+  .iv-tab[data-look="bar"]:is([data-selected], [data-in-selection]) {
   background: var(--iv-tab-selected-bg);
   box-shadow: var(--iv-depth-panel);
 }

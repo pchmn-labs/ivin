@@ -4,9 +4,12 @@ import type { TabClosing } from "./close-prompt.ts"
 
 const count = (n: number, noun: string) => (n === 1 ? `1 ${noun}` : `${n} ${noun}s`)
 
+// A group by its name, or tabs selected together by their number.
+export type ClosedTogether = { readonly name: string } | { readonly count: number }
+
 // `asking` are the titles of the pages that ask before they close. Null when nothing would be lost.
 export const groupClosePrompt = (
-  name: string,
+  closed: ClosedTogether,
   closings: ReadonlyArray<TabClosing>,
   asking: ReadonlyArray<string>,
 ): ConfirmationText | null => {
@@ -24,14 +27,16 @@ export const groupClosePrompt = (
     ...(agents.length > 0 ? [count(agents.length, "agent")] : []),
     ...(terminals.length > 0 ? [count(terminals.length, "terminal")] : []),
   ]
+  const what = "name" in closed ? `“${closed.name}”` : count(closed.count, "tab")
+  const its = "name" in closed ? "its" : "their"
   return {
     title:
       stopped.length > 0
-        ? `Close “${name}” and stop ${stopped.join(" and ")}?`
+        ? `Close ${what} and stop ${stopped.join(" and ")}?`
         : files.length > 0
-          ? `Close “${name}” without saving its files?`
-          : `Close “${name}”?`,
-    description: closings.length > 0 ? "Its sessions stay under Closed sessions." : "",
+          ? `Close ${what} without saving ${its} files?`
+          : `Close ${what}?`,
+    description: closings.length > 0 ? "The sessions stay under Closed sessions." : "",
     lists,
     confirm:
       files.length > 0 ? "Close without saving" : stopped.length > 0 ? "Stop and close" : "Close",

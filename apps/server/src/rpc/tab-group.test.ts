@@ -33,10 +33,12 @@ const openTabs = (client: Client, count: number) =>
 
 const groupWith = (client: Client, first: string, ...others: string[]) =>
   Effect.gen(function* () {
-    const { groups } = yield* client["tab.createGroup"]({ projectPath, key: first, name: "Epic" })
-    const groupId = groups.find(({ keys }) => keys.includes(first))!.id
-    for (const key of others) yield* client["tab.setGroup"]({ projectPath, key, groupId })
-    return groupId
+    const { groups } = yield* client["tab.createGroup"]({
+      projectPath,
+      keys: [first, ...others],
+      name: "Epic",
+    })
+    return groups.find(({ keys }) => keys.includes(first))!.id
   })
 
 const barOf = ({ tabs, groups }: ProjectTabs) => ({
@@ -98,7 +100,7 @@ test("a session taken out of the group it was reopened in does not go back to it
       yield* groupWith(client, ids[0], ids[1])
       yield* client["tab.close"]({ sessionId: ids[1] })
       yield* client["tab.open"]({ sessionId: ids[1] })
-      yield* client["tab.setGroup"]({ projectPath, key: ids[1], groupId: null })
+      yield* client["tab.setGroup"]({ projectPath, keys: [ids[1]], groupId: null })
       yield* client["tab.close"]({ sessionId: ids[1] })
       return { ids, bar: yield* client["tab.open"]({ sessionId: ids[1] }) }
     }),
@@ -149,7 +151,7 @@ test("a child gets a group with its parent, but none once the user has ungrouped
       yield* client["tab.ungroup"]({ projectPath, groupId: grouped.groups[0]!.id })
       const ungrouped = yield* addChild(client, ids[0])
       yield* groupWith(client, ids[0])
-      yield* client["tab.setGroup"]({ projectPath, key: ids[0], groupId: null })
+      yield* client["tab.setGroup"]({ projectPath, keys: [ids[0]], groupId: null })
       return { grouped, ungrouped, takenOut: yield* addChild(client, ids[0]) }
     }),
   )

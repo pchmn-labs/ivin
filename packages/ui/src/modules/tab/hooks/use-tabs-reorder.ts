@@ -38,7 +38,7 @@ export function useLandTab(projectPath: string) {
   const setGroup = useAtomSet(setTabGroupAtom)
   return (key: string, { keys, groupId }: Landing) => {
     if ((groupOfKey(bar.groups, key)?.id ?? null) !== groupId)
-      return setGroup({ projectPath, key, groupId, keys })
+      return setGroup({ projectPath, keys: [key], groupId, order: keys })
     if (keys.some((each, index) => each !== bar.keys[index])) reorder({ projectPath, keys })
   }
 }

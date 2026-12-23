@@ -4,12 +4,12 @@ import { groupClosePrompt } from "./group-close-prompt.ts"
 const idle = { sessionTitle: "Idle", stopsAgent: false, unsaved: [], busyTerminals: [] }
 
 test("a group with nothing to lose asks nothing", () => {
-  expect(groupClosePrompt("Checkout", [idle], [])).toBeNull()
+  expect(groupClosePrompt({ name: "Checkout" }, [idle], [])).toBeNull()
 })
 
 test("one prompt lists the agents, the terminals, the files and the pages of every tab", () => {
   const prompt = groupClosePrompt(
-    "Checkout",
+    { name: "Checkout" },
     [
       idle,
       { ...idle, sessionTitle: "Working", stopsAgent: true, unsaved: ["src/a.ts"] },

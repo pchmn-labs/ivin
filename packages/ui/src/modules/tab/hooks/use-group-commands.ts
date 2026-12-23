@@ -3,9 +3,10 @@ import { groupOfKey } from "@ivin/contracts/tab-groups"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { selectedTabKey } from "../rules/selected-tab.ts"
-import { useGroupActions } from "./use-group-actions.ts"
+import { otherGroups, useGroupActions } from "./use-group-actions.ts"
+import { useTabSelection } from "./use-tab-selection.ts"
 
-// The tab's menu, which holds its groups, for a key bound to the command: the palette lists them itself.
+// The menu of the shown tab, or of the tabs selected together with it.
 const openSelectedTabMenu = () => {
   const tab = document.querySelector('.iv-tab[data-look="bar"][data-selected]')
   if (tab === null) return
@@ -20,29 +21,36 @@ const openSelectedTabMenu = () => {
   )
 }
 
-// The group commands, for the selected tab and its group.
+// The group commands, for the shown tab, with those selected together with it, and for its group.
 export function useGroupCommands(projectPath: string) {
   const bar = useAtomValue(tabsOf(projectPath).value)
   const actions = useGroupActions(projectPath, "bar")
   const key = selectedTabKey(bar)
   const group = key === null ? undefined : groupOfKey(bar.groups, key)
-  const others = bar.groups.filter((each) => each !== group)
+  const together = useTabSelection(projectPath).keys
+  const keys = together.length > 0 ? together : key === null ? [] : [key]
+  const others = otherGroups(bar.groups, keys)
   const inGroup = group !== undefined
+  useCommandHandler("tab.showMenu", openSelectedTabMenu, keys.length > 0)
+  useCommandHandler("tab.newGroup", () => actions.createWith(keys), keys.length > 0)
   useCommandHandler(
-    "tab.newGroup",
-    () => (key === null ? undefined : actions.createWith(key)),
-    key !== null,
+    "tab.moveToGroup",
+    openSelectedTabMenu,
+    keys.length > 0 && others.length > 0,
+    () =>
+      keys.length === 0 || others.length === 0
+        ? null
+        : {
+            placeholder: keys.length === 1 ? "Move the tab to" : `Move ${keys.length} tabs to`,
+            items: others.map(({ id, name }) => ({ id, label: name })),
+            pick: (id) => actions.putTabs(keys, id),
+          },
   )
-  useCommandHandler("tab.moveToGroup", openSelectedTabMenu, key !== null && others.length > 0, () =>
-    key === null || others.length === 0
-      ? null
-      : {
-          placeholder: "Move the tab to",
-          items: others.map(({ id, name }) => ({ id, label: name })),
-          pick: (id) => actions.putTab(key, id),
-        },
+  useCommandHandler(
+    "tab.leaveGroup",
+    () => actions.putTabs(keys, null),
+    keys.some((each) => groupOfKey(bar.groups, each) !== undefined),
   )
-  useCommandHandler("tab.leaveGroup", () => key !== null && actions.putTab(key, null), inGroup)
   useCommandHandler("tab.newInGroup", () => group && actions.startSessionIn(group), inGroup)
   useCommandHandler(
     "tab.toggleGroup",

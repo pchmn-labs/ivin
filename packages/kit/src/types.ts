@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react"
+import type { MouseEvent, ReactElement, ReactNode } from "react"
 import type { IconName, IconProps } from "./icon/icon.tsx"
 
 // The props match @ivin/plugin-api's, which the window's host map checks; the kit cannot import that package.
@@ -99,7 +99,7 @@ export interface ListRowProps {
   readonly selected?: boolean
   readonly attention?: boolean
   readonly muted?: boolean
-  readonly onSelect?: () => void
+  readonly onSelect?: (event: MouseEvent) => void
   readonly actions?: ReactNode
   // Opens at the pointer on a right click on the row.
   readonly contextMenu?: ReadonlyArray<MenuItem>

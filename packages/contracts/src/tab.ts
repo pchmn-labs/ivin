@@ -108,16 +108,16 @@ export const TabRpcs = RpcGroup.make(
   }),
   // A group or a tab that is gone changes nothing: the four calls on groups answer with the bar as it is.
   Rpc.make("tab.createGroup", {
-    payload: { projectPath: Schema.String, key: Schema.String, name: Schema.String },
+    payload: { projectPath: Schema.String, keys: Schema.Array(Schema.String), name: Schema.String },
     success: ProjectTabs,
   }),
-  // `null` takes the tab out of its group. `keys`, the bar's new order, says where a dragged tab lands.
+  // `null` takes the tabs out of their groups. `order`, the bar's new order, says where a dragged tab lands.
   Rpc.make("tab.setGroup", {
     payload: {
       projectPath: Schema.String,
-      key: Schema.String,
+      keys: Schema.Array(Schema.String),
       groupId: Schema.NullOr(Schema.String),
-      keys: Schema.optional(Schema.Array(Schema.String)),
+      order: Schema.optional(Schema.Array(Schema.String)),
     },
     success: ProjectTabs,
   }),

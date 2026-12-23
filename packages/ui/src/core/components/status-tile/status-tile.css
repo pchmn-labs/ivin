@@ -48,7 +48,7 @@
   --iv-status-tile-ring: var(--iv-bg);
 }
 
-.iv-tab[data-look="bar"][data-selected] .iv-status-tile {
+.iv-tab[data-look="bar"]:is([data-selected], [data-in-selection]) .iv-status-tile {
   --iv-status-tile-ring: color-mix(in srgb, var(--iv-accent) 12%, var(--iv-bg-raised));
 }
 

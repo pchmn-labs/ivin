@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Session } from "@ivin/contracts/session"
 import type { MenuItem } from "@ivin/plugin-api/ui"
+import type { AtomRegistry } from "effect/reactivity"
 import { useCallback, useContext, useEffect } from "react"
 import { unsavedPathsOf } from "../../file/atoms/file-edit.ts"
 import { notifyCommandFailure } from "../../command/atoms/run-command.ts"
@@ -43,24 +44,32 @@ export function useRequestSessionAction() {
 }
 
 // For callers that do not draw the failure: it shows as a notification when nothing else shows it.
-function useRequestNotifyingFailure() {
+function useNotifyUnshownFailure() {
   const registry = useContext(RegistryContext)
   const request = useRequestSessionAction()
   return useCallback(
-    function attempt(action: ConfirmedAction, session: Session): Promise<void> {
-      const notifyUnshown = () => {
-        const failure = registry.get(sessionActionFailureOf(session.id))
-        if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
-        // Read again: its status decides whether the retry asks first.
-        const retry = () => {
-          const current = registry.get(sessionsOf(session.projectPath).item(session.id))
-          if (current !== undefined) void attempt(action, current)
-        }
-        notifyCommandFailure(new CommandFailure(failure, retry))
+    function notifyUnshown(action: ConfirmedAction, session: Session): void {
+      const failure = registry.get(sessionActionFailureOf(session.id))
+      if (failure === null || registry.get(sessionActionFailureShownBy(session.id)) > 0) return
+      // Read again: its status decides whether the retry asks first.
+      const retry = () => {
+        const current = registry.get(sessionsOf(session.projectPath).item(session.id))
+        if (current !== undefined)
+          void request(action, current, () => notifyUnshown(action, current))
       }
-      return request(action, session, notifyUnshown)
+      notifyCommandFailure(new CommandFailure(failure, retry))
     },
     [registry, request],
+  )
+}
+
+function useRequestNotifyingFailure() {
+  const request = useRequestSessionAction()
+  const notifyUnshown = useNotifyUnshownFailure()
+  return useCallback(
+    (action: ConfirmedAction, session: Session): Promise<void> =>
+      request(action, session, () => notifyUnshown(action, session)),
+    [request, notifyUnshown],
   )
 }
 
@@ -123,19 +132,33 @@ export function useSessionActions(
   }
 }
 
+const withUnsaved = (registry: AtomRegistry.AtomRegistry, sessions: ReadonlyArray<Session>) =>
+  sessions.map((session) => ({ session, unsaved: registry.get(unsavedPathsOf(session.id)) }))
+
+// Asks once for all of them, whatever their state.
+export function useRequestOnSelectedSessions() {
+  const confirm = useAtomSet(sessionConfirmationAtom)
+  const registry = useContext(RegistryContext)
+  const notifyUnshown = useNotifyUnshownFailure()
+  return (action: ActionOnAll, sessions: ReadonlyArray<Session>) => {
+    if (sessions.length === 0) return
+    confirm({
+      action,
+      closed: false,
+      sessions: withUnsaved(registry, sessions),
+      onSettled: (session) =>
+        notifyUnshown(action === "archiveAll" ? "archive" : "delete", session),
+    })
+  }
+}
+
 export function useAllSessionsActions(sessions: ReadonlyArray<Session>): {
   readonly items: ReadonlyArray<MenuItem>
 } {
   const confirm = useAtomSet(sessionConfirmationAtom)
   const registry = useContext(RegistryContext)
   const request = (action: ActionOnAll) =>
-    confirm({
-      action,
-      sessions: sessions.map((session) => ({
-        session,
-        unsaved: registry.get(unsavedPathsOf(session.id)),
-      })),
-    })
+    confirm({ action, closed: true, sessions: withUnsaved(registry, sessions) })
   return {
     items: [
       { label: "Archive all", onSelect: () => request("archiveAll") },
