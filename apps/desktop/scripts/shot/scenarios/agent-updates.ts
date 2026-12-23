@@ -15,7 +15,8 @@ const run = async (shot: Shot) => {
   await sections.getByRole("button", { name: "Agents" }).click()
   await window.getByRole("button", { name: "Check for updates" }).click()
   const update = window.getByRole("button", { name: "Update Claude" })
-  await update.waitFor()
+  // The latest version comes from the npm registry.
+  await update.waitFor({ timeout: 30_000 })
   await shoot("settings-agents-update")
   await update.click()
   await window.getByText(/Claude was not updated/).waitFor()
