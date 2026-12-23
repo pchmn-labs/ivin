@@ -53,7 +53,15 @@ export const serverWith = (
   server.openTab("s2")
   server.openTab(SESSION)
   server.setUserSettings({
-    settings: { ...defaultSettings, window: { ...defaultSettings.window, colorScheme: theme } },
+    settings: {
+      ...defaultSettings,
+      window: {
+        ...defaultSettings.window,
+        colorScheme: theme,
+        layout: "panels",
+        surface: "relief",
+      },
+    },
     problem: null,
   })
   return server
