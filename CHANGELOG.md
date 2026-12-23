@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0-beta.10](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.9...v0.1.0-beta.10) (2026-12-23)
+
+### Features
+
+* **browser:** set how long the agent's cursor takes to reach an element ([#1006](https://github.com/pchmn-labs/ivin/issues/1006)) ([82d9f08](https://github.com/pchmn-labs/ivin/commit/82d9f08072cb6eb2e68b25b6c84e9bf1b32beecc)), references [#1004](https://github.com/pchmn-labs/ivin/issues/1004) [#1005](https://github.com/pchmn-labs/ivin/issues/1005)
+* **browser:** slow the agent's cursor and show a ripple where it clicks ([#1005](https://github.com/pchmn-labs/ivin/issues/1005)) ([b68c02a](https://github.com/pchmn-labs/ivin/commit/b68c02a3216390cb7ae916f1d0aa4c1f30471ffe)), closes [#1004](https://github.com/pchmn-labs/ivin/issues/1004)
+* **tab:** select several tabs and group, archive, delete or close them from one menu ([#1000](https://github.com/pchmn-labs/ivin/issues/1000)) ([e0572d1](https://github.com/pchmn-labs/ivin/commit/e0572d18aa42f41841839588e652a342bf0a4243)), closes [#996](https://github.com/pchmn-labs/ivin/issues/996)
+* **ui:** add a theme file format, four built-in themes and a theme for dark and one for light ([#1001](https://github.com/pchmn-labs/ivin/issues/1001)) ([16bba12](https://github.com/pchmn-labs/ivin/commit/16bba127bd2401ca1d0e0cd2b55766c389decfef)), closes [#998](https://github.com/pchmn-labs/ivin/issues/998), references [#999](https://github.com/pchmn-labs/ivin/issues/999) [#998](https://github.com/pchmn-labs/ivin/issues/998) [#999](https://github.com/pchmn-labs/ivin/issues/999) [#1003](https://github.com/pchmn-labs/ivin/issues/1003)
+
+### Bug Fixes
+
+* **ui:** set an unfolded tab group's heading apart in the Sessions list ([#1002](https://github.com/pchmn-labs/ivin/issues/1002)) ([89d3255](https://github.com/pchmn-labs/ivin/commit/89d3255bcd6ad48f859847c2cdd94accf985d14a))
+
 ## [0.1.0-beta.9](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.8...v0.1.0-beta.9) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES
