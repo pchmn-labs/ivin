@@ -66,6 +66,7 @@ export const launch = async (scenario: Scenario, written: string[]) => {
   mkdirSync(repo)
   makeRepo(repo)
   const window = await app.firstWindow()
+  window.setDefaultTimeout(5_000)
   let count = 0
   const shot: Shot = {
     app,

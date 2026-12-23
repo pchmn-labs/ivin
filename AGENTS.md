@@ -40,7 +40,7 @@ One branch per ticket, `<type>/<issue-number>-<slug>` (`<type>/<slug>` without a
 
 ### Tests
 
-`docs/conventions/README.md` says what gets a test. While working, run only the test files you touch. Run `pnpm test:changed` once, when the code is final: the CI runs the same set again.
+`docs/conventions/README.md` says what gets a test. While working, run only the test files you touch. Run `pnpm test:changed` once, after the fixes from the code review and the update from `main`, with nothing heavy (captures, typecheck, lint) beside it: the CI runs the same set again.
 
 ### Pull requests
 
