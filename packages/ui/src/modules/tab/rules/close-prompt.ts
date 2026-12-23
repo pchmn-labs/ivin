@@ -40,8 +40,8 @@ export const closePrompt = ({
     return {
       title: `Close the tab and stop ${stopped.join(" and ")}?`,
       description: stopsAgent
-        ? `The agent of “${sessionTitle}” is still running. The session stays under Inactive sessions.`
-        : `“${sessionTitle}” stays under Inactive sessions.`,
+        ? `The agent of “${sessionTitle}” is still running. The session stays under Closed sessions.`
+        : `“${sessionTitle}” stays under Closed sessions.`,
       lists,
       confirm: "Stop and close",
     }

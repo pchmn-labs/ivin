@@ -13,7 +13,7 @@ const WARM_UP_ROUNDS = 2
 const MEASURED_ROUNDS = 3
 // A reload drops the renderer's JS heap, so the heap is read over rounds that do not reload.
 const HEAP_MEASURED_ROUNDS = 3
-// On main the heap grows about 100 KB per closed session, which stays in the Inactive sessions list.
+// On main the heap grows about 100 KB per closed session, which stays in the Closed sessions list.
 const MAX_OPEN_FILES_GROWTH = 10
 const MAX_HEAP_GROWTH_BYTES = 6 * 1024 * 1024
 

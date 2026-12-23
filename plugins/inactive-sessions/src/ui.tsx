@@ -79,15 +79,13 @@ function InactiveSessions() {
       actions={
         <Menu
           align="end"
-          trigger={
-            <IconButton icon="ellipsis" label="Actions for the inactive sessions" size="sm" />
-          }
+          trigger={<IconButton icon="ellipsis" label="Actions for the closed sessions" size="sm" />}
           items={actions.items}
         />
       }
       summary={
         <span>
-          Inactive sessions · <span>{sessions.length}</span>
+          Closed sessions · <span>{sessions.length}</span>
         </span>
       }
     >

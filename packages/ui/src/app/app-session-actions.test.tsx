@@ -121,7 +121,7 @@ test("the keyboard alone archives the session on screen, opens the archived list
 
   await userEvent.keyboard("{Escape}")
   await expect.element(page.getByTestId("project-name")).toHaveTextContent("ivin")
-  await expect.element(page.getByText(/^Inactive sessions/)).toBeVisible()
+  await expect.element(page.getByText(/^Closed sessions/)).toBeVisible()
 })
 
 test("a failed archive from the keyboard shows a notification, and its Retry archives again, with a second notification when that fails too", async () => {

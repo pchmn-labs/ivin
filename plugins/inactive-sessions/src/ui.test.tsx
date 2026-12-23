@@ -40,7 +40,7 @@ const mountSection = async (
   return { opened, archived, archivedAll }
 }
 
-const fold = () => page.getByText(/^Inactive sessions/)
+const fold = () => page.getByText(/^Closed sessions/)
 const rowTitles = () =>
   Array.from(document.querySelectorAll('[data-testid="inactive-session"]')).map(
     (row) => row.textContent,
@@ -70,7 +70,7 @@ test("the section lists exactly the selected project's sessions without a tab, o
   await expect.element(page.getByText("Closed one")).toBeVisible()
 })
 
-test("at most five inactive sessions show at first, with a button for the rest", async () => {
+test("at most five closed sessions show at first, with a button for the rest", async () => {
   await mountSection(
     Array.from({ length: 7 }, (_, i) => session(`s${i + 1}`, `Closed ${i + 1}`)),
     [],
@@ -86,7 +86,7 @@ test("at most five inactive sessions show at first, with a button for the rest",
   expect(rowTitles()).toHaveLength(5)
 })
 
-test("clicking an inactive session opens its tab", async () => {
+test("clicking a closed session opens its tab", async () => {
   const { opened } = await mountSection([session("s1", "Closed one")], [])
   await page.getByText("Closed one").click()
 
@@ -98,7 +98,7 @@ test("the section is absent when every session has a tab", async () => {
   expect(fold().query()).toBeNull()
 })
 
-test("an inactive session's menu archives it, and a failure shows under its row", async () => {
+test("a closed session's menu archives it, and a failure shows under its row", async () => {
   const { archived } = await mountSection([session("s1", "Closed"), session("s2", "Failed")], [])
 
   await page.getByText("Closed").hover()
@@ -109,7 +109,7 @@ test("an inactive session's menu archives it, and a failure shows under its row"
   await expect.element(page.getByRole("alert")).toHaveTextContent("The session was not archived.")
 })
 
-test("a right click on an inactive session opens its menu", async () => {
+test("a right click on a closed session opens its menu", async () => {
   const { archived } = await mountSection([session("s1", "Closed")], [])
 
   await page.getByText("Closed").click({ button: "right" })
@@ -118,14 +118,14 @@ test("a right click on an inactive session opens its menu", async () => {
   expect(archived).toEqual(["s1"])
 })
 
-test("the heading's menu acts on every inactive session, folded or not", async () => {
+test("the heading's menu acts on every closed session, folded or not", async () => {
   const { archivedAll } = await mountSection(
     [session("s1", "Open one"), session("s2", "Closed one"), session("s3", "Closed two")],
     ["s1"],
   )
   await fold().click()
   await fold().hover()
-  await page.getByRole("button", { name: "Actions for the inactive sessions" }).click()
+  await page.getByRole("button", { name: "Actions for the closed sessions" }).click()
   await page.getByRole("menuitem", { name: "Archive all" }).click()
 
   expect(archivedAll).toEqual([["s2", "s3"]])

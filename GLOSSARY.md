@@ -121,7 +121,7 @@ A skill or a command of the harness itself that the user runs by starting a mess
 _Avoid_: slash command, command (which is ivin's own)
 
 **Tab**:
-Belongs to one project and shows a session, with its transcript and composer, or a `page` view, at a position in the project's tab bar. A session has at most one tab; a session with none is **inactive**. In **full width**, a tab's sub-views cover the main area.
+Belongs to one project and shows a session, with its transcript and composer, or a `page` view, at a position in the project's tab bar. A session has at most one tab; a session with none is **closed**. In **full width**, a tab's sub-views cover the main area.
 
 **View**:
 Something a plugin shows, opened with parameters: a file, a diff, notes. It is identified by its plugin, its name and its parameters. Most views belong to a session; a `page` or `window` view belongs to none.

@@ -22,34 +22,34 @@ const mountApp = async () => {
   }
   server.openTab("s1")
   await mountServer(server)
-  await expect.element(page.getByText(/^Inactive sessions/)).toBeVisible()
+  await expect.element(page.getByText(/^Closed sessions/)).toBeVisible()
   return server
 }
 
 const pick = async (label: string) => {
-  await page.getByText(/^Inactive sessions/).hover()
-  await page.getByRole("button", { name: "Actions for the inactive sessions" }).click()
+  await page.getByText(/^Closed sessions/).hover()
+  await page.getByRole("button", { name: "Actions for the closed sessions" }).click()
   await page.getByRole("menuitem", { name: label }).click()
 }
 
 const inactive = ["s2", "s3", "s4"]
 
-test("Archive all asks once, naming the running agent, then archives every inactive session", async () => {
+test("Archive all asks once, naming the running agent, then archives every closed session", async () => {
   const server = await mountApp()
   server.setStatus("s3", "working")
 
   await pick("Archive all")
   const dialog = page.getByRole("dialog")
-  await expect.element(dialog.getByText("Archive 3 inactive sessions?")).toBeVisible()
+  await expect.element(dialog.getByText("Archive 3 closed sessions?")).toBeVisible()
   await expect.element(dialog.getByRole("listitem").filter({ hasText: "Closed two" })).toBeVisible()
   await dialog.getByRole("button", { name: "Stop and archive all" }).click()
 
-  await expect.element(page.getByText(/^Inactive sessions/)).not.toBeInTheDocument()
+  await expect.element(page.getByText(/^Closed sessions/)).not.toBeInTheDocument()
   for (const id of inactive) expect(server.sessions.get(id)?.archivedAt).not.toBeNull()
   expect(server.sessions.get("s1")?.archivedAt).toBeNull()
 })
 
-test("Delete all erases every inactive session, listing none when no agent runs; Cancel changes nothing", async () => {
+test("Delete all erases every closed session, listing none when no agent runs; Cancel changes nothing", async () => {
   const server = await mountApp()
 
   await pick("Delete all…")
@@ -59,11 +59,11 @@ test("Delete all erases every inactive session, listing none when no agent runs;
 
   await pick("Delete all…")
   const dialog = page.getByRole("dialog")
-  await expect.element(dialog.getByText("Delete 3 inactive sessions?")).toBeVisible()
+  await expect.element(dialog.getByText("Delete 3 closed sessions?")).toBeVisible()
   expect(dialog.getByRole("listitem").query()).toBeNull()
   await dialog.getByRole("button", { name: "Delete all" }).click()
 
-  await expect.element(page.getByText(/^Inactive sessions/)).not.toBeInTheDocument()
+  await expect.element(page.getByText(/^Closed sessions/)).not.toBeInTheDocument()
   for (const id of inactive) expect(server.sessions.has(id)).toBe(false)
   expect(server.sessions.has("s1")).toBe(true)
 })

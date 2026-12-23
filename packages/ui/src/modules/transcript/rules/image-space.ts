@@ -35,7 +35,7 @@ export const olderImagesSummary = (space: ImageSpace, days: number) =>
 
 export const inactiveImagesSummary = (space: ImageSpace) =>
   isEmpty(space)
-    ? "No inactive session has an image."
+    ? "No closed session has an image."
     : `${storedCount(space)} · ${byteSize(space.bytes)}`
 
 export const deleteImagesTitle = (scope: DeleteScope, space: ImageSpace) =>
@@ -44,7 +44,7 @@ export const deleteImagesTitle = (scope: DeleteScope, space: ImageSpace) =>
       ? `Delete the stored ${space.images === 1 ? "image" : "file"}?`
       : `Delete all ${storedCount(space)}?`
     : scope === "inactive"
-      ? `Delete ${storedCount(space)} of inactive sessions?`
+      ? `Delete ${storedCount(space)} of closed sessions?`
       : `Delete ${storedCount(space)} ${space.files > 0 ? "sent or attached" : "sent"} more than ${count(scope, "day")} ago?`
 
 export const deleteImagesDescription = (space: ImageSpace) =>
