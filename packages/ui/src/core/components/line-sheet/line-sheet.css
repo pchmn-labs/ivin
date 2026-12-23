@@ -1,0 +1,132 @@
+.iv-action-sheet.iv-line-sheet {
+  padding: var(--iv-space-1);
+  container-type: inline-size;
+}
+
+.iv-line-sheet__line,
+.iv-line-sheet__row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-2);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: none;
+  color: var(--iv-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.iv-line-sheet__line:hover,
+.iv-line-sheet__row:hover {
+  background: var(--iv-bg-hover);
+}
+
+.iv-line-sheet__line:focus-visible,
+.iv-line-sheet__row:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-line-sheet__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--iv-text-faint);
+}
+
+.iv-line-sheet__label {
+  flex: none;
+  margin-right: var(--iv-space-1);
+  color: var(--iv-text-muted);
+}
+
+.iv-line-sheet__line[aria-expanded]:hover .iv-line-sheet__label {
+  color: var(--iv-text);
+}
+
+.iv-line-sheet__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.iv-line-sheet__mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--iv-text-faint);
+}
+
+.iv-line-sheet__mark[data-muted] {
+  opacity: 0.45;
+}
+
+.iv-line-sheet__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.iv-line-sheet__meta,
+.iv-line-sheet__more {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-line-sheet__attention {
+  flex: none;
+  color: var(--iv-attention);
+  font-size: var(--iv-text-xs);
+}
+
+.iv-line-sheet__chevron {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--iv-text-faint);
+  transition: transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.iv-line-sheet__chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.iv-line-sheet__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: var(--iv-line-sheet-list-max-height, 240px);
+  margin-top: 2px;
+  overflow-y: auto;
+}
+
+/* Cuts a sixth row in half, so the list shows it scrolls. */
+.iv-line-sheet__list:has(> .iv-line-sheet__row) {
+  max-height: min(164px, var(--iv-line-sheet-list-max-height, 240px));
+}
+
+/* The label and who needs the user keep the room. */
+@container (max-width: 380px) {
+  .iv-line-sheet__marks {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-line-sheet__chevron {
+    transition: none;
+  }
+}

@@ -99,6 +99,7 @@ Pick by what the user does.
 | sets a value in a form, among a few fixed options | `Select` | `Menu`, whose button does not show the current value |
 | answers an approval | `ActionSheet` on the composer, holding an `OptionList` | `Dialog`, which hides the transcript the approval depends on |
 | answers the agent's questions | `ActionSheet` on the composer, with `Steps` in its title row and a `ChoiceList` | `OptionList`, which has no check boxes, descriptions or own answer |
+| sees at a glance what else goes on beside the session (its background tasks, its parent and child sessions), and opens it | `LineSheet` on the composer, unfolding to `LineSheetRow`s | `ActionSheet`, whose title row and padding take the room of an answer to give |
 | confirms an action that cannot be undone, or fills a short form before one | `Dialog` | `ActionSheet`, which only carries what the composer waits on: an approval, the agent's questions, a failed relaunch, a first message that was not sent, or what a child session's first message will say to its agent |
 | reads more of a cut label, a command or a path | `Tooltip` | a tooltip holding a button or a link |
 | checks several rows of a list, for one action on all of them (the Worktrees dialog) | `Checkbox` on each row | `ChoiceList`, which answers a question |

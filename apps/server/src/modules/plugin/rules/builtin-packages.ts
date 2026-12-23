@@ -1,6 +1,7 @@
 import approvals from "../../../../../../plugins/approvals/package.json" with { type: "json" }
 import browser from "../../../../../../plugins/browser/package.json" with { type: "json" }
 import changes from "../../../../../../plugins/changes/package.json" with { type: "json" }
+import childSessions from "../../../../../../plugins/child-sessions/package.json" with { type: "json" }
 import composer from "../../../../../../plugins/composer/package.json" with { type: "json" }
 import defaultSidebar from "../../../../../../plugins/default-sidebar/package.json" with { type: "json" }
 import defaultTabBar from "../../../../../../plugins/default-tab-bar/package.json" with { type: "json" }
@@ -26,6 +27,7 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(approvals),
   JSON.stringify(browser),
   JSON.stringify(changes),
+  JSON.stringify(childSessions),
   JSON.stringify(composer),
   JSON.stringify(defaultSidebar),
   JSON.stringify(defaultTabBar),

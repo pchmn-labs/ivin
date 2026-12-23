@@ -34,13 +34,14 @@ export const archiveSessionAtom = serverRuntime.fn<{
         projectPath,
         sessionId,
       )(archive).pipe(
+        // Before `archiving` drops it, so its child never sees it in neither list.
+        Effect.tap(() => Atom.refresh(archivedSessionsOf(projectPath))),
         Effect.onError(() => putBack),
         Effect.ensuring(
           Atom.update(sessions.archiving, (ids) => ids.filter((id) => id !== sessionId)),
         ),
       )
       yield* Atom.set(forgetSessionAtom, { sessionId, keepDraft: false, keepUnsaved: false })
-      yield* Atom.refresh(archivedSessionsOf(projectPath))
     }).pipe(recordingFailure("archive", sessionId)),
   { concurrent: true },
 )

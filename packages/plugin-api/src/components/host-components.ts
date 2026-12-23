@@ -101,6 +101,8 @@ import type {
   ActionSheetProps,
   ChoiceListProps,
   KeyHintsProps,
+  LineSheetProps,
+  LineSheetRowProps,
   OptionListProps,
   StepsProps,
 } from "./sheets.ts"
@@ -128,6 +130,8 @@ export interface HostComponents {
   readonly DiffText: ComponentType<DiffTextProps>
   readonly ChangedFiles: ComponentType<ChangedFilesProps>
   readonly ActionSheet: ComponentType<ActionSheetProps>
+  readonly LineSheet: ComponentType<LineSheetProps>
+  readonly LineSheetRow: ComponentType<LineSheetRowProps>
   readonly KeyHints: ComponentType<KeyHintsProps>
   readonly OptionList: ComponentType<OptionListProps>
   readonly ChoiceList: ComponentType<ChoiceListProps>

@@ -2,6 +2,8 @@ import approvalsPackage from "../../../../plugins/approvals/package.json"
 import * as approvals from "../../../../plugins/approvals/src/ui.tsx"
 import browserPackage from "../../../../plugins/browser/package.json"
 import * as browser from "../../../../plugins/browser/src/ui.tsx"
+import childSessionsPackage from "../../../../plugins/child-sessions/package.json"
+import * as childSessions from "../../../../plugins/child-sessions/src/ui.tsx"
 import composerPackage from "../../../../plugins/composer/package.json"
 import * as composer from "../../../../plugins/composer/src/ui.tsx"
 import changesPackage from "../../../../plugins/changes/package.json"
@@ -63,6 +65,7 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
     manifest: { ...changesPackage.ivin, views: builtinViews(changesPackage.ivin.views) },
     activate: changes.activate,
   },
+  { manifest: childSessionsPackage.ivin, activate: childSessions.activate },
   { manifest: composerPackage.ivin, activate: composer.activate },
   {
     manifest: { ...defaultSidebarPackage.ivin, style: defaultSidebarStyle },

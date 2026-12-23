@@ -33,7 +33,7 @@
   padding-bottom: var(--iv-space-2);
 }
 
-.iv-composer:has(.iv-tasks-sheet) .iv-pick-working-folder,
+.iv-composer:has(.iv-action-sheet) .iv-pick-working-folder,
 .iv-composer:has(.iv-action-sheet) .iv-message-field {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -61,21 +61,27 @@
   border-top-color: var(--iv-border-strong);
 }
 
-/* The tasks sheet comes last: it meets the sheet above it, and the field meets its plain edge. */
-.iv-composer__sheets:has(.iv-action-sheet:not(.iv-tasks-sheet)) .iv-tasks-sheet {
+/* A line sheet is squared where it meets another sheet; a plugin's sheet sits in an `iv-plugin` element. */
+.iv-composer__sheets > :is(.iv-action-sheet, :has(.iv-action-sheet)) ~ .iv-line-sheet,
+.iv-composer__sheets > :is(.iv-action-sheet, :has(.iv-action-sheet)) ~ * .iv-line-sheet,
+.iv-composer__sheets > :is(.iv-line-sheet, :has(.iv-line-sheet)) ~ .iv-action-sheet,
+.iv-composer__sheets > :is(.iv-line-sheet, :has(.iv-line-sheet)) ~ * .iv-action-sheet {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
 
-.iv-composer__sheets:has(.iv-action-sheet[data-tone="danger"]) .iv-tasks-sheet {
-  border-top-color: color-mix(in srgb, var(--iv-danger) 40%, transparent);
-}
-
-.iv-composer__sheets:has(.iv-action-sheet[data-tone="neutral"]:not(.iv-tasks-sheet))
-  .iv-tasks-sheet[data-tone="neutral"] {
+/* Only the sheet right under the attention sheet joins it with a dashed edge. */
+.iv-composer__sheets
+  > :is(.iv-action-sheet[data-tone="neutral"], :has(.iv-action-sheet[data-tone="neutral"]))
+  ~ .iv-action-sheet[data-tone="neutral"] {
   border-top: 1px solid var(--iv-border-strong);
 }
 
-.iv-composer:has(.iv-tasks-sheet):has(.iv-action-sheet[data-tone="danger"]) .iv-message-field {
+.iv-composer__sheets > .iv-action-sheet[data-tone="danger"] ~ .iv-line-sheet[data-tone="neutral"] {
+  border-top-color: color-mix(in srgb, var(--iv-danger) 40%, transparent);
+}
+
+.iv-composer:has(.iv-composer__sheets > .iv-line-sheet):has(.iv-action-sheet[data-tone="danger"])
+  .iv-message-field {
   border-top-color: var(--iv-border-strong);
 }

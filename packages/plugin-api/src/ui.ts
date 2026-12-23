@@ -671,6 +671,8 @@ export const UiHostProvider = ({ host, children }: { host: UiHost; children?: Re
 
 export const useSession = (sessionId: string) => useHost().useSession(sessionId)
 export const useSessions = () => useHost().useSessions()
+export const useParentSession = (sessionId: string) => useHost().useParentSession(sessionId)
+export const useRestoreSession = () => useHost().useRestoreSession()
 export const useProjects = () => useHost().useProjects()
 export const useSelectedSessionId = () => useHost().useSelectedSessionId()
 export const useTabs = () => useHost().useTabs()
