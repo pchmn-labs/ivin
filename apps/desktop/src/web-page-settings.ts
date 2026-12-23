@@ -23,8 +23,5 @@ const wholeNumberFrom = (
 export const maxLoadedPagesFrom = (settingsFile: string | null): number =>
   wholeNumberFrom(settingsFile, "maxLoaded", 1)
 
-// The server gives up on a page action after 45 s.
-const LONGEST_CURSOR_MS = 5_000
-
 export const agentCursorMsFrom = (settingsFile: string | null): number =>
-  Math.min(LONGEST_CURSOR_MS, wholeNumberFrom(settingsFile, "agentCursorMs", 0))
+  wholeNumberFrom(settingsFile, "agentCursorMs", 0)

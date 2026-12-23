@@ -418,7 +418,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
         path: "webPages.agentCursorMs",
         label: "Agent's cursor on a web page",
         description:
-          "How long the agent's cursor takes to reach an element of a page on screen, up to 5000 ms. The agent clicks or types once it is there, so a longer move is easier to follow and slows the agent down. At 0, the agent acts at once.",
+          "How long the agent's cursor takes to reach an element of a page on screen. The agent clicks or types once it is there, so a longer move is easier to follow and slows the agent down. At 0, the agent acts at once.",
         count: { min: 0, unit: "ms" },
       },
     ],
