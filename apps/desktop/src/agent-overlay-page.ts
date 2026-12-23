@@ -76,7 +76,6 @@ window.agent = {
   },
   mark(target) {
     const { x, y } = target;
-    document.querySelector(".ripple")?.remove();
     if (cursor === null) {
       cursor = make("cursor");
       cursor.innerHTML = POINTER;
@@ -90,6 +89,7 @@ window.agent = {
       const ripple = make("ripple");
       ripple.style.left = x + "px";
       ripple.style.top = y + "px";
+      ripple.onanimationend = () => ripple.remove();
       cursor.before(ripple);
     }
     cursor.style.transform = "translate(" + x + "px, " + y + "px)";

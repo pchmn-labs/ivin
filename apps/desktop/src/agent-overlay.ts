@@ -15,8 +15,6 @@ export interface AgentTarget extends CursorPoint {
 }
 
 const PRESS_MS = 120
-// The least time the cursor rests on a target before it leaves for the next one.
-const REST_MS = 600
 const READY_TIMEOUT_MS = 1_000
 const FADE_MS = 350
 const SHOT_MS = 1_600
@@ -59,7 +57,6 @@ export const createAgentOverlay = (options: {
     )
   let destroyed = false
   let shotEnds = 0
-  let restEnds = 0
 
   const run = async (call: string) => {
     const loaded = await Promise.race([ready, sleep(READY_TIMEOUT_MS).then(() => false)])
@@ -89,12 +86,8 @@ export const createAgentOverlay = (options: {
     // Resolves once the cursor has landed on the target, so the page reacts after the cue.
     mark: async (target: AgentTarget) => {
       if (!view.getVisible()) return
-      const still = reducedMotion()
-      if (!still) await sleep(Math.max(0, restEnds - Date.now()))
       const shown = await run(`agent.mark(${JSON.stringify(target)})`)
-      if (!shown || still) return
-      await sleep(GLIDE_MS + PRESS_MS)
-      restEnds = Date.now() + REST_MS
+      if (shown && !reducedMotion()) await sleep(GLIDE_MS + PRESS_MS)
     },
     shot: () => {
       if (!view.getVisible()) return
