@@ -30,6 +30,10 @@ The folder a session's Files tab shows: its working folder, unless the user pick
 One agent conversation, bound to a project, a working folder, a branch, a harness and its run options, and owning a transcript. Its status is preparing worktree, working, waiting (for an approval or a question), in background (no turn runs, but a task does), idle or failed. An **unseen** session is idle or failed since a turn that ended while it was not on screen in a focused window, and stays so until it is shown there or its tab is closed. An **archived** session is hidden from the sidebar, with no tab and no running agent, until the user restores it. A **first message failure** is the failure to send the first message a plugin or a mini-app gave when it created the session.
 _Avoid_: conversation, chat, thread
 
+**Child session**:
+A **session** created from another one of its project, its **parent session**, by that session's agent or by the user. Each has its own transcript, harness and tab.
+_Avoid_: linked session, subagent (which belongs to an agent), fork
+
 **Harness**:
 The agent CLI a session runs on, such as Claude Code or OpenCode.
 
