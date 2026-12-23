@@ -66,7 +66,7 @@ function PageTabItem({
         title={title}
         hint={label}
         iconOnly={iconOnly}
-        {...(!iconOnly && { close: { label: title, onClose: requestClose } })}
+        close={{ label: title, onClose: requestClose }}
         onSelect={() => openPage({ projectPath, page })}
         tabProps={{
           title: iconOnly ? title : undefined,
@@ -122,9 +122,9 @@ function SessionTabItem({
           title={session.title}
           hint={session.title}
           iconOnly={iconOnly}
+          close={{ label: session.title, onClose: requestClose }}
           {...(!iconOnly && {
             badge: <Slot slot="session.badge" props={{ session }} />,
-            close: { label: session.title, onClose: requestClose },
           })}
           onSelect={() => openTab({ sessionId })}
         />

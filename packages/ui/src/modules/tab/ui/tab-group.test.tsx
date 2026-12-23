@@ -91,6 +91,16 @@ test("a tab of a folded group opens from its icon, and the group stays folded", 
   expect(server.tabGroups("/p")[0]?.folded).toBe(true)
 })
 
+test("a middle click closes a tab of a folded group", async () => {
+  const server = await setup({ alpha: "idle", beta: "idle" }, ["alpha", "beta"])
+  await groupName().click()
+  await expect.element(groupName()).toHaveAttribute("aria-expanded", "false")
+
+  await tab("alpha").click({ button: "middle" })
+
+  await vi.waitFor(() => expect(server.tabOrder("/p")).toEqual(["beta"]))
+})
+
 test("closing a group asks once for all its tabs, and Cancel keeps them", async () => {
   const server = await setup({ alpha: "working", beta: "waiting", gamma: "idle", other: "idle" }, [
     "alpha",
