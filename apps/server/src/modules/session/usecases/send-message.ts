@@ -28,6 +28,7 @@ import { SessionStore } from "./session-store.ts"
 export interface SentBy {
   readonly sender?: MessageSender
   readonly chainDepth?: number
+  readonly opensChild?: boolean
 }
 
 export const sendMessage = (
@@ -109,7 +110,7 @@ const send = (
     if (found.unreadMessages.length > 0) yield* store.clearUnreadMessages(sessionId)
     if (!found.started) {
       if (workingFolder?.kind === "new_worktree") {
-        yield* moveToNewWorktree(found, "creation", workingFolder.folder)
+        yield* moveToNewWorktree(found, "creation", workingFolder)
       } else if (workingFolder?.kind === "existing_worktree") {
         yield* moveToExistingWorktree(found, workingFolder.path, "choice")
       } else if (workingFolder?.kind === "checkout" && workingFolder.path !== undefined) {

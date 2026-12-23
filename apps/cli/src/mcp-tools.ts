@@ -5,6 +5,7 @@ export interface McpTool {
   readonly name: string
   readonly description: string
   readonly inputSchema: unknown
+  readonly annotations?: { readonly readOnlyHint: boolean }
 }
 
 export type McpContent =

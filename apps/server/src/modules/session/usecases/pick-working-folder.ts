@@ -15,7 +15,7 @@ export const pickWorkingFolder = (sessionId: string, workingFolder: WorkingFolde
     // An agent process keeps the cwd it started in.
     yield* (yield* SessionRuns).stop(sessionId)
     if (workingFolder.kind === "new_worktree")
-      yield* moveToNewWorktree(session, "pick", workingFolder.folder)
+      yield* moveToNewWorktree(session, "pick", workingFolder)
     else if (workingFolder.kind === "existing_worktree")
       yield* moveToExistingWorktree(session, workingFolder.path, "pick")
     else yield* moveToCheckout(session, "pick", workingFolder.path)

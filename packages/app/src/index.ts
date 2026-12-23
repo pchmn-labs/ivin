@@ -78,6 +78,8 @@ export interface IvinBackgroundTask {
 
 export interface IvinSession {
   readonly id: string
+  // The session it was created from, which may be archived or deleted since; null for any other.
+  readonly parentSessionId: string | null
   // A workspace project's is the path of its `.code-workspace` file, not a folder.
   readonly projectPath: string
   readonly workingFolder: string

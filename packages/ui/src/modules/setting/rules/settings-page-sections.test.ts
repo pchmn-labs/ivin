@@ -53,6 +53,7 @@ test("the app's own settings are spread over the sections by subject", () => {
     "agents.stopWhenIdleMinutes",
     "agents.promptSuggestions",
     "agents.sessionMessages",
+    "agents.sessionCreation",
     "agents.sessionMessageDepth",
     "worktrees.newSessionFolder",
     "worktrees.removeOnTabClose",

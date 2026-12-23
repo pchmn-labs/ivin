@@ -195,6 +195,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
           effort: runOptions.effort.default,
           permissionMode: runOptions.permissionMode.default,
           relaunchFailure: null,
+          parentSessionId: null,
           firstMessageFailure: null,
           pendingMessages: [],
           unreadMessages: [],
@@ -432,6 +433,8 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
       Effect.fail(new SessionNotFound({ sessionId })),
     "session.readMessages": ({ sessionId }: { sessionId: string }) =>
       Effect.fail(new SessionNotFound({ sessionId })),
+    "session.createChild": ({ parentSessionId }: { parentSessionId: string }) =>
+      Effect.fail(new SessionNotFound({ sessionId: parentSessionId })),
     "session.sendToSession": ({ sessionId }: { sessionId: string }) =>
       Effect.fail(new SessionNotFound({ sessionId })),
     "session.taskOutput": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>

@@ -67,6 +67,8 @@ test("ivin mcp lists link and rename_session with no plugin, and runs them on it
     "list_sessions",
     "read_session",
     "send_to_session",
+    "list_harnesses",
+    "create_session",
   ])
   expect(linked).not.toHaveProperty("isError")
   expect(outcome.annotations).toMatchObject([

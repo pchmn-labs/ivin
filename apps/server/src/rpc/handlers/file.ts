@@ -65,6 +65,7 @@ const layerFileNoopOtherPorts = Layer.mergeAll(
   Layer.succeed(SessionLanguageServers)({ release: () => Effect.void }),
   Layer.succeed(SessionTabs)({
     remove: () => Effect.void,
+    openAfterParent: () => Effect.void,
     openSessionIds: () => Effect.succeed([]),
   }),
   Layer.succeed(SessionTerminals)({

@@ -51,12 +51,15 @@ export const newSessionProvider = (projectPath: string | null) =>
     return provider ?? (yield* Effect.die("the server runs no harness"))
   })
 
-export const newSessionRunOptionsOf = (projectPath: string, provider: Provider) =>
+export const runDefaultsFor = (projectPath: string, provider: Provider) =>
   Effect.gen(function* () {
     const settings = yield* (yield* CurrentSettings).get
     const project = yield* (yield* ProjectStore).defaults(projectPath)
-    return newSessionRunOptions(yield* provider.runOptions, [
-      runDefaultsOf(project.runOptions, provider.id),
-      runDefaultsOf(settings, provider.id),
-    ])
+    return [runDefaultsOf(project.runOptions, provider.id), runDefaultsOf(settings, provider.id)]
+  })
+
+export const newSessionRunOptionsOf = (projectPath: string, provider: Provider) =>
+  Effect.gen(function* () {
+    const defaults = yield* runDefaultsFor(projectPath, provider)
+    return newSessionRunOptions(yield* provider.runOptions, defaults)
   })

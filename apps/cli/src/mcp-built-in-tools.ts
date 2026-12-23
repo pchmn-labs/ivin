@@ -3,6 +3,8 @@ import { Effect } from "effect"
 import { CommandFailed, UsageError } from "./command.ts"
 import type { Server } from "./connection.ts"
 import { linkArgumentsOf, linkToSession } from "./link.ts"
+import { createArgumentsOf, createChild, createdLine } from "./session-create.ts"
+import { harnessLines, listHarnesses } from "./session-harnesses.ts"
 import type { McpContent, McpTool } from "./mcp-tools.ts"
 import { listOtherSessions, sessionLines } from "./session-list.ts"
 import { limitOf, messageLines, readMessages } from "./session-read.ts"
@@ -94,12 +96,15 @@ const renameSession = {
   },
 }
 
+const readOnly = { readOnlyHint: true }
+
 const listSessions = {
   tool: {
     name: "list_sessions",
     description:
       "Lists the other sessions of this session's project that are not archived: their id, status, branch and title. Call it to find a session to read with read_session or to write to with send_to_session.",
     inputSchema: { type: "object", properties: {} },
+    annotations: readOnly,
   },
   run: (sessionId: string) => resultOf(listOtherSessions(sessionId).pipe(Effect.map(sessionLines))),
 }
@@ -117,6 +122,7 @@ const readSession = {
       },
       required: ["sessionId"],
     },
+    annotations: readOnly,
   },
   run: (sessionId: string, args: Arguments) => {
     const target = textOf(args["sessionId"])
@@ -144,6 +150,8 @@ const sendToSessionTool = {
       },
       required: ["sessionId", "text"],
     },
+    // Claude Code refuses or asks for any other tool in Plan mode, where a child must still report; ivin asks for the sends that need it.
+    annotations: readOnly,
   },
   waits: true,
   run: (sessionId: string, args: Arguments) => {
@@ -157,6 +165,62 @@ const sendToSessionTool = {
         : sendToSession(parsed.sessionId, sessionId, parsed.text).pipe(
             Effect.map((session) => `Sent the message to session ${session.id}.`),
           ),
+    )
+  },
+}
+
+const listHarnessesTool = {
+  tool: {
+    name: "list_harnesses",
+    description:
+      "Lists the installed harnesses (coding agents) a session can run on, with the models, efforts and permission modes each offers. Call it before create_session to pick values it takes.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: readOnly,
+  },
+  run: () => resultOf(listHarnesses.pipe(Effect.map(harnessLines))),
+}
+
+const optional = (description: string) => ({ type: "string", description })
+
+const createSessionTool = {
+  tool: {
+    name: "create_session",
+    description:
+      "Creates a child session of this session in the same project, on any installed harness and model, and sends it its first message; returns its id. Use it to have another model review or implement something, when the user asks for it or agreed to it. The child starts with no knowledge of this conversation, so the message must hold all it needs. The user may be asked to allow it first. The child is told to message this session when it is done or blocked; until then nothing comes back, so do not wait or poll for it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "The child's first message" },
+        harness: optional("The harness's id, from list_harnesses; a new session's when left out"),
+        model: optional("A model's id, from list_harnesses; the user's default when left out"),
+        effort: optional("An effort the model takes; the user's default when left out"),
+        permissionMode: optional(
+          "A permission mode's id, from list_harnesses; the user's default when left out",
+        ),
+        worktree: {
+          type: "string",
+          enum: ["default-branch", "last-commit"],
+          description:
+            "Runs the child in a new worktree, started from the default branch of origin or from this session's last commit, without its uncommitted changes. Left out, the child works in this session's folder, on the same files.",
+        },
+      },
+      required: ["text"],
+    },
+  },
+  waits: true,
+  run: (sessionId: string, args: Arguments) => {
+    const parsed = createArgumentsOf({
+      text: args["text"],
+      harness: args["harness"],
+      model: args["model"],
+      effort: args["effort"],
+      permissionMode: args["permissionMode"],
+      worktree: args["worktree"],
+    })
+    return resultOf(
+      parsed instanceof UsageError
+        ? Effect.fail(parsed)
+        : createChild(sessionId, parsed).pipe(Effect.map(createdLine)),
     )
   },
 }
@@ -177,4 +241,6 @@ export const builtInTools: ReadonlyMap<string, BuiltInTool> = new Map<
   ["list_sessions", listSessions],
   ["read_session", readSession],
   ["send_to_session", sendToSessionTool],
+  ["list_harnesses", listHarnessesTool],
+  ["create_session", createSessionTool],
 ] as const)

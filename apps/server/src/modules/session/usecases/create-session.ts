@@ -1,4 +1,5 @@
-import type { Session } from "@ivin/contracts/session"
+import type { RunOptions, Session } from "@ivin/contracts/session"
+import type { Provider } from "@ivin/harness"
 import { DateTime, Effect } from "effect"
 import { PluginBridge } from "../../plugin/usecases/plugin-bridge.ts"
 import { isWorkspaceFile } from "../../project/rules/workspace-file.ts"
@@ -8,25 +9,35 @@ import { SessionStore } from "./session-store.ts"
 
 export const defaultTitle = "New session"
 
-export const createSession = (projectPath: string) =>
+export interface ChildOf {
+  readonly parentSessionId: string
+  readonly provider: Provider
+  readonly options: RunOptions
+  // Omitted: where a new session of the project starts.
+  readonly folder?: Pick<Session, "workingFolder" | "inWorktree" | "branch">
+}
+
+export const createSession = (projectPath: string, child?: ChildOf) =>
   Effect.gen(function* () {
     const store = yield* SessionStore
     const git = yield* Git
-    const provider = yield* newSessionProvider(projectPath)
+    const provider = child?.provider ?? (yield* newSessionProvider(projectPath))
     const now = yield* DateTime.now
     const workspace = isWorkspaceFile(projectPath)
     const session: Session = {
       id: crypto.randomUUID(),
+      parentSessionId: child?.parentSessionId ?? null,
       projectPath,
       workingFolder: projectPath,
       inWorktree: false,
       branch: workspace ? null : yield* git.currentBranch(projectPath),
+      ...child?.folder,
       started: false,
       workingFolderDeleted: false,
       title: defaultTitle,
       harness: provider.id,
       providerSessionId: null,
-      ...(yield* newSessionRunOptionsOf(projectPath, provider)),
+      ...(child?.options ?? (yield* newSessionRunOptionsOf(projectPath, provider))),
       relaunchFailure: null,
       firstMessageFailure: null,
       pendingMessages: [],

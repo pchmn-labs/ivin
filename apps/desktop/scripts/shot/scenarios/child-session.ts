@@ -1,0 +1,50 @@
+import { execFile, execFileSync } from "node:child_process"
+import { join } from "node:path"
+import { sendMessage } from "../../../e2e/session-helpers.ts"
+import { type Scenario, type Shot, desktopDir, openProject } from "../app.ts"
+
+const cli = join(desktopDir, "../cli/dist/ivin.js")
+
+const MESSAGE = `Review the commits of this branch and report the bugs you find.
+
+- Compare the branch with origin/main.
+- Check src/orders first: the empty list used to crash the page.
+- Run the tests of the files you doubt, and change nothing.`
+
+const run = async (shot: Shot) => {
+  const { app, window, repo, shoot } = shot
+  await openProject(shot)
+  // Its background task keeps the agent at work, so the session it creates asks an approval.
+  await sendMessage(window, "Start the dev server")
+  await window
+    .getByTestId("transcript")
+    .getByText(/^Every order route answers 200/)
+    .waitFor()
+  const home = await app.evaluate(() => process.env["IVIN_HOME"] as string)
+  const env = { ...process.env, IVIN_SOCKET: join(home, "run", "ivin.sock"), IVIN_SESSION_ID: "" }
+  const parent = execFileSync("node", [cli, "session", "list", "--project", repo], {
+    env,
+    encoding: "utf8",
+  }).split(" ")[0]!
+  const created = new Promise<string>((resolve) =>
+    execFile(
+      "node",
+      [cli, "session", "create", MESSAGE, "--worktree", "last-commit"],
+      { env: { ...env, IVIN_SESSION_ID: parent } },
+      (_error, stdout, stderr) => resolve(stdout + stderr),
+    ),
+  )
+  await Promise.race([
+    window.getByTestId("approval-sheet").waitFor(),
+    created.then((answer) => Promise.reject(new Error(answer))),
+  ])
+  await shoot("approval")
+  await window.getByRole("radio", { name: "Allow", exact: true }).focus()
+  await window.keyboard.press("Enter")
+  const answer = await created
+  if (!answer.startsWith("Created")) throw new Error(answer)
+  await window.getByRole("tab", { name: /Review the commits/ }).waitFor()
+  await shoot("tab")
+}
+
+export const childSession: Scenario = { name: "child-session", run }

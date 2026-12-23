@@ -70,7 +70,11 @@
 }
 
 .iv-action-sheet__hint {
+  max-height: 12rem;
   margin: var(--iv-space-2) 0 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
   padding-left: var(--iv-space-1);
   color: var(--iv-text-faint);
   font-size: var(--iv-text-xs);

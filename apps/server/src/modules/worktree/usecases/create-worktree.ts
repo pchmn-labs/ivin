@@ -12,7 +12,8 @@ export class NoDefaultBranch extends Data.TaggedError("NoDefaultBranch")<{}> {
   }
 }
 
-export const createWorktree = (repo: string, sessionId: string) =>
+// `startCommit` replaces the default branch of origin, which is then not fetched.
+export const createWorktree = (repo: string, sessionId: string, startCommit?: string) =>
   Effect.gen(function* () {
     const git = yield* Git
     const origin = yield* OriginFetch
@@ -22,9 +23,9 @@ export const createWorktree = (repo: string, sessionId: string) =>
       paths: (yield* git.listWorktrees(repo)).map((entry) => entry.path),
     })
     const path = worktreePath(repo, branch)
-    if (yield* git.hasRemote(repo, "origin"))
+    if (startCommit === undefined && (yield* git.hasRemote(repo, "origin")))
       yield* origin.fetch(repo, { reuseMs: WORKTREE_FETCH_REUSE_MS, afterFailure: "retry" })
-    const base = yield* newWorktreeBase(repo)
+    const base = startCommit ?? (yield* newWorktreeBase(repo))
     if (base === null) return yield* new NoDefaultBranch()
     yield* git.createWorktree(repo, { path, branch, base })
     yield* copyLocalFiles(repo, path)

@@ -9,6 +9,8 @@ export const builtInAgentTools = [
   "list_sessions",
   "read_session",
   "send_to_session",
+  "list_harnesses",
+  "create_session",
 ] as const
 
 // MCP tool names allow letters, digits, `_` and `-`, up to 64 characters; a method id has a dot.

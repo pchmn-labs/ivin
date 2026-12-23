@@ -33,6 +33,8 @@ import { pluginUninstall } from "./plugin-uninstall.ts"
 import { pluginUpdate } from "./plugin-update.ts"
 import { runMethod } from "./run.ts"
 import { sessionAnnotate } from "./session-annotate.ts"
+import { sessionCreate } from "./session-create.ts"
+import { sessionHarnesses } from "./session-harnesses.ts"
 import { sessionInspect } from "./session-inspect.ts"
 import { sessionList } from "./session-list.ts"
 import { sessionRead } from "./session-read.ts"
@@ -50,6 +52,8 @@ const commands: readonly Command[] = [
   sessionList,
   sessionRead,
   sessionSend,
+  sessionHarnesses,
+  sessionCreate,
   link,
   mcp,
   appCreate,

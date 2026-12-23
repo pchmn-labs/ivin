@@ -16,7 +16,7 @@ const offers = (offered: HarnessRunOptions, option: RunOption, value: string) =>
   offered[option].values.some((offer) => offer.value === value)
 
 // A value the harness no longer offers keeps its raw form.
-const nameOf = (offered: HarnessRunOptions, option: RunOption, value: string) =>
+export const nameOf = (offered: HarnessRunOptions, option: RunOption, value: string) =>
   offered[option].values.find((offer) => offer.value === value)?.name ?? value
 
 // The first default set, from the most specific; one the harness no longer offers gives way to the harness's own.
@@ -34,6 +34,22 @@ export const newSessionRunOptions = (
     effort: usableEffort(offered, model, pick("effort")),
     permissionMode: pick("permissionMode"),
   }
+}
+
+// The first requested value the harness does not offer, an effort the model does not take included.
+export const unofferedRequest = (
+  offered: HarnessRunOptions,
+  requested: Partial<RunOptions>,
+  { model }: Pick<RunOptions, "model">,
+): { readonly option: RunOption; readonly value: string } | null => {
+  for (const option of OPTIONS) {
+    const value = requested[option]
+    if (value === undefined) continue
+    const efforts = offered.model.values.find((offer) => offer.value === model)?.efforts
+    const taken = option !== "effort" || efforts === undefined || efforts.includes(value)
+    if (!offers(offered, option, value) || !taken) return { option, value }
+  }
+  return null
 }
 
 // Defaults set apart can pair a model with an effort it does not take: the closest lower one it takes.

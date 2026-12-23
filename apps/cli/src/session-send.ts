@@ -1,3 +1,4 @@
+import type { WorktreeFailure, WorktreeNotCreated } from "@ivin/contracts/session"
 import { Effect } from "effect"
 import { CommandFailed, type Command, type Input, UsageError } from "./command.ts"
 import { Server } from "./connection.ts"
@@ -14,8 +15,31 @@ export const sendArgumentsOf = (sessionId: string | undefined, text: string | un
   return { sessionId: sessionId.trim(), text }
 }
 
-const failed = (reason: string, message: string) =>
+export const failed = (reason: string, message: string) =>
   Effect.fail(new CommandFailed({ reason, message }))
+
+const worktreeFailures: Record<WorktreeFailure, string> = {
+  git: "git failed",
+  fetch_timed_out: "fetching origin took too long",
+  no_default_branch: "origin has no default branch to start from",
+  not_a_worktree: "the folder is no longer one of the project's worktrees",
+  not_a_project_folder: "the folder is no longer one of the workspace's project folders",
+}
+
+export const sendFailures = {
+  WorktreeNotCreated: ({ reason, folder, gitMessage }: WorktreeNotCreated) =>
+    failed(
+      "worktreeNotCreated",
+      `The session's worktree could not be created${folder === undefined ? "" : ` in ${folder}`}: ${gitMessage?.trim() ?? worktreeFailures[reason]}.`,
+    ),
+  WorkingFolderDeleted: () =>
+    failed(
+      "workingFolderDeleted",
+      "The session's working folder was deleted: the user must pick another one.",
+    ),
+  ProjectNotTrusted: () =>
+    failed("projectNotTrusted", "The user has not trusted the session's project yet."),
+}
 
 export const sendToSession = (sessionId: string, fromSessionId: string | undefined, text: string) =>
   Effect.gen(function* () {
@@ -33,15 +57,7 @@ export const sendToSession = (sessionId: string, fromSessionId: string | undefin
             "denied",
             "The user denied this message, so it was not sent. Do not send it again unless they ask.",
           ),
-        WorktreeNotCreated: () =>
-          failed("worktreeNotCreated", "The session's new worktree could not be created."),
-        WorkingFolderDeleted: () =>
-          failed(
-            "workingFolderDeleted",
-            "The session's working folder was deleted: the user must pick another one.",
-          ),
-        ProjectNotTrusted: () =>
-          failed("projectNotTrusted", "The user has not trusted the session's project yet."),
+        ...sendFailures,
         HarnessNotInstalled: () =>
           failed("harnessNotInstalled", "The session's agent is not installed."),
       }),

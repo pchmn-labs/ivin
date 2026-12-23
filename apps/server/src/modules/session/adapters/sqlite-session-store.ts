@@ -23,6 +23,7 @@ import { SessionStore } from "../usecases/session-store.ts"
 
 interface SessionRow {
   id: string
+  parent_session_id: string | null
   project_path: string
   working_folder: string
   in_worktree: number | null
@@ -88,6 +89,7 @@ const firstMessageFailureOf = (row: SessionRow, report: Report) => {
 
 const toSession = (row: SessionRow, report: Report): Session => ({
   id: row.id,
+  parentSessionId: row.parent_session_id,
   projectPath: row.project_path,
   workingFolder: row.working_folder,
   inWorktree:
@@ -118,7 +120,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   turn: row.turn,
 })
 
-const columns = `id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
+const columns = `id, parent_session_id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
   effort, permission_mode, relaunch_failure, first_message_failure, pending_messages, unread_messages, prompt_suggestion, status,
   waiting_for, background_tasks, status_changed_at, unseen, created_at, last_activity_at, archived_at, turn, EXISTS (
     SELECT 1 FROM transcript_events e WHERE e.session_id = sessions.id AND e.type = 'user_message'
@@ -147,11 +149,12 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
       insert: (session) =>
         Effect.sync(() => {
           db.prepare(
-            `INSERT INTO sessions (id, project_path, working_folder, in_worktree, branch, title, harness, model,
+            `INSERT INTO sessions (id, parent_session_id, project_path, working_folder, in_worktree, branch, title, harness, model,
                effort, permission_mode, status, status_changed_at, created_at, last_activity_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             session.id,
+            session.parentSessionId,
             session.projectPath,
             session.workingFolder,
             isWorkspaceFile(session.projectPath) ? Number(session.inWorktree) : null,
