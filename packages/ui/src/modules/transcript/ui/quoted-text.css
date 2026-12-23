@@ -1,0 +1,10 @@
+.iv-quote-marker {
+  max-width: min(100% - 2px, 420px);
+}
+
+.iv-quote-marker__text {
+  overflow: hidden;
+  white-space: nowrap;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}

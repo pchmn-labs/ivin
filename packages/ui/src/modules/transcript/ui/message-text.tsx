@@ -10,11 +10,13 @@ import { imageSrc, thumbnailSrc } from "../atoms/sent-images.ts"
 import { agentCommandTag } from "../rules/agent-command-tag.ts"
 import { isImageDeleted } from "../rules/image-deleted.ts"
 import { leadingAgentCommand } from "../rules/leading-agent-command.ts"
+import { useJumpToQuote } from "../hooks/use-jump-to-quote.ts"
 import { messageParts } from "../rules/message-parts.ts"
 import { AgentCommandPreview } from "./agent-command-preview.tsx"
 import { ImageMarker } from "./image-marker.tsx"
 import { ReferencedText } from "./text-reference.tsx"
 import { PastedMarker, PastedTile, useOpenPastedText } from "./pasted-text.tsx"
+import { QuoteMarker } from "./quoted-text.tsx"
 import { AttachedFileChip, AttachedFileMarker, useOpenAttachedFile } from "./attached-file.tsx"
 import { useOpenSessionImage } from "./message-images.tsx"
 import "./message-images.css"
@@ -30,6 +32,7 @@ export const MessageText = memo(function MessageText({
   const openPastedText = (pasted: string, index: number) =>
     openPaste(pasted, itemId === undefined ? undefined : { itemId, index })
   const openFile = useOpenAttachedFile(sessionId)
+  const jumpToQuote = useJumpToQuote(sessionId)
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const deletedIds = useAtomValue(deletedImageIdsAtom)
   const parts = messageParts(text, images)
@@ -71,6 +74,14 @@ export const MessageText = memo(function MessageText({
               />
             )
           }
+          if (part.type === "quote")
+            return (
+              <QuoteMarker
+                key={index}
+                quote={part.quote}
+                onOpen={() => void jumpToQuote(part.quote)}
+              />
+            )
           if (part.type === "file")
             return (
               <AttachedFileMarker

@@ -98,6 +98,7 @@ import type {
   DiscardFailure,
   Draft,
   DraftImage,
+  MessageQuote,
   EntryKind,
   FileListing,
   OutsideListing,
@@ -613,6 +614,7 @@ export type {
   DiscardFailure,
   Draft,
   DraftImage,
+  MessageQuote,
   EntryKind,
   FileListing,
   OutsideListing,
@@ -687,6 +689,7 @@ export const useAllSessionsActions = (sessions: ReadonlyArray<Session>) =>
 export const useRenameSession = (session: Session) => useHost().useRenameSession(session)
 export const useSessionLocation = (session: Session) => useHost().useSessionLocation(session)
 export const useDraft = (sessionId: string) => useHost().useDraft(sessionId)
+export const useQuoteInDraft = () => useHost().useQuoteInDraft()
 export const useSendMessage = (sessionId: string) => useHost().useSendMessage(sessionId)
 export const useFirstMessageFailure = (sessionId: string) =>
   useHost().useFirstMessageFailure(sessionId)

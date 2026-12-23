@@ -60,6 +60,7 @@ const cleaned = (text: string) =>
 export const plainText = (text: string) =>
   text
     .replace(/<pasted-text[^>]*>[\s\S]*?<\/pasted-text>/g, "[Pasted text]")
+    .replace(/<quoted-text[^>]*>[\s\S]*?<\/quoted-text>/g, "[Quote]")
     .split(ATTACHED_FILE)
     .map((piece, i) => (i % 2 === 1 ? `[${piece}]` : cleaned(piece)))
     .join("")

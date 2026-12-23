@@ -1,0 +1,14 @@
+{
+  "name": "@ivin/plugin-quotes",
+  "version": "0.0.0",
+  "private": true,
+  "peerDependencies": {
+    "@ivin/plugin-api": "^0"
+  },
+  "ivin": {
+    "id": "quotes",
+    "name": "Quotes",
+    "description": "Quotes a message, or a part of one, in the composer to answer it.",
+    "ui": "src/ui.tsx"
+  }
+}

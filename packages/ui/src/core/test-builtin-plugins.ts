@@ -33,6 +33,8 @@ import workItemsPackage from "../../../../plugins/work-items/package.json"
 import * as workItems from "../../../../plugins/work-items/src/ui.tsx"
 import questionsPackage from "../../../../plugins/questions/package.json"
 import * as questions from "../../../../plugins/questions/src/ui.tsx"
+import quotesPackage from "../../../../plugins/quotes/package.json"
+import * as quotes from "../../../../plugins/quotes/src/ui.tsx"
 import terminalPackage from "../../../../plugins/terminal/package.json"
 import * as terminal from "../../../../plugins/terminal/src/ui.tsx"
 import toolCallsPackage from "../../../../plugins/tool-calls/package.json"
@@ -86,6 +88,7 @@ export const builtinPlugins: ReadonlyArray<UiPluginEntry> = [
   },
   { manifest: pinsPackage.ivin, activate: pins.activate },
   { manifest: questionsPackage.ivin, activate: questions.activate },
+  { manifest: quotesPackage.ivin, activate: quotes.activate },
   { manifest: sessionsPackage.ivin, activate: sessions.activate },
   {
     manifest: { ...terminalPackage.ivin, views: builtinViews(terminalPackage.ivin.views) },

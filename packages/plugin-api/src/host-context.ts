@@ -185,6 +185,16 @@ export interface Draft {
   readonly images: ReadonlyArray<DraftImage>
 }
 
+// Text of the transcript the user quotes in a message.
+export interface MessageQuote {
+  readonly itemId: string
+  // Absent for a text no message holds alone, such as a tool call's output.
+  readonly role?: "user" | "assistant"
+  readonly text: string
+  // Offsets in the message's drawn text; absent for a whole message.
+  readonly range?: { readonly start: number; readonly end: number }
+}
+
 export interface SessionLocationLabel {
   readonly kind: "checkout" | "worktree" | "folder"
   readonly label: string
@@ -293,6 +303,9 @@ export interface UiHost {
   readonly useDraft: (
     sessionId: string,
   ) => readonly [Draft, (update: (current: Draft) => Draft) => void]
+  // Puts a quote in the session's draft on its own line, where the caret was last, and the caret
+  // below it. Its tile jumps back to the item, and lights `range` or the whole message.
+  readonly useQuoteInDraft: () => (sessionId: string, quote: MessageQuote) => void
   // Sends the draft's text and the images its markers name; the first message also starts the
   // session in the working folder picked in its status line. A send that fails puts its draft
   // back and sets `failure`, even when the session is not on screen; each send reports its own.

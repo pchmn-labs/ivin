@@ -1,4 +1,6 @@
-import { pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
+import { splitBlocks } from "@ivin/contracts/message-block"
+import { pastedBlock } from "@ivin/contracts/pasted-text"
+import { quotedBlock } from "@ivin/contracts/quoted-text"
 import type { ImageData } from "@ivin/contracts/transcript"
 import type { UserMessage } from "../../../shared/harness-provider.ts"
 
@@ -25,9 +27,9 @@ const contentOf = ({ text, images }: UserMessage) => {
   const placed = new Set<ImageData>()
   const blocks: unknown[] = []
   let pending = ""
-  for (const part of splitPastes(text)) {
-    if (part.type === "paste") {
-      pending += pastedBlock(part.text)
+  for (const part of splitBlocks(text)) {
+    if (part.type !== "text") {
+      pending += part.type === "paste" ? pastedBlock(part.text) : quotedBlock(part.quote)
       continue
     }
     let at = 0

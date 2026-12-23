@@ -1,6 +1,8 @@
 import type { Draft, DraftImage } from "@ivin/plugin-api/ui"
 import { imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
-import { pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
+import { splitBlocks } from "@ivin/contracts/message-block"
+import { pastedBlock } from "@ivin/contracts/pasted-text"
+import { type QuotedText, quotedBlock } from "@ivin/contracts/quoted-text"
 import {
   type AttachedFile,
   attachedFileBlock,
@@ -17,19 +19,19 @@ export const draftImages = (draft: Draft): ReadonlyArray<DraftImage> => {
 }
 
 export const draftPastes = (draft: Draft): ReadonlyArray<string> =>
-  splitPastes(draft.text).flatMap((part) => (part.type === "paste" ? [part.text] : []))
+  splitBlocks(draft.text).flatMap((part) => (part.type === "paste" ? [part.text] : []))
 
 export const draftFiles = (draft: Draft): ReadonlyArray<AttachedFile> =>
-  splitPastes(draft.text).flatMap((part) =>
-    part.type === "paste"
+  splitBlocks(draft.text).flatMap((part) =>
+    part.type !== "text"
       ? []
       : splitAttachedFiles(part.text).flatMap((piece) =>
           piece.type === "file" ? [piece.file] : [],
         ),
   )
 
-const withoutPastes = (text: string) =>
-  splitPastes(text)
+const withoutBlocks = (text: string) =>
+  splitBlocks(text)
     .map((part) => (part.type === "text" ? withoutAttachedFiles(part.text) : ""))
     .join("")
 
@@ -37,6 +39,12 @@ const withoutAttachedFiles = (text: string) =>
   splitAttachedFiles(text)
     .map((part) => (part.type === "text" ? part.text : ""))
     .join("")
+
+// On a line of its own, with an empty line below for the answer.
+export const withQuote = (draft: Draft, quote: QuotedText): Draft => {
+  const lead = draft.text === "" || draft.text.endsWith("\n") ? "" : "\n"
+  return { ...draft, text: `${draft.text}${lead}${quotedBlock(quote)}\n` }
+}
 
 export const nextImageNumber = (lastImageNumber: number, draft: Draft) =>
   Math.max(lastImageNumber, ...draft.images.map((image) => image.number)) + 1
@@ -62,25 +70,25 @@ export const withUnreadMessages = (
       renumbered.set(old, number)
       added.push({ ...image, number: number++ })
     }
-    const typed = withoutPastes(message.text)
+    const typed = withoutBlocks(message.text)
     const unmarked = message.images.flatMap(({ number: old }) =>
       renumbered.has(old) && !typed.includes(imageMarker(old)) ? [old] : [],
     )
-    const text = splitPastes(message.text)
-      .map((part) =>
-        part.type === "paste"
-          ? pastedBlock(part.text)
-          : splitAttachedFiles(part.text)
-              .map((piece) =>
-                piece.type === "file"
-                  ? attachedFileBlock(piece.file)
-                  : piece.text.replace(/\[Image #(\d+)\]/g, (marker, old: string) => {
-                      const next = renumbered.get(Number(old))
-                      return next === undefined ? "" : imageMarker(next)
-                    }),
-              )
-              .join(""),
-      )
+    const text = splitBlocks(message.text)
+      .map((part) => {
+        if (part.type === "paste") return pastedBlock(part.text)
+        if (part.type === "quote") return quotedBlock(part.quote)
+        return splitAttachedFiles(part.text)
+          .map((piece) =>
+            piece.type === "file"
+              ? attachedFileBlock(piece.file)
+              : piece.text.replace(/\[Image #(\d+)\]/g, (marker, old: string) => {
+                  const next = renumbered.get(Number(old))
+                  return next === undefined ? "" : imageMarker(next)
+                }),
+          )
+          .join("")
+      })
       .join("")
     return [text, ...unmarked.map((old) => imageMarker(renumbered.get(old)!))]
       .filter((part) => part !== "")

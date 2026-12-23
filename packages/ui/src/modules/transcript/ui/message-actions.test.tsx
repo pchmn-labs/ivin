@@ -16,7 +16,9 @@ import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { notificationManager } from "../../../core/components/notification/notification-manager.ts"
 
 // The pins plugin adds its own actions, which these tests of the host's menus leave out.
-const hostPlugins = builtinPlugins.filter((plugin) => plugin.manifest.id !== "pins")
+const hostPlugins = builtinPlugins.filter(
+  ({ manifest }) => manifest.id !== "pins" && manifest.id !== "quotes",
+)
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
 import { message, toolCall, userMessage } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"

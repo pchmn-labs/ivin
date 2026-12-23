@@ -1,6 +1,13 @@
 import { expect, test } from "vitest"
 import type { Draft, DraftImage } from "@ivin/plugin-api/ui"
-import { bytesToBase64, draftImages, nextImageNumber, withUnreadMessages } from "./draft.ts"
+import {
+  bytesToBase64,
+  draftImages,
+  nextImageNumber,
+  withQuote,
+  withUnreadMessages,
+} from "./draft.ts"
+import { quotedBlock } from "@ivin/contracts/quoted-text"
 
 const fetched = (number: number, id: string) => ({ number, image: { ...image(number), id } })
 
@@ -67,4 +74,14 @@ test("an attached file's path is kept as it is when its unread message's images 
 test("bytes become base64", () => {
   expect(bytesToBase64(new Uint8Array([104, 105]))).toBe("aGk=")
   expect(bytesToBase64(new Uint8Array(100_000)).length).toBe(133_336)
+})
+
+test("a quote joins the draft on its own line, and an unread message keeps it", () => {
+  const quote = { text: "see [Image #3]", itemId: "m1", role: "user" } as const
+  const draft = withQuote({ text: "first", images: [] }, quote)
+  expect(draft.text).toBe(`first\n${quotedBlock(quote)}\n`)
+  const restored = withUnreadMessages({ text: "", images: [] }, 5, [
+    { text: draft.text, images: [fetched(3, "a")] },
+  ])
+  expect(restored.text).toContain(quotedBlock(quote))
 })

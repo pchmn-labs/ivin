@@ -2,6 +2,7 @@ import type { ImageRef } from "@ivin/contracts/transcript"
 import { expect, test } from "vitest"
 import { copiedHtml, copiedText, imageMarker, messageParts } from "./message-parts.ts"
 import { pastedBlock } from "@ivin/contracts/pasted-text"
+import { quotedBlock } from "@ivin/contracts/quoted-text"
 
 const shot: ImageRef = { id: "a", number: 3, mediaType: "image/png" }
 
@@ -38,6 +39,11 @@ test("a pasted text is one part, and an image marker inside it stays text", () =
 test("the copied text keeps what the user wrote and its pasted text, without the image markers", () => {
   const text = `see [Image #3] this ${pastedBlock("raw\nlines")} done\n`
   expect(copiedText(text, [shot])).toBe("see  this raw\nlines done")
+})
+
+test("a quote is copied as quoted lines", () => {
+  const quote = quotedBlock({ text: "one\ntwo", itemId: "m1", role: "assistant" })
+  expect(copiedText(`${quote}\nwhy?`, [])).toBe("> one\n> two\nwhy?")
 })
 
 test("a marker with no image is copied as the text it is", () => {

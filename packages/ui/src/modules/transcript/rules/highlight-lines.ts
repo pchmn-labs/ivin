@@ -16,13 +16,16 @@ interface Rect {
 
 export const LINE_BOX_HEIGHT = 18
 
+const withoutSpaces = (text: string) => text.replace(/\s+/g, "")
+
 // The range's offsets when its text is still there, else the nearest place its text is; null once it is gone.
 export const locateRange = (
   text: string,
   range: TextRange,
 ): { readonly start: number; readonly end: number } | null => {
   if (range.text === "") return null
-  if (text.slice(range.start, range.end) === range.text)
+  // A quote's text has line breaks between blocks that the drawn text lacks.
+  if (withoutSpaces(text.slice(range.start, range.end)) === withoutSpaces(range.text))
     return { start: range.start, end: range.end }
   let best: number | null = null
   for (let at = text.indexOf(range.text); at !== -1; at = text.indexOf(range.text, at + 1))
