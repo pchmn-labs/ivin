@@ -17,7 +17,7 @@ const states = (themes: ReadonlyArray<UserTheme>) =>
     theme._tag === "valid" ? theme.theme.name : theme.problems[0]!.reason,
   ])
 
-test("theme.watch gives the themes of the folder, then again when one is added, edited or deleted", async () => {
+test("theme.watch gives the themes of the folder, then again when one is added, edited or deleted, even in a folder created again", async () => {
   const home = mkdtempSync(join(tmpdir(), "ivin-home-"))
   const folder = join(home, "themes")
   const write = (id: string, text: string) => writeFileSync(join(folder, `${id}.json`), text)
@@ -43,6 +43,14 @@ test("theme.watch gives the themes of the folder, then again when one is added, 
       all.push(yield* next)
       rmSync(join(folder, "mine.json"))
       all.push(yield* next)
+      rmSync(folder, { recursive: true })
+      all.push(yield* next)
+      mkdirSync(folder)
+      yield* Effect.sleep("300 millis")
+      write("mine", theme("Again"))
+      all.push(yield* next)
+      write("mine", theme("Edited again"))
+      all.push(yield* next)
       return all
     }).pipe(
       Effect.provide(serverLayer().pipe(Layer.provide(layerFsThemeFiles(home)))),
@@ -59,5 +67,8 @@ test("theme.watch gives the themes of the folder, then again when one is added, 
     [...others, ["mine", "Edited"]],
     [...others, ["mine", "notJson"]],
     others,
+    [],
+    [["mine", "Again"]],
+    [["mine", "Edited again"]],
   ])
 })

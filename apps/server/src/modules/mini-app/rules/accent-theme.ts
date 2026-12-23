@@ -2,7 +2,8 @@ import type { MiniAppAccent, MiniAppTheme } from "@ivin/contracts/mini-app"
 import { hueOf, shiftNeutrals } from "./hue-shift.ts"
 
 // A theme's accent may be the same colour as one of these, which must not follow it.
-const NOT_THE_ACCENT = /^--iv-(project|syntax|git|diff|terminal)-/
+const NOT_THE_ACCENT =
+  /^--iv-((project|syntax|git|diff|terminal)-|attention|danger|status-(waiting|failed)$)/
 
 // The theme with the hue in place of the window's accent, and its tinted neutrals moved to the hue.
 // The tokens are computed, so every token derived from the accent holds its value as text.

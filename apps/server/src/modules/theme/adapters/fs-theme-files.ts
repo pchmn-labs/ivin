@@ -1,5 +1,5 @@
 import { Effect, Layer, Queue, Stream } from "effect"
-import { watch } from "node:fs"
+import { existsSync, type FSWatcher, watch } from "node:fs"
 import { mkdir, readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ThemeFiles, type ThemeFileText } from "../usecases/theme-files.ts"
@@ -29,22 +29,46 @@ export const layerFsThemeFiles = (ivinHome: string) => {
   return Layer.succeed(ThemeFiles)({
     contents: Stream.callback<void>((queue) =>
       Effect.gen(function* () {
-        const watcher = yield* Effect.acquireRelease(
+        const changed = () => Queue.offerUnsafe(queue, undefined)
+        const warn = (error: unknown) =>
+          Effect.runFork(Effect.logWarning(`could not watch ${folder}`, error))
+        // Without a listener, losing the folder would crash the server.
+        const watched = (path: string, onEvent: (name: string | null) => void) =>
+          watch(path, (_event, name) => onEvent(name)).on("error", warn)
+        let themes: FSWatcher | null = null
+        const watchFolder = () => {
+          themes?.close()
+          themes = existsSync(folder) ? watched(folder, changed) : null
+        }
+        yield* Effect.acquireRelease(
           Effect.tryPromise(async () => {
             await mkdir(folder, { recursive: true, mode: 0o700 })
-            return watch(folder, () => Queue.offerUnsafe(queue, undefined))
+            watchFolder()
+            // A folder deleted then created again is another one, which the first watcher does not see.
+            return watched(ivinHome, (name) => {
+              if (name !== "themes") return
+              try {
+                watchFolder()
+              } catch (error) {
+                warn(error)
+              }
+              changed()
+            })
           }).pipe(
             Effect.catch((error) =>
-              Effect.as(Effect.logWarning(`could not watch ${folder}`, error), null),
+              Effect.as(
+                Effect.sync(() => warn(error)),
+                null,
+              ),
             ),
           ),
-          (watcher) => Effect.sync(() => watcher?.close()),
+          (home) =>
+            Effect.sync(() => {
+              home?.close()
+              themes?.close()
+            }),
         )
-        // Without a listener, losing the folder would crash the server.
-        watcher?.on("error", (error) =>
-          Effect.runFork(Effect.logWarning(`stopped watching ${folder}`, error)),
-        )
-        Queue.offerUnsafe(queue, undefined)
+        changed()
       }),
     ).pipe(
       Stream.debounce("50 millis"),

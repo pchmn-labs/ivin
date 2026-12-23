@@ -43,8 +43,10 @@ test("without an accent the theme is the window's", () => {
   expect(themeWithAccent(theme, null)).toBe(theme)
 })
 
-test("a hue, a syntax colour or a diff colour equal to the theme's accent keeps its colour", () => {
+test("a signal, a hue, a syntax colour or a diff colour equal to the theme's accent keeps its colour", () => {
   const own = {
+    "--iv-attention": "#2f6a3c",
+    "--iv-status-waiting": "#2f6a3c",
     "--iv-project-hue-3": "#2f6a3c",
     "--iv-syntax-keyword": "#2f6a3c",
     "--iv-diff-added-hue": "#2f6a3c",
