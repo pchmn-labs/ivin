@@ -22,6 +22,8 @@
   height: var(--iv-tab-height);
   border-radius: var(--iv-radius-tab);
   color: var(--iv-text-muted);
+  /* A Shift + click would select the text up to the tab. */
+  user-select: none;
   transition:
     background-color var(--iv-duration-fast) ease-out,
     color var(--iv-duration-fast) ease-out;
@@ -37,6 +39,11 @@
 
 .iv-tab[data-look="bar"][data-selected] {
   background: color-mix(in srgb, var(--iv-accent) 12%, var(--iv-bg-raised));
+}
+
+.iv-tab[data-in-selection]:not([data-selected]) {
+  background: var(--iv-bg-active);
+  color: var(--iv-text);
 }
 
 .iv-tab[data-look="row"][data-selected] {
@@ -202,7 +209,7 @@
     color: var(--iv-text);
   }
 
-  .iv-tab:not([data-selected]):hover {
+  .iv-tab:not([data-selected], [data-in-selection]):hover {
     background: var(--iv-bg-hover);
   }
 

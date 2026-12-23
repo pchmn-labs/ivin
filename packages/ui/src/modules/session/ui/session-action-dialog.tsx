@@ -24,8 +24,11 @@ export function SessionActionDialog() {
     if (pending.action === "closeProject") closeProject(pending.project.path)
     else if (pending.action === "archiveAll" || pending.action === "deleteAll") {
       const run = pending.action === "archiveAll" ? archive : remove
+      const { onSettled } = pending
       for (const { session } of pending.sessions)
-        void run({ projectPath: session.projectPath, sessionId: session.id })
+        void run({ projectPath: session.projectPath, sessionId: session.id }).then(() =>
+          onSettled?.(session),
+        )
     } else {
       const target = { projectPath: pending.session.projectPath, sessionId: pending.session.id }
       const run = pending.action === "archive" ? archive : remove

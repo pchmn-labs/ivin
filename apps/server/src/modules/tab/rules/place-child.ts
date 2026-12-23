@@ -23,12 +23,12 @@ export const placeChild = (
   const grouped =
     newGroupId === null || groupOfKey(bar.groups, parentId) !== undefined
       ? bar
-      : withNewGroup(bar, parentId, { id: newGroupId, name: parentTitle })
+      : withNewGroup(bar, [parentId], { id: newGroupId, name: parentTitle })
   const group = groupOfKey(grouped.groups, parentId)
   const near =
     group === undefined ? descendants : new Set(group.keys.filter((key) => descendants.has(key)))
   const keys = insertAfterFamily(grouped.keys, childId, parentId, near)
   return group === undefined
     ? gatherGroups({ ...grouped, keys })
-    : putInGroup(grouped, childId, group.id, keys)
+    : putInGroup(grouped, [childId], group.id, keys)
 }

@@ -6,10 +6,14 @@ export type ActionOnAll = "archiveAll" | "deleteAll"
 
 interface ConfirmationOfAll<Action extends ActionOnAll> {
   readonly action: Action
+  // Whether they are the project's closed sessions, or ones selected in the tab bar.
+  readonly closed: boolean
   readonly sessions: ReadonlyArray<{
     readonly session: Session
     readonly unsaved: ReadonlyArray<string>
   }>
+  // Called for each session once the confirmed action has run on it.
+  readonly onSettled?: (session: Session) => void
 }
 
 export type Confirmation =
@@ -88,8 +92,7 @@ const fileList = (
   files.length === 0 ? [] : [{ label, items: files, files: true }]
 
 const allText = (
-  action: ActionOnAll,
-  sessions: ReadonlyArray<{ readonly session: Session }>,
+  { action, closed, sessions }: ConfirmationOfAll<ActionOnAll>,
   files: ReadonlyArray<string>,
 ): ConfirmationText => {
   const one = sessions.length === 1
@@ -112,7 +115,7 @@ const allText = (
     ...fileList(files, "The unsaved edits to these files are lost:"),
   ]
   const edits = files.length > 0
-  const count = `${sessions.length} closed session${one ? "" : "s"}`
+  const count = `${sessions.length} ${closed ? "closed " : ""}session${one ? "" : "s"}`
   if (action === "deleteAll") {
     return {
       title: `Delete ${count}?`,
@@ -139,7 +142,7 @@ export const confirmationText = (confirmation: Confirmation): ConfirmationText =
   const files = unsavedNames(confirmation)
   const edits = files.length > 0
   if (confirmation.action === "archiveAll" || confirmation.action === "deleteAll")
-    return allText(confirmation.action, confirmation.sessions, files)
+    return allText(confirmation, files)
   if (confirmation.action === "closeProject") {
     return {
       title: `Close “${confirmation.project.name}”?`,

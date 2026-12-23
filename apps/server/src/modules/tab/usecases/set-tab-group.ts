@@ -6,17 +6,19 @@ import { TabStore } from "./tab-store.ts"
 
 export const setTabGroup = (
   projectPath: string,
-  key: string,
+  keys: readonly string[],
   groupId: string | null,
-  keys?: readonly string[],
+  order?: readonly string[],
 ) =>
   Effect.gen(function* () {
     const store = yield* TabStore
     const bar = yield* store.barOf(projectPath)
-    const order = keys === undefined ? undefined : reorder(bar.keys, keys)
-    yield* store.setBar(projectPath, putInGroup(bar, key, groupId, order))
-    const tab = yield* store.find(key)
-    if (tab !== null && groupId === null && groupOfKey(bar.groups, key) !== undefined)
-      yield* store.markUngrouped([key])
+    const wholeOrder = order === undefined ? undefined : reorder(bar.keys, order)
+    yield* store.setBar(projectPath, putInGroup(bar, keys, groupId, wholeOrder))
+    if (groupId === null) {
+      const takenOut = keys.filter((key) => groupOfKey(bar.groups, key) !== undefined)
+      const tabs = yield* Effect.forEach(takenOut, store.find)
+      yield* store.markUngrouped(tabs.flatMap((tab) => (tab === null ? [] : [tab.sessionId])))
+    }
     return yield* listTabs(projectPath)
   })

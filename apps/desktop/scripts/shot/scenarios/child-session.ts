@@ -78,6 +78,14 @@ const run = async (shot: Shot) => {
   await name.click()
   await window.locator('[data-testid="tab"][data-icon-only]').first().waitFor()
   await shoot("group-folded")
+  // Several tabs selected together, and the menu that acts on all of them.
+  await name.click()
+  const tabs = window.locator('[data-testid="tab"][data-look="bar"]')
+  await tabs.nth(1).click({ modifiers: ["Shift"] })
+  await window.locator("[data-in-selection]").nth(1).waitFor()
+  await tabs.nth(1).click({ button: "right" })
+  await window.getByRole("menuitem", { name: /^New group with \d+ tabs$/ }).waitFor()
+  await shoot("tabs-selected")
 }
 
 export const childSession: Scenario = { name: "child-session", run }

@@ -1,6 +1,7 @@
-import type { PointerEvent, ReactNode } from "react"
+import type { MouseEvent, PointerEvent, ReactNode } from "react"
 import { hostComponent } from "./define-component.ts"
 import type { Tab, TabGroup } from "../types.ts"
+import type { MenuItem } from "./controls.ts"
 import type { UsageReport } from "../usage-report.ts"
 import type { TabGroupReorder } from "./frame.ts"
 
@@ -52,6 +53,19 @@ export interface TabsReorderOptions {
 export interface TabsReorder {
   readonly tab: (tab: Tab) => ReorderItem
   readonly group: (group: TabGroup) => TabGroupReorder
+}
+
+export type TabClick = Pick<MouseEvent, "shiftKey" | "metaKey" | "ctrlKey">
+
+export interface TabSelection {
+  // In tab bar order, the tab on screen among them; empty unless several tabs are selected together.
+  readonly tabs: ReadonlyArray<Tab>
+  // For a click on a tab. With Shift it selects those of `drawn` from the tab on screen to this one, with ⌘ (Ctrl
+  // elsewhere than macOS) it adds the tab or takes it out; false for a plain click, which ends the selection.
+  readonly click: (tab: Tab, event: TabClick, drawn: ReadonlyArray<Tab>) => boolean
+  readonly end: () => void
+  // The items that act on all of them; a group they create is named in the Sessions list.
+  readonly menu: ReadonlyArray<MenuItem>
 }
 
 export interface StackProps {

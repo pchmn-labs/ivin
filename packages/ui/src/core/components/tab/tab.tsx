@@ -5,6 +5,7 @@ import {
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type Ref,
 } from "react"
@@ -15,12 +16,14 @@ type DataAttributes = { readonly [key: `data-${string}`]: string | undefined }
 
 // The rest goes on the tab's frame, which a context menu or a card trigger wraps.
 export interface TabProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, "title" | "className">, DataAttributes {
+  extends Omit<HTMLAttributes<HTMLDivElement>, "title" | "className" | "onSelect">, DataAttributes {
   readonly ref?: Ref<HTMLDivElement>
   // `bar`: the project's tab bar, whose tabs share its width; `row`: a row of view tabs.
   readonly look: "bar" | "row"
   readonly selected: boolean
   readonly focusable?: boolean
+  // One of several tabs selected together, on screen or not.
+  readonly inSelection?: boolean
   readonly icon: ReactNode
   // The icon's own accessible label, such as a session's status, joins the tab's name.
   readonly labelledIcon?: boolean
@@ -35,7 +38,7 @@ export interface TabProps
   // The icon stands for the tab: the title is for screen readers, and only a middle click closes it.
   readonly iconOnly?: boolean
   readonly className?: string
-  readonly onSelect: () => void
+  readonly onSelect: (event: ReactMouseEvent) => void
   readonly onDoubleClick?: (() => void) | undefined
   // With none, the tab has no close button and a middle click does nothing.
   readonly close?: { readonly label: string; readonly onClose: () => void }
@@ -46,6 +49,7 @@ export function Tab({
   look,
   selected,
   focusable = selected,
+  inSelection = false,
   icon,
   labelledIcon = false,
   title,
@@ -85,6 +89,7 @@ export function Tab({
       role="presentation"
       data-look={look}
       data-selected={selected || undefined}
+      data-in-selection={inSelection || undefined}
       data-closable={close === undefined || iconOnly ? undefined : ""}
       data-unsaved={unsaved || undefined}
       data-icon-only={iconOnly || undefined}
@@ -165,7 +170,10 @@ const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
   if (current < 0 || next === undefined || target === current) return
   event.preventDefault()
   next.focus()
-  next.click()
+  // With Shift held, a tab of the tab bar extends the selection instead of opening.
+  next.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: event.shiftKey }),
+  )
 }
 
 export function TabList({

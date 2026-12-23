@@ -10,6 +10,7 @@ import {
   Slot,
   Stack,
   TabGroup,
+  Text,
   TextField,
   defineUi,
   keyOfTab,
@@ -24,6 +25,7 @@ import {
   useSessions,
   useTabGroupMenu,
   useTabGroups,
+  useTabSelection,
   useTabs,
   useTabsReorder,
   useSessionListStatus,
@@ -32,6 +34,7 @@ import {
   type Session,
   type SessionTab,
   type Tab,
+  type TabSelection,
 } from "@ivin/plugin-api/ui"
 import { openSessionTabs } from "./rules/open-session-tabs.ts"
 
@@ -40,17 +43,22 @@ function SessionRow({
   tab,
   selected,
   reorder,
+  selection,
+  drawn,
 }: {
   session: Session
   tab: SessionTab
   selected: boolean
   reorder: ReorderItem
+  selection: TabSelection
+  drawn: ReadonlyArray<Tab>
 }) {
   const openTab = useOpenTab()
   const { rename, failure: renameFailure } = useRenameSession(session)
   const [draft, setDraft] = useState<string | null>(null)
   const actions = useSessionActions(session)
   const groupItems = useTabGroupMenu(tab)
+  const inSelection = selection.tabs.some((each) => keyOfTab(each) === keyOfTab(tab))
 
   const menu: ReadonlyArray<MenuItem> = [
     { label: "Rename", onSelect: () => setDraft(session.title) },
@@ -91,39 +99,48 @@ function SessionRow({
 
   return (
     <Stack as="li" reorder={reorder}>
-      <SessionCardTrigger session={session} place="row">
-        <ListRow
-          data-testid="session-item"
-          selected={selected}
-          attention={session.status === "waiting"}
-          aria-current={selected}
-          onSelect={() => openTab(session.id)}
-          leading={
-            <span data-testid="session-status">
-              <SessionMark
-                status={session.status}
-                waitingFor={session.waitingFor}
-                harness={session.harness}
-                projectPath={session.projectPath}
-                sessionId={session.id}
-                unseen={session.unseen}
-                tasks={session.backgroundTasks}
+      <div onContextMenu={() => !inSelection && selection.end()}>
+        <SessionCardTrigger session={session} place="row">
+          <ListRow
+            data-testid="session-item"
+            selected={selected || inSelection}
+            attention={session.status === "waiting"}
+            aria-current={selected}
+            onSelect={(event) => {
+              if (!selection.click(tab, event, drawn)) openTab(session.id)
+            }}
+            leading={
+              <span data-testid="session-status">
+                <SessionMark
+                  status={session.status}
+                  waitingFor={session.waitingFor}
+                  harness={session.harness}
+                  projectPath={session.projectPath}
+                  sessionId={session.id}
+                  unseen={session.unseen}
+                  tasks={session.backgroundTasks}
+                />
+              </span>
+            }
+            title={
+              <>
+                <span data-testid="session-title">{session.title}</span>
+                {inSelection && <Text visuallyHidden>, selected together with other tabs</Text>}
+              </>
+            }
+            subtitleMeta={<Slot slot="session.badge" props={{ session }} />}
+            actions={
+              <Menu
+                align="end"
+                trigger={<IconButton icon="ellipsis" label="Session actions" size="sm" />}
+                items={menu}
               />
-            </span>
-          }
-          title={<span data-testid="session-title">{session.title}</span>}
-          subtitleMeta={<Slot slot="session.badge" props={{ session }} />}
-          actions={
-            <Menu
-              align="end"
-              trigger={<IconButton icon="ellipsis" label="Session actions" size="sm" />}
-              items={menu}
-            />
-          }
-          contextMenu={menu}
-          {...(below && { below })}
-        />
-      </SessionCardTrigger>
+            }
+            contextMenu={inSelection ? selection.menu : menu}
+            {...(below && { below })}
+          />
+        </SessionCardTrigger>
+      </div>
     </Stack>
   )
 }
@@ -141,6 +158,11 @@ function SessionsPanel() {
   const runCommand = useRunCommand()
   const goToHint = useKeyHint("Go to session", "session.goTo")
   const reorder = useTabsReorder({ axis: "y", tabs: openTabs, foldedTabs: false })
+  const selection = useTabSelection()
+  const drawn = segments.flatMap((segment) => {
+    if ("tab" in segment) return [segment.tab]
+    return segment.group.folded ? [] : segment.tabs
+  })
   const drawRow = (tab: Tab) => {
     const row = open.find((each) => each.tab === tab)
     return row === undefined ? null : (
@@ -149,6 +171,8 @@ function SessionsPanel() {
         {...row}
         selected={row.session.id === selectedSessionId}
         reorder={reorder.tab(tab)}
+        selection={selection}
+        drawn={drawn}
       />
     )
   }

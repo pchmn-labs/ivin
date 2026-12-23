@@ -37,6 +37,7 @@ import type {
   DragReorderOptions,
   TabsReorder,
   TabsReorderOptions,
+  TabSelection,
   ErrorMessageProps,
   ReorderItem,
   ReorderPlacement,
@@ -264,6 +265,8 @@ export interface UiHost {
   readonly useTabsReorder: (options: TabsReorderOptions) => TabsReorder
   // The items of a tab's menu that put it in a group or take it out; a group they create is named in the Sessions list.
   readonly useTabGroupMenu: (tab: Tab) => ReadonlyArray<MenuItem>
+  // The selected project's tabs selected together, the same in the tab bar and the Sessions list.
+  readonly useTabSelection: () => TabSelection
   // Reorders a list by dragging its items along one axis, as the tab bar does.
   readonly useDragReorder: (options: DragReorderOptions) => {
     readonly item: (key: string) => ReorderItem

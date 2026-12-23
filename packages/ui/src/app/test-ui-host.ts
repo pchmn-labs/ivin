@@ -24,6 +24,7 @@ export const testUiHost: UiHost = {
     return { tab: () => item, group: () => ({ frame: item, name: item }) }
   },
   useTabGroupMenu: () => [],
+  useTabSelection: () => ({ tabs: [], click: () => false, end: () => {}, menu: [] }),
   useDragReorder,
   usePendingApproval: () => undefined,
   usePendingQuestion: () => undefined,
