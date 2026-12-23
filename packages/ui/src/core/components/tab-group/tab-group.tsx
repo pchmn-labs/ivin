@@ -87,6 +87,7 @@ export function TabGroupHeading({
       {...frame}
       className="iv-tab-group__heading"
       data-testid="tab-group-heading"
+      data-folded={folded || undefined}
       data-selected={selected || undefined}
     >
       {field ?? (
