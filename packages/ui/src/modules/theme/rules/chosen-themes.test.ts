@@ -20,6 +20,7 @@ test("each list has the themes with that variant, and tells two themes of one na
   const user = [onlyDark, broken]
   expect(themeChoices("dark", user)).toEqual([
     { value: "forest", label: "Forest" },
+    { value: "graphite", label: "Graphite" },
     { value: "gruvbox", label: "Gruvbox (gruvbox)" },
     { value: "catppuccin", label: "Catppuccin" },
     { value: "ayu", label: "Ayu" },
@@ -28,6 +29,7 @@ test("each list has the themes with that variant, and tells two themes of one na
   ])
   expect(themeChoices("light", user).map(({ value }) => value)).toEqual([
     "forest",
+    "graphite",
     "gruvbox",
     "catppuccin",
     "ayu",

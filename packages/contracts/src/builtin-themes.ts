@@ -3,7 +3,7 @@ import { type BUILTIN_THEME_IDS, type ThemeFile } from "./theme.ts"
 export type BuiltinThemeId = (typeof BUILTIN_THEME_IDS)[number]
 
 // The window draws forest from the values of tokens.css in @ivin/kit, which these repeat.
-// Terracotta is ivin's own. The others' palettes are credited in NOTICE; some of their colours are moved toward black or white to be readable.
+// Graphite and Terracotta are ivin's own. The others' palettes are credited in NOTICE; some of their colours are moved toward black or white to be readable.
 export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
   forest: {
     formatVersion: 1,
@@ -62,6 +62,75 @@ export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
       diff: {
         added: "#2f9a4c",
         deleted: "#d1453b",
+      },
+    },
+  },
+  graphite: {
+    formatVersion: 1,
+    name: "Graphite",
+    dark: {
+      background: "#1f1f1f",
+      backgroundSubtle: "#181818",
+      backgroundCard: "#181818",
+      backgroundRaised: "#303030",
+      backgroundWindow: "#0f0f0f",
+      text: "#efefef",
+      textProse: "#dcdcdc",
+      textMuted: "#b0b0b0",
+      textFaint: "#9b9b9b",
+      accent: "#d6d6d6",
+      attention: "#e5b454",
+      danger: "#f47c74",
+      hues: {
+        green: "#8cc48c",
+        blue: "#88b7fd",
+        yellow: "#e0bd6a",
+        purple: "#c39af5",
+        orange: "#e39a72",
+        teal: "#7cc4bd",
+      },
+      diff: { added: "#3f8f4a", deleted: "#c93f3f" },
+      syntax: {
+        keyword: "#c08af2",
+        string: "#8cc48c",
+        comment: "#929292",
+        number: "#e39a72",
+        type: "#e0bd6a",
+        function: "#88b7fd",
+        tag: "#88b7fd",
+        property: "#d4d4d4",
+      },
+    },
+    light: {
+      background: "#fcfcfc",
+      backgroundSubtle: "#f4f4f4",
+      backgroundCard: "#f0f0f0",
+      backgroundRaised: "#ffffff",
+      backgroundWindow: "#dedede",
+      text: "#1f1f1f",
+      textMuted: "#525252",
+      textFaint: "#666666",
+      accent: "#404040",
+      attention: "#8a5c00",
+      danger: "#bf3030",
+      hues: {
+        green: "#2f7539",
+        blue: "#2f62c4",
+        yellow: "#8a5c00",
+        purple: "#7d45bd",
+        orange: "#a3501f",
+        teal: "#1f7069",
+      },
+      diff: { added: "#4fa65a", deleted: "#dc5a55" },
+      syntax: {
+        keyword: "#7d45bd",
+        string: "#2f7539",
+        comment: "#6a6a6a",
+        number: "#a3501f",
+        type: "#8a5c00",
+        function: "#2f62c4",
+        tag: "#2f62c4",
+        property: "#383838",
       },
     },
   },
