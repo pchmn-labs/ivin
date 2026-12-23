@@ -605,7 +605,7 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Think with titles/, demoThoughtHeadingsTurn],
   [/^Work through the to-dos/, demoTodoRunningTurn],
   [/^Leave two to-dos/, demoTodoLeftTurn],
-  [/^\/usage$/, demoAntigravityUsageTurn],
+  [/^\/usage\s*$/, demoAntigravityUsageTurn],
 ]
 
 export const demoShotTurnFor = (text: string): number | undefined => {

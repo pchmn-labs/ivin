@@ -1,10 +1,13 @@
-import { sendMessage } from "../../../e2e/session-helpers.ts"
 import { type Scenario, type Shot, openProject } from "../app.ts"
 
 const run = async (shot: Shot) => {
   const { window, shoot } = shot
   await openProject(shot)
-  await sendMessage(window, "/usage")
+  const box = window.getByRole("textbox", { name: "Message" })
+  await box.fill("/usage")
+  await window.getByRole("option", { name: /^\/usage/ }).click()
+  // The pick adds a space and sends nothing.
+  await box.press("Enter")
   await window.getByTestId("usage-report").waitFor()
   await shoot("antigravity")
   await window.evaluate(() => document.documentElement.setAttribute("data-theme", "forest-dark"))
