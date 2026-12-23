@@ -13,6 +13,7 @@ export interface SentMessage {
   readonly text: string
   readonly images?: ReadonlyArray<ImageData> | undefined
   readonly workingFolder?: WorkingFolderChoice | undefined
+  readonly tellParent?: boolean | undefined
 }
 
 interface SessionMessageContext {
@@ -42,6 +43,7 @@ export const makeSessionMessageHandlers = ({
       readonly text: string
       readonly images?: ReadonlyArray<ImageData> | undefined
       readonly workingFolder?: WorkingFolderChoice | undefined
+      readonly tellParent?: boolean | undefined
     }) =>
       Effect.flatMap(
         Effect.promise(async () => {

@@ -3,7 +3,7 @@
 What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `tab` module. The design shared by every module is in [the architecture](README.md).
 
 - A tab stores its project and position, so a single bar for all projects can later be a view over the same rows.
-- A child session's tab opens right after its parent's tab and the tabs of the parent's descendants next to it, without being selected.
+- A child session's tab opens right after its parent's tab and the tabs of the parent's descendants next to it, without being selected; the window then selects one the user created.
 - A view never opens out of sight: opening one outside any session first closes the settings page and any `window` view shown, after their close confirmation.
 - Sub-views, and views in the sheet or a dialog, belong to the session's working folder: they close when the session moves to another one. The server drops stored sub-views of another folder whatever moved the session, and the UI keys them by session and working folder.
 - An equal view already open in any placement is selected where it is. "Move to" is not a close, so it never asks the view's close confirmation. A move of the session the agent makes cannot ask either.

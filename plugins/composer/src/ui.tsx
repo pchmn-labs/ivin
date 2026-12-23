@@ -3,6 +3,7 @@ import {
   ActionSheet,
   Block,
   Button,
+  Checkbox,
   ComposerFrame,
   ErrorMessage,
   IconButton,
@@ -22,6 +23,7 @@ import {
   useKeyHint,
   useOfferedRunOptions,
   useSendMessage,
+  useTellParent,
   useFirstMessageFailure,
   useRecallMessage,
   useSendNow,
@@ -101,6 +103,32 @@ function PendingSheet({ session }: { session: Session }) {
   )
 }
 
+function ChildSheet({
+  parentId,
+  tellParent,
+  setTellParent,
+}: NonNullable<ReturnType<typeof useTellParent>>) {
+  const parent = useSession(parentId)
+  return (
+    <ActionSheet
+      icon="chats"
+      title={parent === undefined ? "Child session" : `Child session of “${parent.title}”`}
+      {...(parent === undefined && {
+        note: "Its parent session was archived or deleted, so it is not told when this one is done.",
+      })}
+      data-testid="composer-child"
+    >
+      {parent !== undefined && (
+        <Checkbox
+          label="Tell the parent session when done"
+          checked={tellParent}
+          onChange={setTellParent}
+        />
+      )}
+    </ActionSheet>
+  )
+}
+
 function Composer({ sessionId }: { sessionId: string }) {
   const [draft, setDraft] = useDraft(sessionId)
   const text = draft.text
@@ -108,6 +136,7 @@ function Composer({ sessionId }: { sessionId: string }) {
   const [refusal, setRefusal] = useState<string | null>(null)
   const { send, failure } = useSendMessage(sessionId)
   useTakeUnreadMessages(sessionId)
+  const parentChoice = useTellParent(sessionId)
   const interrupt = useInterruptSession(sessionId)
   const session = useSession(sessionId)
   const { agents } = useSettings()
@@ -303,6 +332,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         session && (
           <>
             <Slot slot="composer.above" props={{ session, isEmptyComposer }} />
+            {parentChoice && <ChildSheet {...parentChoice} />}
             <PendingSheet session={session} />
             {relaunchSheet}
             {firstMessageSheet}

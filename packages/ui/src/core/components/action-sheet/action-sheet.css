@@ -30,7 +30,8 @@
 }
 
 .iv-action-sheet__title {
-  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .iv-action-sheet[data-tone="attention"] .iv-action-sheet__title {

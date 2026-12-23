@@ -9,6 +9,7 @@ import { copyText } from "../../../shared/adapters/clipboard.ts"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { archiveSessionAtom } from "../atoms/archive-session.ts"
 import { sessionsOf } from "../atoms/list-sessions.ts"
+import { useStartSession } from "./use-start-session.ts"
 import { HARNESSES } from "../rules/harnesses.ts"
 import {
   sessionActionFailureOf,
@@ -81,6 +82,7 @@ export function useSessionActions(
 } {
   const registry = useContext(RegistryContext)
   const request = useRequestNotifyingFailure()
+  const startSession = useStartSession()
   const failure = useAtomValue(sessionActionFailureOf(session?.id ?? ""))
   const sessionId = session?.id
   useEffect(() => {
@@ -102,6 +104,11 @@ export function useSessionActions(
         ]
   return {
     items: [
+      {
+        label: "New child session",
+        onSelect: () => void startSession(session.projectPath, { parentSessionId: session.id }),
+      },
+      "separator",
       { label: "Copy session ID", onSelect: () => void copy(session.id) },
       ...copyProviderId,
       "separator",

@@ -314,3 +314,37 @@ test("mod+shift+m in the composer opens the run options menu", async () => {
   await userEvent.keyboard(`{${mod}>}{Shift>}m{/Shift}{/${mod}}`)
   await expect.element(page.getByTestId("run-option-model-opus")).toBeVisible()
 })
+
+test("the session menu and a key the user gave the command each open a child of the session on screen, its composer focused", async () => {
+  const server = await mountWithSessions()
+  server.setUserKeybindings({
+    keybindings: [{ key: "mod+j", command: "session.newChild", when: null }],
+    problem: null,
+  })
+  await openSessions().getByRole("tab", { name: /First/ }).click()
+  await page.getByRole("button", { name: "Session menu" }).click()
+  await page.getByRole("menuitem", { name: "New child session" }).click()
+  const sheet = page.getByTestId("composer-child")
+  await expect.element(sheet.getByText("Child session of “First”")).toBeVisible()
+  await expect.element(page.getByRole("textbox", { name: "Message" })).toHaveFocus()
+
+  await openSessions()
+    .getByRole("tab", { name: /Second/ })
+    .click()
+  await expect.element(sheet).not.toBeInTheDocument()
+  await userEvent.keyboard(`{${mod}>}j{/${mod}}`)
+  await expect.element(sheet.getByText("Child session of “Second”")).toBeVisible()
+  expect([...server.sessions.values()].slice(2).map((s) => s.parentSessionId)).toEqual(["s1", "s2"])
+})
+
+test("a child session that was not created shows why, and Retry creates it under the same parent", async () => {
+  const server = await mountWithSessions()
+  server.failNextCall("session.create")
+  await openSessions().getByRole("tab", { name: /First/ }).click()
+  await page.getByRole("button", { name: "Session menu" }).click()
+  await page.getByRole("menuitem", { name: "New child session" }).click()
+  await page.getByRole("alert").getByRole("button", { name: "Retry" }).click()
+  await expect
+    .element(page.getByTestId("composer-child").getByText("Child session of “First”"))
+    .toBeVisible()
+})

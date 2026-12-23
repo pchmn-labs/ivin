@@ -9,6 +9,7 @@ import type {
   SessionAlreadyStarted,
   SessionWorking,
   SessionNotFound,
+  SessionOutOfReach,
   WorkingFolderDeleted,
   WorktreeNotCreated,
 } from "@ivin/contracts/session"
@@ -181,10 +182,14 @@ export const renameFailure = (error: unknown): ActionFailure =>
     ? { text: "This session no longer exists.", retryable: false }
     : { text: "The session was not renamed.", retryable: true }
 
-export const createSessionFailure = (_error: unknown): ActionFailure => ({
-  text: "The session was not created.",
-  retryable: true,
-})
+export const createSessionFailure = (error: unknown): ActionFailure =>
+  isTag<SessionNotFound>(error, "SessionNotFound") ||
+  isTag<SessionOutOfReach>(error, "SessionOutOfReach")
+    ? {
+        text: "The parent session was archived or deleted, so its child session was not created.",
+        retryable: false,
+      }
+    : { text: "The session was not created.", retryable: true }
 
 export const answerApprovalFailure = (error: unknown): ActionFailure =>
   isTag<SessionNotFound>(error, "SessionNotFound")

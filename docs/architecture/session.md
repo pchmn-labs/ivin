@@ -29,6 +29,8 @@ What the design adds to the [glossary](../../GLOSSARY.md)'s terms in the `sessio
 
 - Everything a child session's creation needs is checked before its approval: a harness or a run option it cannot have fails without asking the user.
 - A child whose first message cannot be sent, such as when git refuses its worktree, is deleted: the agent that asked reads why, and may try again.
+- A child the user creates starts blank, with the options and folder of any new session, and asks no approval. Its first message carries whether to tell the parent, since no sender says so; the server leaves the instruction out when the parent is archived or deleted by then. When the agent failed to start, the next message carries it again, since no agent read it.
+- That instruction follows the user's text, because a harness runs a `/command` only at the start of a message.
 - A deleted parent stays named in its children, so a child stays one and still asks before it creates a session.
 - `ivin mcp` marks `send_to_session` as read-only, although it starts a turn: Claude Code's Plan mode would otherwise ask, and a child in it must report. ivin itself asks for the sends that need an approval.
 

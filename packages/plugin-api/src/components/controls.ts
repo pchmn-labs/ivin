@@ -111,6 +111,12 @@ export interface SearchFieldProps {
   readonly invalid?: string
 }
 
+export interface CheckboxProps {
+  readonly label: string
+  readonly checked: boolean
+  readonly onChange: (checked: boolean) => void
+}
+
 export interface SwitchProps {
   readonly label: string
   readonly checked: boolean
@@ -170,6 +176,7 @@ export const Dialog = hostComponent((c) => c.Dialog)
 export const Tooltip = hostComponent((c) => c.Tooltip)
 export const SearchField = hostComponent((c) => c.SearchField)
 export const Switch = hostComponent((c) => c.Switch)
+export const Checkbox = hostComponent((c) => c.Checkbox)
 export const Chips = hostComponent((c) => c.Chips)
 export const QuickPick = hostComponent((c) => c.QuickPick)
 export const TextField = hostComponent((c) => c.TextField)

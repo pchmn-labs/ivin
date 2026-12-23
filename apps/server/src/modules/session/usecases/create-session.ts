@@ -11,8 +11,9 @@ export const defaultTitle = "New session"
 
 export interface ChildOf {
   readonly parentSessionId: string
-  readonly provider: Provider
-  readonly options: RunOptions
+  // Omitted, as the options: what a new session of the project takes.
+  readonly provider?: Provider
+  readonly options?: RunOptions
   // Omitted: where a new session of the project starts.
   readonly folder?: Pick<Session, "workingFolder" | "inWorktree" | "branch">
 }

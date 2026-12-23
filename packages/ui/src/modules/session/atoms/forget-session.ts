@@ -27,6 +27,7 @@ import { recallFailures, recallMessageOf, recalls } from "./recall-message.ts"
 import { renameFailures } from "./rename-session.ts"
 import { sendFailures } from "./send-failure.ts"
 import { sendNowFailures } from "./send-now.ts"
+import { tellParents } from "./tell-parent.ts"
 import { takenUnread } from "./take-unread-messages.ts"
 import { withdrawMessageFailures } from "./withdraw-message.ts"
 import { workingFolderChoices } from "./working-folder-choice.ts"
@@ -51,6 +52,7 @@ export const forgetSessionAtom = Atom.fnSync(
     const draftDropped = !keepDraft || get.registry.get(drafts.of(sessionId)).text === ""
     if (draftDropped) {
       get.set(drafts.drop, ofSession)
+      get.set(tellParents.drop, ofSession)
       // Or reopening the tab would put the unread messages in the draft a second time.
       get.set(takenUnread.drop, ofSession)
       // A recall holds the draft typed before it, which ↓ brings back.
