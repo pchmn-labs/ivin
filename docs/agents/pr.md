@@ -2,6 +2,8 @@
 
 One PR per ticket, against `main`, titled as a conventional commit (squash merges take the title), with a body following `.github/pull_request_template.md`. Run the `code-review` skill on the branch before opening it, and fix each finding or say in the PR why it stays.
 
+Just before opening it, bring the branch up to date with `main`, and check it again if that changed anything.
+
 ## End-to-end tests
 
 The packaged app's end-to-end tests run on a pull request only with the `e2e:linux` or `e2e:macos` label: add it when the change can break what only the packaged app shows, or behaves differently on macOS.
