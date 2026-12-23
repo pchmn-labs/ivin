@@ -12,7 +12,7 @@ import type {
 } from "@ivin/contracts/web-page"
 import { app, session as electronSession, WebContentsView, type BrowserWindow } from "electron"
 import { agentLabel, cursorLabel } from "./agent-label.ts"
-import { createAgentOverlay, type AgentOverlay } from "./agent-overlay.ts"
+import { createAgentOverlay, type AgentOverlay, type CursorPoint } from "./agent-overlay.ts"
 import { agentOverlayLookOf, type AgentOverlayLook } from "./agent-overlay-page.ts"
 import type { AxRef } from "./ax-tree.ts"
 import { browserRequestHeaders, chromeClientHints, chromeUserAgent } from "./browser-identity.ts"
@@ -93,6 +93,8 @@ interface Page {
   agent: string | null
   agentTimer: ReturnType<typeof setTimeout> | null
   overlay: AgentOverlay | null
+  // Where the agent's cursor last landed, so the next overlay starts from there.
+  agentCursor: CursorPoint | null
   // Overlays still fading out after the agent's last call, kept at the page's box until gone.
   readonly fading: Set<AgentOverlay>
   // Keeps delayed script navigations after an agent action within allowed hosts until the user interacts.
@@ -243,6 +245,7 @@ export const createWebPages = (options: {
       agent: null,
       agentTimer: null,
       overlay: null,
+      agentCursor: null,
       fading: new Set(),
       postActionAllowedHosts: null,
       wakeWaiters: [],
@@ -700,17 +703,22 @@ export const createWebPages = (options: {
   }
 
   const cueFor =
-    (page: Page, label: string): BeforeInput =>
+    (page: Page, request: Parameters<typeof cursorLabel>[0]): BeforeInput =>
     async (box) => {
       if (!onScreen(page)) return
       // The box is in the page's CSS pixels; the overlay draws at zoom 1 over the page's view.
       const zoom = page.view.webContents.getZoomFactor()
+      const from = page.agentCursor
+      const point = {
+        x: (box.x + box.width / 2) * zoom,
+        y: (box.y + box.height / 2) * zoom,
+      }
+      page.agentCursor = point
       await page.overlay?.mark({
-        x: box.x * zoom,
-        y: box.y * zoom,
-        width: box.width * zoom,
-        height: box.height * zoom,
-        label,
+        ...point,
+        label: cursorLabel(request),
+        ripple: request.kind !== "press",
+        from,
       })
     }
 
@@ -811,7 +819,7 @@ export const createWebPages = (options: {
         const target = refOf(page, request.ref)
         agentBegins(request.key, page, agentLabel(request, target.name))
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
-          cdpClick(page.view.webContents, target.nodeId, cueFor(page, cursorLabel(request))),
+          cdpClick(page.view.webContents, target.nodeId, cueFor(page, request)),
         )
         const contents = page.view.webContents
         return {
@@ -833,7 +841,7 @@ export const createWebPages = (options: {
               ...(request.clear !== undefined ? { clear: request.clear } : {}),
               ...(request.submit !== undefined ? { submit: request.submit } : {}),
             },
-            cueFor(page, cursorLabel(request)),
+            cueFor(page, request),
           ),
         )
         const contents = page.view.webContents
@@ -848,12 +856,7 @@ export const createWebPages = (options: {
         const target = request.ref !== undefined ? refOf(page, request.ref) : undefined
         agentBegins(request.key, page, agentLabel(request, target?.name))
         const { navigatedTo } = await runGuardedAction(page, request.allowedHosts, () =>
-          cdpPress(
-            page.view.webContents,
-            request.keyName,
-            target?.nodeId,
-            cueFor(page, cursorLabel(request)),
-          ),
+          cdpPress(page.view.webContents, request.keyName, target?.nodeId, cueFor(page, request)),
         )
         const contents = page.view.webContents
         return {
