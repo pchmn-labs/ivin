@@ -165,7 +165,7 @@ test("a smaller number of days takes more images, Cancel deletes nothing, and a 
   await openImages()
 
   await daysField().fill("1")
-  // The inactive sessions' row below shows the same two images.
+  // The closed sessions' row below shows the same two images.
   await expect.element(page.getByText("2 images · 3.7 MB").first()).toBeVisible()
   await page.getByRole("button", { name: "Delete…", exact: true }).click()
   await expect
@@ -206,19 +206,19 @@ test("a delete that fails says so under its row, and Retry deletes", async () =>
   await expect.element(page.getByText("No image is stored.")).toBeVisible()
 })
 
-test("deleting the images of inactive sessions asks first with the space it frees, then shows the new size", async () => {
+test("deleting the images of closed sessions asks first with the space it frees, then shows the new size", async () => {
   await openImages()
   await expect.element(page.getByText("2 images · 3.7 MB")).toBeVisible()
 
-  await page.getByRole("button", { name: "Delete the images of inactive sessions…" }).click()
+  await page.getByRole("button", { name: "Delete the images of closed sessions…" }).click()
   const dialog = page.getByRole("dialog")
   await expect
     .element(dialog.getByRole("heading"))
-    .toHaveTextContent("Delete 2 images of inactive sessions?")
+    .toHaveTextContent("Delete 2 images of closed sessions?")
   await expect.element(dialog.getByText(/This frees 3\.7 MB\./)).toBeVisible()
   await dialog.getByRole("button", { name: "Delete images" }).click()
 
-  await expect.element(page.getByText("No inactive session has an image.")).toBeVisible()
+  await expect.element(page.getByText("No closed session has an image.")).toBeVisible()
   await expect.element(page.getByText("No image is stored.")).toBeVisible()
 })
 

@@ -112,7 +112,7 @@ const allText = (
     ...fileList(files, "The unsaved edits to these files are lost:"),
   ]
   const edits = files.length > 0
-  const count = `${sessions.length} inactive session${one ? "" : "s"}`
+  const count = `${sessions.length} closed session${one ? "" : "s"}`
   if (action === "deleteAll") {
     return {
       title: `Delete ${count}?`,

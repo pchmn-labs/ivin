@@ -44,7 +44,7 @@ const setup = async (
 
 test("a project with no open tab leaves its sentence to the main area", async () => {
   await setup(["Closed"])
-  await expect.element(page.getByText(/Inactive sessions/)).toBeVisible()
+  await expect.element(page.getByText(/Closed sessions/)).toBeVisible()
   expect(page.getByText(/No session/).query()).toBeNull()
 })
 

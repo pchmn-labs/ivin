@@ -341,7 +341,7 @@ test("deleting a session whose images were deleted removes their rows and its fo
   expect(db.prepare("SELECT COUNT(*) AS count FROM images").get()).toEqual({ count: 0 })
 })
 
-test("deleting the images of inactive sessions keeps those of the sessions with a tab", async () => {
+test("deleting the images of closed sessions keeps those of the sessions with a tab", async () => {
   const db = newDatabase()
   const folder = newFolder()
   const result = await withServer(

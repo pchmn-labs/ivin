@@ -146,7 +146,7 @@ export function ImagesSection() {
       </li>
       <li className="iv-settings-page__setting">
         <div className="iv-settings-page__setting-text">
-          <Text weight="medium">Delete images of inactive sessions</Text>
+          <Text weight="medium">Delete images of closed sessions</Text>
           <div id={inactiveDescriptionId}>
             <Text size="sm" tone="muted">
               Deletes the images and attached files of every session with no tab, archived or not.
@@ -162,7 +162,7 @@ export function ImagesSection() {
         <Button
           disabled={inactive === null || inactive.images + inactive.files === 0 || busy}
           onClick={() => setAsked("inactive")}
-          aria-label="Delete the images of inactive sessions…"
+          aria-label="Delete the images of closed sessions…"
           aria-describedby={inactiveDescriptionId}
         >
           Delete…
