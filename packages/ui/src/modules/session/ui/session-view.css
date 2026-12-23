@@ -77,9 +77,9 @@
 }
 
 /* A plugin's line over the tasks' one: two open lists share the room of one. */
-.iv-session-view__dock:has(iv-plugin .iv-line-sheet__line[aria-expanded="true"]):has(
-    .iv-composer__sheets > .iv-line-sheet > .iv-line-sheet__line[aria-expanded="true"]
-  ) {
+.iv-session-view__dock:has(
+    .iv-composer__sheets iv-plugin .iv-line-sheet__line[aria-expanded="true"]
+  ):has(.iv-composer__sheets > .iv-line-sheet > .iv-line-sheet__line[aria-expanded="true"]) {
   --iv-line-sheet-list-max-height: clamp(44px, (100dvh - 536px) / 2, 120px);
 
   .iv-sheet {

@@ -45,7 +45,7 @@ const useOpenRelative = () => {
   const openTab = useOpenTab()
   const restore = useRestoreSession()
   const restoring = useRef(false)
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ sessionId: string; message: string } | null>(null)
   const open = async ({ session }: Relative) => {
     if (session.archivedAt === null) return openTab(session.id)
     if (restoring.current) return
@@ -54,7 +54,7 @@ const useOpenRelative = () => {
     const problem = await restore(session)
     restoring.current = false
     if (problem === null) openTab(session.id)
-    else setFailure(problem)
+    else setFailure({ sessionId: session.id, message: problem })
   }
   return { open: (relative: Relative) => void open(relative), failure }
 }
@@ -91,6 +91,10 @@ function FamilyLine({ session }: SlotProps["composer.above"]) {
   const [open, setOpen] = useFold(session)
   const { open: openRelative, failure } = useOpenRelative()
   if (family.length === 0) return null
+  // Restored or deleted from elsewhere since, the session the failure is about no longer needs it.
+  const showsFailure = family.some(
+    ({ session: { id, archivedAt } }) => id === failure?.sessionId && archivedAt !== null,
+  )
   const only = family.length === 1 ? family[0] : undefined
   const attention = needsYouText(family)
   const shared = {
@@ -98,7 +102,7 @@ function FamilyLine({ session }: SlotProps["composer.above"]) {
     label: countText(family),
     marks: waitingFirst(family).map(markOf),
     "data-testid": "child-sessions-line",
-    ...(failure !== null && { below: <ErrorMessage message={failure} /> }),
+    ...(failure !== null && showsFailure && { below: <ErrorMessage message={failure.message} /> }),
   } as const
   if (only !== undefined)
     return (
