@@ -6,10 +6,10 @@ import { sessionNotFound } from "./session-annotation.ts"
 import { callerOf, sessionOutOfReach } from "./session-reach.ts"
 import { failed, sendFailures } from "./session-send.ts"
 
-const worktreeStarts: Record<string, ChildWorkingFolder> = {
-  "default-branch": { kind: "new_worktree", from: "default_branch" },
-  "last-commit": { kind: "new_worktree", from: "parent_commit" },
-}
+const worktreeStarts = new Map<string, ChildWorkingFolder>([
+  ["default-branch", { kind: "new_worktree", from: "default_branch" }],
+  ["last-commit", { kind: "new_worktree", from: "parent_commit" }],
+])
 
 export interface CreateArguments {
   readonly text: string
@@ -41,7 +41,7 @@ export const createArgumentsOf = (given: Given): CreateArguments | UsageError =>
   const { harness, worktree, ...runOptions } = options
   if (harness !== undefined && !Schema.is(Harness)(harness))
     return new UsageError({ message: `ivin runs no harness "${harness}".` })
-  const workingFolder = worktree === undefined ? undefined : worktreeStarts[worktree]
+  const workingFolder = worktree === undefined ? undefined : worktreeStarts.get(worktree)
   if (worktree !== undefined && workingFolder === undefined)
     return new UsageError({ message: "worktree must be default-branch or last-commit." })
   return {
