@@ -7,6 +7,8 @@
     "./editor": "./src/editor.ts",
     "./file-changes": "./src/file-changes.ts",
     "./file-name": "./src/file-name.ts",
+    "./message-block": "./src/message-block.ts",
+    "./message-quote": "./src/message-quote.ts",
     "./server": "./src/server.ts",
     "./ui": "./src/ui.ts"
   },

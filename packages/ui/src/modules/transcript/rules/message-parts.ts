@@ -1,5 +1,6 @@
 import type { ImageRef } from "@ivin/contracts/transcript"
-import { splitPastes } from "@ivin/contracts/pasted-text"
+import { splitBlocks } from "@ivin/contracts/message-block"
+import type { QuotedText } from "@ivin/contracts/quoted-text"
 import {
   type AttachedFile,
   splitAttachedFiles,
@@ -11,6 +12,7 @@ export type MessagePart<I extends ImageRef = ImageRef> =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "image"; readonly image: I }
   | { readonly type: "paste"; readonly text: string }
+  | { readonly type: "quote"; readonly quote: QuotedText }
   | { readonly type: "file"; readonly file: AttachedFile }
 
 const MARKER = /\[Image #(\d+)\]/g
@@ -18,7 +20,7 @@ const MARKER = /\[Image #(\d+)\]/g
 export const imageMarker = (number: number) => `[Image #${number}]`
 
 export const withoutImageMarkers = (text: string) =>
-  splitPastes(text)
+  splitBlocks(text)
     .map((part) =>
       part.type === "text" ? withAttachedFileLabels(part.text).replace(MARKER, "") : "",
     )
@@ -28,8 +30,8 @@ export const messageParts = <I extends ImageRef>(
   text: string,
   images: ReadonlyArray<I>,
 ): ReadonlyArray<MessagePart<I>> =>
-  splitPastes(text).flatMap((part) =>
-    part.type === "paste"
+  splitBlocks(text).flatMap((part) =>
+    part.type !== "text"
       ? [part]
       : splitAttachedFiles(part.text).flatMap((piece) =>
           piece.type === "file" ? [piece] : imageParts(piece.text, images),
@@ -52,14 +54,17 @@ const imageParts = <I extends ImageRef>(
   return parts
 }
 
-// What the user reads in a message: its text, its pasted texts and its files' paths, with no image marker.
+const quotedLines = ({ text }: QuotedText) => text.replace(/^/gm, "> ")
+
+const copiedPart = (part: MessagePart) => {
+  if (part.type === "image") return ""
+  if (part.type === "file") return part.file.path
+  return part.type === "quote" ? quotedLines(part.quote) : part.text
+}
+
+// What the user reads in a message: its text, its quotes, its pasted texts and its files' paths, with no image marker.
 export const copiedText = (text: string, images: ReadonlyArray<ImageRef>): string =>
-  messageParts(text, images)
-    .flatMap((part) =>
-      part.type === "image" ? [] : [part.type === "file" ? part.file.path : part.text],
-    )
-    .join("")
-    .trim()
+  messageParts(text, images).map(copiedPart).join("").trim()
 
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -72,7 +77,8 @@ export const copiedHtml = (
 ): string => {
   const body = messageParts(text.trim(), images)
     .map((part) => {
-      if (part.type === "text") return escapeHtml(part.text).replace(/\n/g, "<br>")
+      if (part.type === "text" || part.type === "quote")
+        return escapeHtml(copiedPart(part)).replace(/\n/g, "<br>")
       if (part.type === "paste") return `<pre>${escapeHtml(part.text)}</pre>`
       if (part.type === "file") return escapeHtml(part.file.path)
       const data = base64.get(part.image.id)

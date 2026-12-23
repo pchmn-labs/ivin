@@ -64,10 +64,7 @@ export const formatTotal = (cents: number, currency = "EUR") =>
   writeFileSync(
     join(dir, ".ivin/plugins/pr-checks/src/ui.tsx"),
     `import { defineUi } from "@ivin/plugin-api/ui"
-export const activate = defineUi((ctx) => {
-  ctx.transcriptActions.add({ on: "selection", title: "Quote", icon: "quote", run: () => {} })
-  ctx.transcriptActions.add({ on: "message", title: "Quote", icon: "quote", run: () => {} })
-})
+export const activate = defineUi(() => {})
 `,
   )
   writeFileSync(

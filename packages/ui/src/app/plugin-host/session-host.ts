@@ -1,7 +1,13 @@
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import {
+  useAtom,
+  useAtomRefresh,
+  useAtomSet,
+  useAtomValue,
+  RegistryContext,
+} from "@effect/atom-react"
 import { Cause, Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useCallback, useContext } from "react"
 import type { AgentCommand, Harness } from "@ivin/contracts/session"
 import {
   type AccountUsageReading,
@@ -18,6 +24,7 @@ import {
 } from "../../modules/session/hooks/use-session-actions.ts"
 import { useSessionLocation } from "../../modules/session/hooks/use-session-location.ts"
 import { draftOf } from "../../modules/session/atoms/draft.ts"
+import { quoteInDraft } from "../../modules/session/atoms/quote-in-draft.ts"
 import { interruptSessionAtom } from "../../modules/session/atoms/interrupt-session.ts"
 import { renameFailureOf, renameSessionAtom } from "../../modules/session/atoms/rename-session.ts"
 import { sendMessageAtom } from "../../modules/session/atoms/send-message.ts"
@@ -154,6 +161,11 @@ const useHostSessionLocation: UiHost["useSessionLocation"] = (session) =>
   useSessionLocation(contractSession(session))
 
 const useDraft: UiHost["useDraft"] = (sessionId) => useAtom(draftOf(sessionId))
+
+const useQuoteInDraft: UiHost["useQuoteInDraft"] = () => {
+  const registry = useContext(RegistryContext)
+  return useCallback((sessionId, quote) => quoteInDraft(registry, sessionId, quote), [registry])
+}
 
 const useSendMessage: UiHost["useSendMessage"] = (sessionId) => {
   const session = useOpenSession(sessionId)
@@ -321,6 +333,7 @@ export const sessionHost = {
   useRenameSession,
   useSessionLocation: useHostSessionLocation,
   useDraft,
+  useQuoteInDraft,
   useSendMessage,
   useFirstMessageFailure,
   useRecallMessage,

@@ -469,6 +469,7 @@
         "packages/ui/src/modules/transcript/ui/image-marker.tsx",
         "packages/ui/src/modules/transcript/ui/image-thumbnail.tsx",
         "packages/ui/src/modules/transcript/ui/pasted-text.tsx",
+        "packages/ui/src/modules/transcript/ui/quoted-text.tsx",
         "packages/ui/src/modules/transcript/ui/selection-menu-popup.tsx",
         "packages/ui/src/modules/transcript/ui/todo-list.tsx",
         "packages/ui/src/modules/transcript/ui/turn-todos.tsx",

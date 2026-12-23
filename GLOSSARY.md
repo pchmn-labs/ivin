@@ -69,6 +69,10 @@ _Avoid_: attachment, placeholder
 A long text the user pasted into the composer, which travels inside the message's text, marked so the agent reads it as pasted, and shows as a tile.
 _Avoid_: attachment, snippet
 
+**Quote**:
+A message, or text selected in the transcript, that the user puts in a message to answer it; it travels inside the message's text and shows as a tile that leads back to where it comes from.
+_Avoid_: reply, citation, reference
+
 **Attached file**:
 A file that is not an image, added to a message by a drop, a paste or the composer's + button; the agent reads it with its own tools.
 _Avoid_: attachment, upload

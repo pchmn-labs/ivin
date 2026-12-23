@@ -13,6 +13,7 @@ import messages from "../../../../../../plugins/messages/package.json" with { ty
 import pins from "../../../../../../plugins/pins/package.json" with { type: "json" }
 import workItems from "../../../../../../plugins/work-items/package.json" with { type: "json" }
 import questions from "../../../../../../plugins/questions/package.json" with { type: "json" }
+import quotes from "../../../../../../plugins/quotes/package.json" with { type: "json" }
 import sessions from "../../../../../../plugins/sessions/package.json" with { type: "json" }
 import terminal from "../../../../../../plugins/terminal/package.json" with { type: "json" }
 import toolCalls from "../../../../../../plugins/tool-calls/package.json" with { type: "json" }
@@ -37,6 +38,7 @@ export const builtinPackages: ReadonlyArray<string> = [
   JSON.stringify(pins),
   JSON.stringify(workItems),
   JSON.stringify(questions),
+  JSON.stringify(quotes),
   JSON.stringify(sessions),
   JSON.stringify(terminal),
   JSON.stringify(toolCalls),

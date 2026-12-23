@@ -11,3 +11,9 @@ test("the pasted texts of a message come in order, a closing tag inside one incl
 test("a block whose size does not match is no pasted text", () => {
   expect(pastedTexts('<pasted-text chars="99">\nshort\n</pasted-text>')).toEqual([])
 })
+
+test("a block written inside a quote is no pasted text of the message", () => {
+  const inner = block("quoted")
+  const quote = `<quoted-text chars="${inner.length}" item="m1">\n${inner}\n</quoted-text>`
+  expect(pastedTexts(`${quote} ${block("real")}`)).toEqual(["real"])
+})

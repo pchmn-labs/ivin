@@ -1,5 +1,6 @@
 import { IconButton, ListRow, Stack, Text } from "@ivin/plugin-api/ui"
-import { pinText, type Pin } from "../rules/pins.ts"
+import { pinText } from "../rules/pin-text.ts"
+import type { Pin } from "../rules/pins.ts"
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 

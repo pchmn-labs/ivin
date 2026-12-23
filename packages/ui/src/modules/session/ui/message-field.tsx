@@ -35,6 +35,7 @@ import { type FileRefusal, fileRefusal, fileRefusalMessage } from "../rules/file
 import { type AttachedFile, attachedFileBlock } from "@ivin/contracts/attached-file"
 import { shownCompletionContributionsAtom } from "../../plugin/atoms/contributions.ts"
 import { openSessionOf } from "../atoms/open-sessions.ts"
+import { registerQuoteField } from "../atoms/quote-in-draft.ts"
 import { recallOf } from "../atoms/recall-message.ts"
 import { useRepositoryFolders } from "../hooks/use-repository-folders.ts"
 import { chosenWordEnd, completionWord, pickedText, wordKey } from "../rules/completion-word.ts"
@@ -56,6 +57,7 @@ import { showsRecalledMessage } from "../rules/recall.ts"
 import { DraftImages } from "./draft-images.tsx"
 import { DraftPastes } from "./draft-pastes.tsx"
 import { DraftFiles } from "./draft-files.tsx"
+import { useJumpToQuote } from "../../transcript/hooks/use-jump-to-quote.ts"
 import { useOpenAttachedFile } from "../../transcript/ui/attached-file.tsx"
 import { WorkingComets } from "./working-comets.tsx"
 import { useOpenPastedText } from "../../transcript/ui/pasted-text.tsx"
@@ -112,6 +114,7 @@ function MessageFieldWithSources({
   const [hoveredImage, setHoveredImage] = useAtom(hoveredImageAtom)
   const [hotPaste, setHotPaste] = useState<number | null>(null)
   const openPastedText = useOpenPastedText(sessionId)
+  const jumpToQuote = useJumpToQuote(sessionId)
   const openViewer = useAtomSet(imageViewerAtom)
   const attachFiles = useAttachFiles()
   const openAttachedFile = useOpenAttachedFile(sessionId)
@@ -320,6 +323,11 @@ function MessageFieldWithSources({
     attachFiles: () => void pickFiles().then((files) => addFiles(files, null)),
   }))
 
+  useEffect(
+    () => registerQuoteField(sessionId, (quote) => editor.current?.insertQuote(quote) ?? false),
+    [sessionId],
+  )
+
   const dropFiles = useEffectEvent((files: ReadonlyArray<File>) => void addFiles(files, null))
   // Files dropped anywhere on the session's panel join the draft; the field places its own under the pointer.
   useEffect(() => {
@@ -468,6 +476,7 @@ function MessageFieldWithSources({
         hotPaste={hotPaste}
         onHoverPaste={setHotPaste}
         onOpenPaste={(text) => void openPastedText(text)}
+        onOpenQuote={(quote) => void jumpToQuote(quote)}
         onOpenFile={(file) => void openAttachedFile(file)}
         agentCommandEnd={agentCommandEnd}
         onHoverAgentCommand={setAgentCommandAnchor}

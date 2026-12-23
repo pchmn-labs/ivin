@@ -16,13 +16,23 @@ interface Rect {
 
 export const LINE_BOX_HEIGHT = 18
 
+// A quote's text has line breaks the drawn text lacks, and lacks the labels of the tiles it crosses.
+const holdsInOrder = (drawn: string, text: string) => {
+  let at = 0
+  for (const char of text.replace(/\s+/g, "")) {
+    at = drawn.indexOf(char, at) + char.length
+    if (at < char.length) return false
+  }
+  return true
+}
+
 // The range's offsets when its text is still there, else the nearest place its text is; null once it is gone.
 export const locateRange = (
   text: string,
   range: TextRange,
 ): { readonly start: number; readonly end: number } | null => {
-  if (range.text === "") return null
-  if (text.slice(range.start, range.end) === range.text)
+  if (range.text.trim() === "") return null
+  if (range.end <= text.length && holdsInOrder(text.slice(range.start, range.end), range.text))
     return { start: range.start, end: range.end }
   let best: number | null = null
   for (let at = text.indexOf(range.text); at !== -1; at = text.indexOf(range.text, at + 1))

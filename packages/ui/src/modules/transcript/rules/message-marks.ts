@@ -1,5 +1,5 @@
 import { withAttachedFileLabels } from "@ivin/contracts/attached-file"
-import { withPastedLabels } from "@ivin/contracts/pasted-text"
+import { withBlockLabels } from "@ivin/contracts/message-block"
 import type { TranscriptItem, UserMessageEntry } from "@ivin/contracts/transcript"
 import { withoutImageMarkers } from "./message-parts.ts"
 
@@ -16,7 +16,7 @@ export const messageMarks = (
       marks.push({
         id: item.id,
         position: item.position,
-        text: withAttachedFileLabels(withPastedLabels(item.text)),
+        text: withAttachedFileLabels(withBlockLabels(item.text)),
         lastAgentMessage: null,
       })
     else if (item.role === "assistant" && marks.length > 0)

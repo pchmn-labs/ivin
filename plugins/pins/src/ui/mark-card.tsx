@@ -1,6 +1,6 @@
 import { Icon, Stack, Text, type SlotProps } from "@ivin/plugin-api/ui"
 import { usePins } from "../hooks/use-pins.ts"
-import { pinText } from "../rules/pins.ts"
+import { pinText } from "../rules/pin-text.ts"
 
 // The turn's pins under its question, the question itself left out when pinned whole: its bubble shows the pin.
 export function MarkCard({ sessionId, turn }: SlotProps["transcript.markCard"]) {

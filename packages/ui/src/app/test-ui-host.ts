@@ -30,6 +30,7 @@ export const testUiHost: UiHost = {
   useRenameSession: () => ({ rename: () => {}, failure: null }),
   useSessionLocation: () => ({ kind: "folder", label: "", branch: null }),
   useDraft: () => [emptyDraft, () => {}],
+  useQuoteInDraft: () => () => {},
   useSendMessage: () => ({ send: () => {}, failure: null }),
   useFirstMessageFailure: () => null,
   useRecallMessage: () => ({ recall: () => {}, recalling: false, failure: null }),

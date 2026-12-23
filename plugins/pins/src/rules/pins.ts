@@ -4,8 +4,6 @@ export interface Pin extends PinData {
   readonly id: string
 }
 
-const EXCERPT_LENGTH = 300
-
 const isRange = (value: unknown): value is TextRange =>
   typeof value === "object" &&
   value !== null &&
@@ -46,29 +44,6 @@ export const wholePin = (pins: ReadonlyArray<Pin>, itemId: string) =>
 
 export const partsOf = (pins: ReadonlyArray<Pin>, itemId: string) =>
   pins.filter((pin) => pin.itemId === itemId && pin.range !== undefined)
-
-// Markdown read as plain text, for a list row.
-const ATTACHED_FILE = /<attached-file[^>]*>(?:[^\n]*?[/\\])?([^<\n/\\]*)<\/attached-file>/
-
-const cleaned = (text: string) =>
-  text
-    .replace(/\[Image #\d+\]/g, "")
-    .replace(/^#+\s+/gm, "")
-    .replace(/\*\*|__|`/g, "")
-
-// A file's name is put back after the cleanup, which would strip `__` or `[Image #1]` from it.
-export const plainText = (text: string) =>
-  text
-    .replace(/<pasted-text[^>]*>[\s\S]*?<\/pasted-text>/g, "[Pasted text]")
-    .split(ATTACHED_FILE)
-    .map((piece, i) => (i % 2 === 1 ? `[${piece}]` : cleaned(piece)))
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim()
-
-export const excerptOf = (text: string) => plainText(text).slice(0, EXCERPT_LENGTH)
-
-export const pinText = (pin: Pin) => (pin.range ? plainText(pin.range.text) : (pin.excerpt ?? ""))
 
 // The pin after (or before) the one jumped to last, going round; the first (or last) when none was.
 export const stepPin = (

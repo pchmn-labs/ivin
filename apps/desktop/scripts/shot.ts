@@ -20,6 +20,7 @@ import { miniApps } from "./shot/scenarios/mini-apps.ts"
 import { onboarding } from "./shot/scenarios/onboarding.ts"
 import { palette } from "./shot/scenarios/palette.ts"
 import { questions } from "./shot/scenarios/questions.ts"
+import { quotes } from "./shot/scenarios/quotes.ts"
 import { server } from "./shot/scenarios/server.ts"
 import { sessionMessages } from "./shot/scenarios/session-messages.ts"
 import { sessions } from "./shot/scenarios/sessions.ts"
@@ -41,6 +42,7 @@ const scenarios: readonly Scenario[] = [
   accountUsage,
   palette,
   transcript,
+  quotes,
   thinking,
   todoList,
   usage,

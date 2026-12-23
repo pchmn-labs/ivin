@@ -15,7 +15,9 @@ import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 
 // The pins plugin adds its own actions, which these tests of the host's menus leave out.
-const hostPlugins = builtinPlugins.filter((plugin) => plugin.manifest.id !== "pins")
+const hostPlugins = builtinPlugins.filter(
+  ({ manifest }) => manifest.id !== "pins" && manifest.id !== "quotes",
+)
 import type { UiPluginEntry } from "../../plugin/atoms/activate-plugin.ts"
 import { message, scroller, toolCall, userMessage } from "../test-items.ts"
 import { TranscriptView } from "./transcript-view.tsx"

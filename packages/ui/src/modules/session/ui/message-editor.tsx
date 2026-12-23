@@ -9,17 +9,21 @@ import {
 } from "react"
 import type { CardAnchor } from "../../transcript/ui/agent-command-card.tsx"
 import { innerOf } from "@ivin/kit"
+import quoteGlyph from "@phosphor-icons/core/assets/regular/quotes.svg?raw"
 import file from "@phosphor-icons/core/assets/regular/file.svg?raw"
 import { imageDataUrl } from "../../transcript/rules/image-url.ts"
 import { escapeHtml, imageMarker, messageParts } from "../../transcript/rules/message-parts.ts"
 import { isImageMediaType } from "../rules/image-refusal.ts"
-import { isBigPaste, pastedBlock, splitPastes } from "@ivin/contracts/pasted-text"
+import { splitBlocks } from "@ivin/contracts/message-block"
+import { isBigPaste, pastedBlock } from "@ivin/contracts/pasted-text"
+import { type QuotedText, quotedBlock } from "@ivin/contracts/quoted-text"
 import {
   type AttachedFile,
   attachedFileBlock,
   attachedFileName,
 } from "@ivin/contracts/attached-file"
 import { pastedLabel } from "../../transcript/rules/pasted-text.ts"
+import { quoteExcerpt } from "../../transcript/rules/quoted-text.ts"
 import type { DraftImage } from "@ivin/plugin-api/ui"
 import type { ImageMediaType } from "@ivin/contracts/transcript"
 import { useAtomValue } from "@effect/atom-react"
@@ -29,6 +33,7 @@ import { staticNode } from "./static-node.ts"
 import "../../transcript/ui/image-marker.css"
 import "../../transcript/ui/attached-file.css"
 import "../../transcript/ui/pasted-text.css"
+import "../../transcript/ui/quoted-text.css"
 import "./message-editor.css"
 
 export interface MessageEditorHandle {
@@ -40,6 +45,9 @@ export interface MessageEditorHandle {
   readonly removePaste: (index: number) => void
   readonly insertFiles: (files: ReadonlyArray<AttachedFile>, at: Range | null) => void
   readonly removeFile: (index: number) => void
+  // On a line of its own where the caret was last, and the caret on the line below; false when the
+  // field refuses the focus.
+  readonly insertQuote: (quote: QuotedText) => boolean
   readonly focus: () => void
   // Whether the focused field's caret is on its first or last line as drawn, wrapped lines counting.
   readonly caretOnLine: (line: "first" | "last") => boolean
@@ -71,6 +79,7 @@ export interface MessageEditorProps {
   readonly onPasteMessage: (parts: ReadonlyArray<PastedPart>, at: Range | null) => void
   readonly onOpenImage: (imageId: string) => void
   readonly onOpenPaste: (text: string) => void
+  readonly onOpenQuote: (quote: QuotedText) => void
   readonly onOpenFile: (file: AttachedFile) => void
   readonly onHoverPaste: (index: number | null) => void
   readonly onHoverImage: (imageId: string | null, anchor: HTMLElement | null) => void
@@ -111,13 +120,31 @@ const pasteMarkerElement = (text: string) => {
   return marker
 }
 
-const fileIcon = () => {
+const quoteMarkerElement = (quote: QuotedText) => {
+  const excerpt = quoteExcerpt(quote)
+  const marker = document.createElement("span")
+  marker.className = "iv-quote-marker"
+  marker.contentEditable = "false"
+  marker.dataset.quote = quotedBlock(quote)
+  marker.title = quote.text
+  marker.setAttribute("role", "img")
+  marker.setAttribute("aria-label", `Quote: ${excerpt}`)
+  const text = document.createElement("span")
+  text.className = "iv-quote-marker__text"
+  text.append(excerpt)
+  marker.append(glyph(quoteGlyph), text)
+  return marker
+}
+
+const fileIcon = () => glyph(file)
+
+const glyph = (svg: string) => {
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
   icon.setAttribute("viewBox", "0 0 256 256")
   icon.setAttribute("fill", "currentColor")
   icon.setAttribute("width", "12")
   icon.setAttribute("height", "12")
-  icon.innerHTML = innerOf(file)
+  icon.innerHTML = innerOf(svg)
   return icon
 }
 
@@ -220,6 +247,12 @@ const markerOf = (target: EventTarget | null) =>
 const pasteMarkerOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest<HTMLElement>(".iv-paste-marker") : null
 
+const quoteOfMarker = (target: EventTarget | null): QuotedText | null => {
+  const marker = target instanceof Element ? target.closest<HTMLElement>(".iv-quote-marker") : null
+  const [block] = splitBlocks(marker?.dataset.quote ?? "")
+  return block?.type === "quote" ? block.quote : null
+}
+
 const fileMarkerOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest<HTMLElement>(".iv-file-marker") : null
 
@@ -237,6 +270,10 @@ const fill = (
     }
     if (part.type === "paste") {
       content.append(pasteMarkerElement(part.text))
+      continue
+    }
+    if (part.type === "quote") {
+      content.append(quoteMarkerElement(part.quote))
       continue
     }
     if (part.type === "file") {
@@ -262,6 +299,8 @@ const serialize = (node: Node, root: Node): string => {
       text += imageMarker(Number(child.dataset.number))
     else if (child instanceof HTMLElement && child.dataset.paste !== undefined)
       text += pastedBlock(child.dataset.paste)
+    else if (child instanceof HTMLElement && child.dataset.quote !== undefined)
+      text += child.dataset.quote
     else if (child instanceof HTMLElement && child.dataset.file !== undefined)
       text += attachedFileBlock(fileOfMarker(child))
     else if (child.nodeName === "BR")
@@ -287,6 +326,26 @@ const charAround = (range: Range, side: "before" | "after") => {
   return side === "before" ? text.slice(-1) : text.slice(0, 1)
 }
 
+const startsLine = (range: Range) => {
+  const { startContainer: node, startOffset } = range
+  // After a marker, Chrome puts the caret at the start of the next text.
+  if (node.nodeType === Node.TEXT_NODE && startOffset === 0)
+    return node.previousSibling === null || node.previousSibling.nodeName === "BR"
+  return /^\n?$/.test(charAround(range, "before"))
+}
+
+const holdsContent = (range: Range) =>
+  [...range.cloneContents().childNodes].some(
+    (node) => node.nodeType !== Node.TEXT_NODE || node.nodeValue !== "",
+  )
+
+const contentsEnd = (element: HTMLElement) => {
+  const end = document.createRange()
+  end.selectNodeContents(element)
+  end.collapse(false)
+  return end
+}
+
 const select = (range: Range) => {
   const selection = getSelection()
   selection?.removeAllRanges()
@@ -309,6 +368,7 @@ export function MessageEditor({
   onPasteMessage,
   onOpenImage,
   onOpenPaste,
+  onOpenQuote,
   onOpenFile,
   onHoverPaste,
   onHoverImage,
@@ -320,6 +380,8 @@ export function MessageEditor({
   // What the field holds, so a value it emitted itself does not redraw it under the caret.
   const shown = useRef<string | null>(null)
   const hoveringAgentCommand = useRef(false)
+  // Selecting text in the transcript takes the page's selection from the field.
+  const lastCaret = useRef<Range | null>(null)
   const fileIcons = useAtomValue(fileIconsAtom)
   const iconOf = (name: string) =>
     staticNode(fileIconOf(fileIcons, { name, folder: false, open: false }))
@@ -337,11 +399,9 @@ export function MessageEditor({
     const focused = document.activeElement === field.current
     fill(field.current, value, images, iconOf)
     shown.current = value
+    lastCaret.current = null
     if (!focused) return
-    const edge = document.createRange()
-    edge.selectNodeContents(field.current)
-    edge.collapse(false)
-    select(edge)
+    select(contentsEnd(field.current))
   }, [value, images])
 
   useEffect(() => {
@@ -380,6 +440,14 @@ export function MessageEditor({
     return range && field.current?.contains(range.startContainer) ? range.cloneRange() : null
   }
 
+  useEffect(() => {
+    const keep = () => {
+      lastCaret.current = caret() ?? lastCaret.current
+    }
+    document.addEventListener("selectionchange", keep)
+    return () => document.removeEventListener("selectionchange", keep)
+  }, [])
+
   const caretOffset = (): number | null => {
     const element = field.current
     const range = caret()
@@ -408,14 +476,7 @@ export function MessageEditor({
     if (!element || pieces.length === 0) return
     element.focus()
     const range =
-      (at && element.contains(at.startContainer) ? at : null) ??
-      caret() ??
-      (() => {
-        const end = document.createRange()
-        end.selectNodeContents(element)
-        end.collapse(false)
-        return end
-      })()
+      (at && element.contains(at.startContainer) ? at : null) ?? caret() ?? contentsEnd(element)
     select(range)
     const lead = !spaced || /^$|\s/.test(charAround(range, "before")) ? "" : " "
     const trail = !spaced || /^[\s ]/.test(charAround(range, "after")) ? "" : "&nbsp;"
@@ -514,7 +575,7 @@ export function MessageEditor({
       const offset = caretOffset() ?? 0
       const text = shown.current ?? ""
       const breaks = (part: string) =>
-        splitPastes(part).some((piece) => piece.type === "text" && piece.text.includes("\n"))
+        splitBlocks(part).some((piece) => piece.type === "text" && piece.text.includes("\n"))
       if (breaks(line === "first" ? text.slice(0, offset) : text.slice(offset))) return false
       const rect = range.getClientRects()[0]
       // A caret on an empty line draws no rectangle; no newline on its side then settles it.
@@ -531,16 +592,40 @@ export function MessageEditor({
         parseFloat(style.paddingBottom)
       return line === "first" ? rect.top < top + half : rect.bottom > bottom - half
     },
+    insertQuote: (quote) => {
+      const element = field.current
+      if (!element) return false
+      const at = caret() ?? lastCaret.current
+      element.focus()
+      if (document.activeElement !== element) return false
+      const range = at && element.contains(at.startContainer) ? at : contentsEnd(element)
+      range.collapse(false)
+      select(range)
+      const tail = range.cloneRange()
+      tail.setEnd(element, element.childNodes.length)
+      const last = !holdsContent(tail)
+      const marker = quoteMarkerElement(quote)
+      marker.dataset.inserted = ""
+      // One command, so one undo removes the quote; a last empty line shows only with a second <br>.
+      const html = `${startsLine(range) ? "" : "<br>"}${marker.outerHTML}<br>${last ? "<br>" : ""}`
+      document.execCommand("insertHTML", false, html)
+      const inserted = element.querySelector<HTMLElement>("[data-inserted]")
+      if (inserted) {
+        delete inserted.dataset.inserted
+        const below = document.createRange()
+        below.setStartAfter(inserted.nextSibling ?? inserted)
+        select(below)
+      }
+      emit()
+      return true
+    },
     focus: () => {
       const element = field.current
       if (!element) return
       element.focus()
       // An inert field refuses the focus; moving the selection would then drop the user's.
       if (document.activeElement !== element) return
-      const end = document.createRange()
-      end.selectNodeContents(element)
-      end.collapse(false)
-      select(end)
+      select(contentsEnd(element))
     },
   }))
 
@@ -614,6 +699,8 @@ export function MessageEditor({
           if (marker?.dataset.imageId) onOpenImage(marker.dataset.imageId)
           const paste = pasteMarkerOf(event.target)
           if (paste?.dataset.paste !== undefined) onOpenPaste(paste.dataset.paste)
+          const quote = quoteOfMarker(event.target)
+          if (quote) onOpenQuote(quote)
           const attached = fileMarkerOf(event.target)
           if (attached) onOpenFile(fileOfMarker(attached))
         }}

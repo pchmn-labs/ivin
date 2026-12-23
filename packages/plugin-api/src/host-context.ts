@@ -39,6 +39,7 @@ import type {
   ReorderPlacement,
 } from "./components/layout.ts"
 import type { HarnessChoice } from "./components/composer.ts"
+import type { MessageQuote } from "./message-quote.ts"
 import type { IconName } from "./components/marks.ts"
 import type { MethodFailure, MethodParameters, MethodResult } from "./methods.ts"
 
@@ -293,6 +294,9 @@ export interface UiHost {
   readonly useDraft: (
     sessionId: string,
   ) => readonly [Draft, (update: (current: Draft) => Draft) => void]
+  // Puts a quote in the session's draft on its own line, where the caret was last, and the caret
+  // below it. Its tile jumps back to the item, and lights `range` or the whole message.
+  readonly useQuoteInDraft: () => (sessionId: string, quote: MessageQuote) => void
   // Sends the draft's text and the images its markers name; the first message also starts the
   // session in the working folder picked in its status line. A send that fails puts its draft
   // back and sets `failure`, even when the session is not on screen; each send reports its own.

@@ -13,6 +13,19 @@ test("a range whose text moved is found again at its nearest place", () => {
   expect(locateRange(text, { start: 17, end: 19, text: "ok" })).toEqual({ start: 18, end: 20 })
 })
 
+test("a range is located when its text has line breaks the drawn text lacks", () => {
+  expect(locateRange("onetwo three", { start: 0, end: 6, text: "one\n\ntwo" })).toEqual({
+    start: 0,
+    end: 6,
+  })
+})
+
+test("a range that crosses a tile keeps its place, even when its text stands alone further on", () => {
+  const range = { start: 0, end: 13, text: "one \n two" }
+  expect(locateRange("one Label two", range)).toEqual({ start: 0, end: 13 })
+  expect(locateRange("one Label two, one \n two", range)).toEqual({ start: 0, end: 13 })
+})
+
 test("a range whose text is gone is not located", () => {
   expect(locateRange("something else", { start: 0, end: 4, text: "gone" })).toBeNull()
 })

@@ -1,11 +1,11 @@
-import { splitPastes } from "@ivin/contracts/pasted-text"
+import { splitBlocks } from "@ivin/contracts/message-block"
 import { splitAttachedFiles } from "@ivin/contracts/attached-file"
 
 const MAX_LENGTH = 60
 const IMAGE_MARKER = /\[Image #\d+\]/g
 
 export const titleFromMessage = (text: string): string => {
-  const typed = splitPastes(text)
+  const typed = splitBlocks(text)
     .map((part) => (part.type === "text" ? part.text : " "))
     .join("")
   const unattached = splitAttachedFiles(typed)

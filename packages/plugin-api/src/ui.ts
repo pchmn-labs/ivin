@@ -687,6 +687,7 @@ export const useAllSessionsActions = (sessions: ReadonlyArray<Session>) =>
 export const useRenameSession = (session: Session) => useHost().useRenameSession(session)
 export const useSessionLocation = (session: Session) => useHost().useSessionLocation(session)
 export const useDraft = (sessionId: string) => useHost().useDraft(sessionId)
+export const useQuoteInDraft = () => useHost().useQuoteInDraft()
 export const useSendMessage = (sessionId: string) => useHost().useSendMessage(sessionId)
 export const useFirstMessageFailure = (sessionId: string) =>
   useHost().useFirstMessageFailure(sessionId)
@@ -786,6 +787,8 @@ export const useAvailableUpdate = () => useHost().useAvailableUpdate()
 export const useCloseTab = () => useHost().useCloseTab()
 export const useSelectPageTab = () => useHost().useSelectPageTab()
 export { isIconName } from "./is-icon-name.ts"
+export { splitBlocks, withBlockLabels, type MessageBlock } from "./message-block.ts"
+export type { MessageQuote } from "./message-quote.ts"
 export { miniAppTile } from "./mini-app-tile.ts"
 export { approvalSubject, formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"
