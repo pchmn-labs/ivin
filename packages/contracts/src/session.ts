@@ -323,6 +323,15 @@ export const Session = Schema.Struct({
 })
 export type Session = typeof Session.Type
 
+// A first message is stored even when the agent failed to start, so `started` alone does not say
+// that an agent read one.
+export const awaitsFirstAgent = ({
+  started,
+  status,
+  providerSessionId,
+}: Pick<Session, "started" | "status" | "providerSessionId">) =>
+  !started || (status === "failed" && providerSessionId === null)
+
 export const SessionInspection = Schema.Struct({
   session: Session,
   // What the harness exchanged with the agent, one message per line; null when nothing was recorded.
@@ -446,7 +455,8 @@ export const SessionRpcs = RpcGroup.make(
   }),
   // The renderer picks `messageId`, so its optimistic message and the stored event share an id.
   // `workingFolder` is read on the first message only; the checkout when absent.
-  // `tellParent` too: a child session's agent is then asked to tell its parent when it is done.
+  // `tellParent` is read until an agent has started: a child session's is then asked to tell its
+  // parent when it is done.
   Rpc.make("session.sendMessage", {
     payload: {
       sessionId: Schema.String,

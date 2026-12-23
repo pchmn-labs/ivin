@@ -50,7 +50,7 @@ export const agentTextOf = (message: UserMessage | PendingMessage) => {
   if ("parentToTell" in message && message.parentToTell !== undefined) {
     const parent = named(message.parentToTell.sessionId, message.parentToTell.title)
     // After the text, and on the line of a /command, whose name must open the message and end at a space.
-    const gap = text.startsWith("/") ? " " : "\n\n"
+    const gap = text.trimStart().startsWith("/") ? " " : "\n\n"
     return `${text}${gap}[You are a child session of ${parent}. The user sent this message, not that session. ${TELL_PARENT}]`
   }
   if (sender?._tag !== "session") return text

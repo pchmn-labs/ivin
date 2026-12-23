@@ -8,7 +8,7 @@ import {
 import { Cause, Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useMemo, useCallback, useContext } from "react"
-import type { AgentCommand, Harness } from "@ivin/contracts/session"
+import { type AgentCommand, awaitsFirstAgent, type Harness } from "@ivin/contracts/session"
 import {
   type AccountUsageReading,
   type AgentCommandListing,
@@ -181,7 +181,7 @@ const useSendMessage: UiHost["useSendMessage"] = (sessionId) => {
       sessionId,
       draft,
       ...(first && { workingFolder: choice }),
-      ...(first && session.parentSessionId !== null && { tellParent }),
+      ...(session?.parentSessionId != null && { tellParent }),
     })
   }
   return {
@@ -194,8 +194,15 @@ const useSendMessage: UiHost["useSendMessage"] = (sessionId) => {
 }
 
 const useTellParent: UiHost["useTellParent"] = (sessionId) => {
+  const session = useOpenSession(sessionId)
   const [tellParent, setTellParent] = useAtom(tellParentOf(sessionId))
-  return [tellParent, setTellParent]
+  const parentId = session?.parentSessionId ?? null
+  // From the send on, the choice is made, though `started` stays false until the agent starts.
+  const open =
+    session !== undefined &&
+    (session.status === "idle" || session.status === "failed") &&
+    awaitsFirstAgent(session)
+  return parentId === null || !open ? null : { parentId, tellParent, setTellParent }
 }
 
 const useFirstMessageFailure: UiHost["useFirstMessageFailure"] = (sessionId) => {

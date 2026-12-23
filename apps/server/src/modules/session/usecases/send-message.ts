@@ -2,6 +2,7 @@ import type { ImageData, MessageSender } from "@ivin/contracts/transcript"
 import {
   SendMessageError,
   type Session,
+  awaitsFirstAgent,
   SessionNotFound,
   type WorkingFolderChoice,
   WorkingFolderDeleted,
@@ -93,9 +94,10 @@ const keepFirstMessageFailure = (sessionId: string, message: string, cause: Caus
     yield* setSessionStatus(sessionId, "failed")
   }).pipe(Effect.catchCause((failure) => logFailure("keep the first message failure", failure)))
 
-const parentToTell = ({ parentSessionId, started }: Session) =>
+const parentToTell = (child: Session) =>
   Effect.gen(function* () {
-    if (started || parentSessionId === null) return undefined
+    const { parentSessionId } = child
+    if (parentSessionId === null || !awaitsFirstAgent(child)) return undefined
     const parent = yield* (yield* SessionStore).findById(parentSessionId)
     // An archived or deleted parent takes no message, so the agent is not asked to send it one.
     if (parent === null || parent.archivedAt !== null) return undefined

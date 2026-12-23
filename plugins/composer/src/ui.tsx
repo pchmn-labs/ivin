@@ -103,9 +103,12 @@ function PendingSheet({ session }: { session: Session }) {
   )
 }
 
-function ChildSheet({ sessionId, parentId }: { sessionId: string; parentId: string }) {
+function ChildSheet({
+  parentId,
+  tellParent,
+  setTellParent,
+}: NonNullable<ReturnType<typeof useTellParent>>) {
   const parent = useSession(parentId)
-  const [tellParent, setTellParent] = useTellParent(sessionId)
   return (
     <ActionSheet
       icon="chats"
@@ -133,6 +136,7 @@ function Composer({ sessionId }: { sessionId: string }) {
   const [refusal, setRefusal] = useState<string | null>(null)
   const { send, failure } = useSendMessage(sessionId)
   useTakeUnreadMessages(sessionId)
+  const parentChoice = useTellParent(sessionId)
   const interrupt = useInterruptSession(sessionId)
   const session = useSession(sessionId)
   const { agents } = useSettings()
@@ -328,9 +332,7 @@ function Composer({ sessionId }: { sessionId: string }) {
         session && (
           <>
             <Slot slot="composer.above" props={{ session, isEmptyComposer }} />
-            {session.parentSessionId !== null && !session.started && !preparing && (
-              <ChildSheet sessionId={sessionId} parentId={session.parentSessionId} />
-            )}
+            {parentChoice && <ChildSheet {...parentChoice} />}
             <PendingSheet session={session} />
             {relaunchSheet}
             {firstMessageSheet}

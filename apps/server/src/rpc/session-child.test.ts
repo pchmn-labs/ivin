@@ -392,3 +392,29 @@ test("a child whose parent was archived before its first message starts without 
   expect(sent.map(({ text }) => text)).toEqual(["go"])
   expect(error).toMatchObject({ _tag: "SessionOutOfReach", reason: "archived" })
 })
+
+test("a child whose agent failed to start on its first message is asked to report by the next one", async () => {
+  const db = newDatabase()
+  const sent: ScriptedSend[] = []
+  const child = await withServer(
+    (client) =>
+      Effect.gen(function* () {
+        yield* client["project.open"]({ path: "/p" })
+        const parent = yield* client["session.create"]({ projectPath: "/p" })
+        const { id } = yield* client["session.create"]({
+          projectPath: "/p",
+          parentSessionId: parent.id,
+        })
+        yield* say(client, id, "go", { tellParent: true })
+        return yield* untilSession(client, id, ({ status }) => status === "failed")
+      }),
+    { db, harnesses: [layerScripted(turns, { turnFor, startFailure: "no agent" })] },
+  )
+  await withServer((client) => say(client, child.id, "go again", { tellParent: true }), {
+    db,
+    harnesses: [layerScripted(turns, { turnFor, sent })],
+  })
+
+  expect(child.started).toBe(true)
+  expect(sent[0]?.text).toContain(`(id ${child.parentSessionId})`)
+})

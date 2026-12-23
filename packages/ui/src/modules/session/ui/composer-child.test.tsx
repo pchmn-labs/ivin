@@ -84,3 +84,13 @@ test("a child whose parent is gone says so, and offers no choice", async () => {
   await expect.element(sheet().getByText(/archived or deleted/)).toBeVisible()
   await expect.element(tell()).not.toBeInTheDocument()
 })
+
+test("the choice goes while the agent starts, and comes back when it did not start", async () => {
+  const server = await mount()
+  await expect.element(tell()).toBeVisible()
+  server.setStatus("child", "working")
+  await expect.element(sheet()).not.toBeInTheDocument()
+  server.sessions.set("child", { ...server.sessions.get("child")!, started: true })
+  server.setStatus("child", "failed")
+  await expect.element(tell()).toBeVisible()
+})
