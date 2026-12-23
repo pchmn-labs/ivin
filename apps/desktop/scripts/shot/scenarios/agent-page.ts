@@ -156,12 +156,12 @@ const run = async (shot: Shot) => {
     await window.waitForTimeout(1600)
 
     const typing = mcp.call("browser_type", { pageId, ref: search, text: "invoice march" })
-    await window.waitForTimeout(650)
+    await window.waitForTimeout(800)
     await composite(shot, "type")
     await typing
     await window.waitForTimeout(400)
     const clicking = mcp.call("browser_click", { pageId, ref: compose })
-    await window.waitForTimeout(650)
+    await window.waitForTimeout(800)
     await composite(shot, "click")
     await clicking
     await mcp.call("browser_screenshot", { pageId })

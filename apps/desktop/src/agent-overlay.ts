@@ -1,15 +1,22 @@
 import { systemPreferences, WebContentsView, type BrowserWindow, type WebContents } from "electron"
-import { agentOverlayHtml, lookCss, type AgentOverlayLook } from "./agent-overlay-page.ts"
+import { agentOverlayHtml, GLIDE_MS, lookCss, type AgentOverlayLook } from "./agent-overlay-page.ts"
 
-export interface AgentTarget {
+export interface CursorPoint {
   readonly x: number
   readonly y: number
-  readonly width: number
-  readonly height: number
-  readonly label: string
 }
 
-const GLIDE_MS = 300
+export interface AgentTarget extends CursorPoint {
+  readonly label: string
+  // Shows a ripple where the cursor lands.
+  readonly ripple: boolean
+  // Where a cursor not drawn yet starts from; null for the page's center.
+  readonly from: CursorPoint | null
+}
+
+const PRESS_MS = 120
+// The least time the cursor rests on a target before it leaves for the next one.
+const REST_MS = 600
 const READY_TIMEOUT_MS = 1_000
 const FADE_MS = 350
 const SHOT_MS = 1_600
@@ -52,6 +59,7 @@ export const createAgentOverlay = (options: {
     )
   let destroyed = false
   let shotEnds = 0
+  let restEnds = 0
 
   const run = async (call: string) => {
     const loaded = await Promise.race([ready, sleep(READY_TIMEOUT_MS).then(() => false)])
@@ -81,8 +89,12 @@ export const createAgentOverlay = (options: {
     // Resolves once the cursor has landed on the target, so the page reacts after the cue.
     mark: async (target: AgentTarget) => {
       if (!view.getVisible()) return
+      const still = reducedMotion()
+      if (!still) await sleep(Math.max(0, restEnds - Date.now()))
       const shown = await run(`agent.mark(${JSON.stringify(target)})`)
-      if (shown && !reducedMotion()) await sleep(GLIDE_MS)
+      if (!shown || still) return
+      await sleep(GLIDE_MS + PRESS_MS)
+      restEnds = Date.now() + REST_MS
     },
     shot: () => {
       if (!view.getVisible()) return

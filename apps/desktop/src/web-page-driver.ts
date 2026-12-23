@@ -128,8 +128,10 @@ export const cdpClick = async (
   backendNodeId: number,
   before?: BeforeInput,
 ) => {
-  const box = await boxOf(contents, backendNodeId)
-  await before?.(box)
+  const cued = await boxOf(contents, backendNodeId)
+  await before?.(cued)
+  // The page can move the element while the cue plays.
+  const box = before === undefined ? cued : await boxOf(contents, backendNodeId)
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
   await send(contents, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y })
