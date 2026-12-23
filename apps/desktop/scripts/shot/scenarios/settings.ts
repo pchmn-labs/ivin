@@ -44,10 +44,14 @@ const makePluginRepository = (home: string) => {
 }
 
 const run = async (shot: Shot) => {
-  const { app, window, sidebar, shoot } = shot
+  const { app, window, sidebar, shoot, repo } = shot
   const home = await app.evaluate(() => process.env.IVIN_HOME!)
   writeUserPlugin(home)
   const pluginRepository = makePluginRepository(home)
+  writeFileSync(
+    join(home, "plugin-projects.json"),
+    JSON.stringify({ "word-count": [repo, "/Users/me/closed-project"] }),
+  )
   await openProject(shot)
   const settingsSections = await openSettings(window)
   await shoot("settings")
@@ -123,6 +127,10 @@ const run = async (shot: Shot) => {
   await window.getByRole("button", { name: "Update Word count" }).click()
   await window.getByText("Up to date").waitFor()
   await shoot("settings-installed-from-git")
+  await window.getByRole("button", { name: /^Projects of Word count/ }).click()
+  await window.getByRole("checkbox", { name: "All projects" }).waitFor()
+  await shoot("settings-installed-picked-projects")
+  await window.keyboard.press("Escape")
   await window.getByRole("button", { name: "Word count", exact: true }).click()
   await window.getByRole("button", { name: "Release notes", exact: true }).click()
   await window.getByRole("button", { name: "Open in ivin: Release notes" }).waitFor()
