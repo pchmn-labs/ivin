@@ -65,7 +65,7 @@ const run = async (shot: Shot) => {
   await window.getByRole("menuitemradio", { name: "Purple" }).waitFor()
   await shoot("group-menu")
   await window.keyboard.press("Escape")
-  await window.getByRole("button", { name: "New session" }).first().click()
+  await window.locator(".tabs").getByRole("button", { name: "New session" }).click()
   await window.getByTestId("tab").nth(3).waitFor()
   await name.click()
   await window.locator('[data-testid="tab"][data-icon-only]').first().waitFor()
