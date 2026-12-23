@@ -1,0 +1,227 @@
+.family-card {
+  margin: 0 var(--iv-space-6) var(--iv-space-2);
+  overflow: hidden;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+  background: color-mix(in srgb, var(--iv-bg-raised) 50%, transparent);
+  box-shadow: var(--iv-depth-surface);
+}
+
+.family-card,
+.iv-action-sheet.family-sheet {
+  font-size: var(--iv-text-md);
+  line-height: var(--iv-text-md-lh);
+  padding: var(--iv-space-1);
+}
+
+.other-card {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  height: 38px;
+  padding: 0 var(--iv-space-3);
+  color: var(--iv-text-muted);
+}
+
+.family-head,
+.family-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-2);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: none;
+  color: var(--iv-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.family-head {
+  color: var(--iv-text-muted);
+}
+
+.family-head:hover,
+.family-row:hover {
+  background: var(--iv-bg-hover);
+  color: var(--iv-text);
+}
+
+.family-head:focus-visible,
+.family-row:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.family-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Cuts a sixth row in half, so the list shows it scrolls. */
+  max-height: min(164px, 25dvh);
+  overflow-y: auto;
+}
+
+.family-head + .family-list {
+  margin-top: 2px;
+}
+
+.family-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+}
+
+.family-mark[data-archived] {
+  opacity: 0.45;
+}
+
+.family-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  white-space: nowrap;
+}
+
+.family-meta {
+  flex: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.family-meta [data-status="waiting"],
+.family-needs {
+  color: var(--iv-attention);
+}
+
+.family-meta [data-status="failed"] {
+  color: var(--iv-danger);
+}
+
+.family-needs {
+  font-size: var(--iv-text-xs);
+}
+
+.family-chevron {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--iv-text-faint);
+  transition: transform var(--iv-duration-base) var(--iv-ease-out);
+}
+
+.family-chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.family-chevron--end {
+  width: 12px;
+  margin-left: auto;
+}
+
+.family-card .family-needs {
+  margin-left: auto;
+}
+
+.family-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  margin-left: var(--iv-space-1);
+}
+
+.family-more {
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-xs);
+}
+
+.family-sheet {
+  container-type: inline-size;
+}
+
+/* The count and who needs the user keep the room. */
+@container (max-width: 380px) {
+  .family-marks {
+    display: none;
+  }
+}
+
+/* The tasks sheet under it meets this one's plain edge, as under any other sheet. */
+.iv-composer__sheets:has(.family-sheet) .iv-tasks-sheet {
+  border-top: 1px solid var(--iv-border-strong);
+}
+
+.family-label {
+  flex: none;
+  margin-right: var(--iv-space-1);
+  color: var(--iv-text-muted);
+}
+
+.family-lead {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--iv-text-faint);
+}
+
+.family-dot {
+  width: var(--iv-dot-size);
+  height: var(--iv-dot-size);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.family-task-icon {
+  color: var(--iv-text-faint);
+}
+
+.family-task-title {
+  color: var(--iv-text);
+}
+
+/* A sheet under another meets its plain edge. */
+.iv-composer__sheets
+  .iv-action-sheet.family-sheet[data-tone="neutral"]
+  + .family-sheet.iv-action-sheet[data-with-tasks] {
+  border-top: 1px solid var(--iv-border-strong);
+  border-radius: 0;
+}
+
+/* This tasks line stands for the real sheet's own; the sheet shows only its open list. */
+.iv-composer__sheets:has(.family-sheet[data-with-tasks]) {
+  .iv-tasks-sheet__line,
+  .iv-tasks-sheet:has(> .iv-tasks-sheet__line[aria-expanded="false"]) {
+    display: none;
+  }
+
+  .iv-action-sheet.iv-tasks-sheet[data-tone="neutral"][data-testid] {
+    /* Not 0, which would let the list's top margin out of the sheet. */
+    padding-top: 1px;
+    border-top: 0;
+    animation: none;
+  }
+}
+
+/* Only the sheet that asks has a dashed edge, not the line between the two under it. */
+.iv-composer__sheets:has(.iv-action-sheet[data-tone="attention"])
+  .family-sheet[data-tone="neutral"]:not([data-with-tasks])
+  ~ .iv-tasks-sheet[data-tone="neutral"] {
+  border-top: 1px solid var(--iv-border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .family-chevron {
+    transition: none;
+  }
+}
