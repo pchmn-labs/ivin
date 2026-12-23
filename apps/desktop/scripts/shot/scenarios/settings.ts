@@ -76,7 +76,7 @@ const run = async (shot: Shot) => {
   await window.getByRole("button", { name: "Add a variable" }).click()
   await window.keyboard.type("PATH")
   await window.keyboard.press("Enter")
-  await window.getByText(/^ivin sets PATH itself/).waitFor()
+  await window.getByText(/^PATH is reserved by ivin/).waitFor()
   await shoot("settings-agents-variables-refused")
   await window.keyboard.press("Escape")
   await variables.click()

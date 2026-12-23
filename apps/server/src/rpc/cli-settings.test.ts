@@ -205,6 +205,6 @@ test("ivin settings writes and prints an agent's variables, and says why it refu
   expect(written.applied?.claude.env).toEqual({ CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" })
   expect(printed.stdout).toContain('claude.env = {"A":"1"}\n')
   expect(refused.code).toBe(1)
-  expect(refused.stderr).toContain('claude.env cannot hold "PATH": ivin sets PATH itself')
+  expect(refused.stderr).toContain('claude.env cannot hold "PATH": PATH is reserved by ivin')
   expect(refused.file).toBe(text)
 }, 20_000)
