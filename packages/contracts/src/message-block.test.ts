@@ -45,3 +45,17 @@ test("a block written inside another one stays its text", () => {
   const paste = quotedBlock(quote)
   expect(splitBlocks(pastedBlock(paste))).toEqual([{ type: "paste", text: paste }])
 })
+
+test("a quote keeps an item id that holds markup", () => {
+  const quote: QuotedText = { text: "a", itemId: 'x"y>\n<z%', role: "user" }
+  expect(splitBlocks(quotedBlock(quote))).toEqual([{ type: "quote", quote }])
+})
+
+test("a block with attributes that are not its own stays text", () => {
+  for (const text of [
+    '<pasted-text chars="1" extra="x">\na\n</pasted-text>',
+    '<quoted-text chars="1">\na\n</quoted-text>',
+    '<quoted-text chars="1" item="%E0%A4%A">\na\n</quoted-text>',
+  ])
+    expect(splitBlocks(text)).toEqual([{ type: "text", text }])
+})

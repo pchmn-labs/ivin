@@ -2,12 +2,7 @@ import type { TextRange } from "@ivin/plugin-api/ui"
 import { makeKeyedValues } from "@ivin/state/keyed-values"
 import { Atom } from "effect/reactivity"
 
-export interface LitRange extends TextRange {
-  // Lights the offsets as they are when the text is not found there.
-  readonly orOffsets?: boolean
-}
-
-export type JumpLight = "message" | LitRange
+export type JumpLight = "message" | TextRange
 
 export interface JumpTarget {
   readonly itemId: string

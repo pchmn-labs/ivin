@@ -21,8 +21,9 @@ export const quoteInDraft = (
   sessionId: string,
   quote: QuotedText,
 ) => {
-  // A whole message may hold blocks of its own; the quote takes what the user reads.
-  const read = quote.range === undefined ? { ...quote, text: copiedText(quote.text, []) } : quote
+  // A whole message comes as written, with its own blocks; a selection is already what the user reads.
+  const whole = quote.role !== undefined && quote.range === undefined
+  const read = whole ? { ...quote, text: copiedText(quote.text, []) } : quote
   if (fields.get(sessionId)?.(read)) return
   registry.update(draftOf(sessionId), (draft) => withQuote(draft, read))
 }

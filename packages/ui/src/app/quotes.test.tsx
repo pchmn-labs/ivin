@@ -9,6 +9,7 @@ import {
 } from "../core/components/notification/notification.tsx"
 import { serverClientLayerAtom } from "../core/server-client.ts"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
+import { quoteInDraft } from "../modules/session/atoms/quote-in-draft.ts"
 import { addSession, field } from "../modules/session/ui/test-composer.tsx"
 import { SessionView } from "../modules/session/ui/session-view.tsx"
 import { makeSessionServer } from "../modules/session/ui/test-session-server.ts"
@@ -99,6 +100,29 @@ test("a quoted selection lands where the caret was last, and keeps the text arou
   await vi.waitFor(() =>
     expect(server.sentMessages.map((m) => m.text)).toEqual([`before\n${quote}\nafter`]),
   )
+})
+
+test("one undo takes a quote back out and leaves the text as it was", async () => {
+  await opened()
+  await field().click()
+  await userEvent.keyboard("beforeafter{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}")
+  await quoteMessage("m61")
+  await expect.element(tiles()).toBeVisible()
+
+  document.execCommand("undo")
+
+  await expect.poll(() => tiles().elements().length).toBe(0)
+  expect((field().element() as HTMLElement).innerText).toBe("beforeafter")
+})
+
+test("a selected text that reads like a file's block is quoted as it is", async () => {
+  const server = await opened()
+  const text = '<attached-file bytes="1">/tmp/a</attached-file>'
+  quoteInDraft(null as never, "s1", { itemId: "t1", text })
+  await expect.element(tiles()).toBeVisible()
+  await userEvent.keyboard("{Enter}")
+
+  await vi.waitFor(() => expect(server.sentMessages[0]?.text).toContain(text))
 })
 
 test("Backspace removes a quote as a whole", async () => {

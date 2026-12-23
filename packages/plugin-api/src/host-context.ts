@@ -39,6 +39,7 @@ import type {
   ReorderPlacement,
 } from "./components/layout.ts"
 import type { HarnessChoice } from "./components/composer.ts"
+import type { MessageQuote } from "./message-quote.ts"
 import type { IconName } from "./components/marks.ts"
 import type { MethodFailure, MethodParameters, MethodResult } from "./methods.ts"
 
@@ -183,16 +184,6 @@ export interface DraftImage extends ImageData {
 export interface Draft {
   readonly text: string
   readonly images: ReadonlyArray<DraftImage>
-}
-
-// Text of the transcript the user quotes in a message.
-export interface MessageQuote {
-  readonly itemId: string
-  // Absent for a text no message holds alone, such as a tool call's output.
-  readonly role?: "user" | "assistant"
-  readonly text: string
-  // Offsets in the message's drawn text; absent for a whole message.
-  readonly range?: { readonly start: number; readonly end: number }
 }
 
 export interface SessionLocationLabel {

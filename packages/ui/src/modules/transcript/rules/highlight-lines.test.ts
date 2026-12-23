@@ -20,10 +20,10 @@ test("a range is located when its text has line breaks the drawn text lacks", ()
   })
 })
 
-test("a range that crosses a tile, whose label no selection holds, keeps its offsets when asked to", () => {
+test("a range that crosses a tile keeps its place, even when its text stands alone further on", () => {
   const range = { start: 0, end: 13, text: "one \n two" }
-  expect(locateRange("one Label two", range)).toBeNull()
-  expect(locateRange("one Label two", { ...range, orOffsets: true })).toEqual({ start: 0, end: 13 })
+  expect(locateRange("one Label two", range)).toEqual({ start: 0, end: 13 })
+  expect(locateRange("one Label two, one \n two", range)).toEqual({ start: 0, end: 13 })
 })
 
 test("a range whose text is gone is not located", () => {

@@ -16,24 +16,28 @@ interface Rect {
 
 export const LINE_BOX_HEIGHT = 18
 
-const withoutSpaces = (text: string) => text.replace(/\s+/g, "")
+// A quote's text has line breaks the drawn text lacks, and lacks the labels of the tiles it crosses.
+const holdsInOrder = (drawn: string, text: string) => {
+  let at = 0
+  for (const char of text.replace(/\s+/g, "")) {
+    at = drawn.indexOf(char, at) + char.length
+    if (at < char.length) return false
+  }
+  return true
+}
 
 // The range's offsets when its text is still there, else the nearest place its text is; null once it is gone.
 export const locateRange = (
   text: string,
-  range: TextRange & { readonly orOffsets?: boolean },
+  range: TextRange,
 ): { readonly start: number; readonly end: number } | null => {
-  if (range.text === "") return null
-  // A quote's text has line breaks between blocks that the drawn text lacks.
-  if (withoutSpaces(text.slice(range.start, range.end)) === withoutSpaces(range.text))
+  if (range.text.trim() === "") return null
+  if (range.end <= text.length && holdsInOrder(text.slice(range.start, range.end), range.text))
     return { start: range.start, end: range.end }
   let best: number | null = null
   for (let at = text.indexOf(range.text); at !== -1; at = text.indexOf(range.text, at + 1))
     if (best === null || Math.abs(at - range.start) < Math.abs(best - range.start)) best = at
-  if (best !== null) return { start: best, end: best + range.text.length }
-  return range.orOffsets === true && range.end <= text.length
-    ? { start: range.start, end: range.end }
-    : null
+  return best === null ? null : { start: best, end: best + range.text.length }
 }
 
 // One box per line, as tall whatever the text's size: rects whose middles share a line merge.

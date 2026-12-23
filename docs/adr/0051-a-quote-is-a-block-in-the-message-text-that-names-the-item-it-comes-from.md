@@ -10,7 +10,7 @@ The user quotes a message, or text selected in the transcript, in the composer. 
 
 The agent reads the whole text and who wrote it. `item` is the transcript item, and `start` and `end` are offsets in the message as drawn, so the window can jump back to the passage and light it. A whole message has no offsets. A text that no message holds alone, such as a tool call's output, has no `from`.
 
-The block lives in the text, as pasted text does ([ADR-0023](0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)), so the draft, pending messages and the transcript need no new field, table or RPC. One pass reads both kinds of block, so a block written inside another one stays its text. An `[Image #N]` stays in the quoted text too, because it tells the agent which image the passage is about.
+The block lives in the text, as pasted text does ([ADR-0023](0023-a-long-pasted-text-travels-in-the-message-text-and-opens-as-a-view.md)), so the draft, pending messages and the transcript need no new field, table or RPC. One function of the plugin API (`splitBlocks`) reads both kinds of block for the server, the window and the plugins, so a block written inside another one stays its text. An `[Image #N]` stays in the quoted text too, because it tells the agent which image the passage is about.
 
 ## Considered options
 

@@ -334,6 +334,11 @@ const startsLine = (range: Range) => {
   return /^\n?$/.test(charAround(range, "before"))
 }
 
+const holdsContent = (range: Range) =>
+  [...range.cloneContents().childNodes].some(
+    (node) => node.nodeType !== Node.TEXT_NODE || node.nodeValue !== "",
+  )
+
 const contentsEnd = (element: HTMLElement) => {
   const end = document.createRange()
   end.selectNodeContents(element)
@@ -596,9 +601,21 @@ export function MessageEditor({
       const range = at && element.contains(at.startContainer) ? at : contentsEnd(element)
       range.collapse(false)
       select(range)
-      if (!startsLine(range)) document.execCommand("insertLineBreak")
-      insertPieces([quoteMarkerElement(quote)], null, false)
-      document.execCommand("insertLineBreak")
+      const tail = range.cloneRange()
+      tail.setEnd(element, element.childNodes.length)
+      const last = !holdsContent(tail)
+      const marker = quoteMarkerElement(quote)
+      marker.dataset.inserted = ""
+      // One command, so one undo removes the quote; a last empty line shows only with a second <br>.
+      const html = `${startsLine(range) ? "" : "<br>"}${marker.outerHTML}<br>${last ? "<br>" : ""}`
+      document.execCommand("insertHTML", false, html)
+      const inserted = element.querySelector<HTMLElement>("[data-inserted]")
+      if (inserted) {
+        delete inserted.dataset.inserted
+        const below = document.createRange()
+        below.setStartAfter(inserted.nextSibling ?? inserted)
+        select(below)
+      }
       emit()
       return true
     },
