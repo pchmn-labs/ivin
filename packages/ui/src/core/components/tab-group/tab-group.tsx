@@ -1,5 +1,12 @@
 import { Icon, IconButton, Menu, Tooltip, type CoreMenuItem } from "@ivin/kit"
-import type { HTMLAttributes, ReactNode, Ref } from "react"
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+  type Ref,
+} from "react"
 import "./tab-group.css"
 
 // The rest goes on the frame, which a context menu wraps.
@@ -13,6 +20,22 @@ interface GroupNameProps<E> extends Omit<HTMLAttributes<E>, "className"> {
   readonly field: ReactNode
 }
 
+// Reports whether the name is wider than its place.
+function NameText({ name, onCut }: { name: string; onCut: (cut: boolean) => void }) {
+  const text = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const element = text.current!
+    const observer = new ResizeObserver(() => onCut(element.scrollWidth > element.clientWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [name, onCut])
+  return (
+    <span ref={text} className="iv-tab-group__text">
+      {name}
+    </span>
+  )
+}
+
 // In the tab bar.
 export function TabGroupName({
   name,
@@ -22,10 +45,11 @@ export function TabGroupName({
   field,
   ...frame
 }: GroupNameProps<HTMLSpanElement>) {
+  const [cut, setCut] = useState(false)
   return (
     <span {...frame} className="iv-tab-group__name" data-renaming={field !== null || undefined}>
       {field ?? (
-        <Tooltip content={name}>
+        <Tooltip content={name} disabled={!cut}>
           <button
             ref={button}
             type="button"
@@ -33,7 +57,7 @@ export function TabGroupName({
             aria-expanded={!folded}
             onClick={() => onFold(!folded)}
           >
-            <span className="iv-tab-group__text">{name}</span>
+            <NameText name={name} onCut={setCut} />
           </button>
         </Tooltip>
       )}
@@ -57,6 +81,7 @@ export function TabGroupHeading({
   readonly selected: boolean
   readonly menu: ReadonlyArray<CoreMenuItem>
 }) {
+  const [cut, setCut] = useState(false)
   return (
     <div
       {...frame}
@@ -65,7 +90,7 @@ export function TabGroupHeading({
       data-selected={selected || undefined}
     >
       {field ?? (
-        <Tooltip content={name} side="right">
+        <Tooltip content={name} side="right" disabled={!cut}>
           <button
             ref={button}
             type="button"
@@ -77,7 +102,7 @@ export function TabGroupHeading({
               <Icon name="chevron-right" size={12} />
             </span>
             <span className="iv-tab-group__label">
-              <span className="iv-tab-group__text">{name}</span>
+              <NameText name={name} onCut={setCut} />
             </span>
             {end}
           </button>

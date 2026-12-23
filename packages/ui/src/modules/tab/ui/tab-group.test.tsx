@@ -59,6 +59,7 @@ test("a group made from a tab's menu is named right away, then takes another tab
   await userEvent.keyboard("Checkout{Enter}")
   await expect.element(groupName()).toHaveFocus()
   await expect.element(groupName()).toHaveAttribute("aria-expanded", "true")
+  expect(groupName().element().matches(":focus-visible")).toBe(false)
 
   await tab("beta").click({ button: "right" })
   await pick("Checkout")
@@ -143,6 +144,30 @@ test("a tab dragged beside a group's tab joins the group, and dragged before its
   await drag(tab("beta").element(), groupName().element(), -200)
   await vi.waitFor(() => expect(server.groups()).toEqual([["Checkout", "alpha", "gamma"]]))
   expect(server.tabOrder("/p")).toEqual(["beta", "alpha", "gamma"])
+})
+
+test("a group's line follows its name while a tab dragged from before it lands in it", async () => {
+  const server = await setup({ alpha: "idle", beta: "idle", gamma: "idle" }, ["beta"])
+  const name = groupName().element()
+  const frame = name.closest<HTMLElement>('[data-testid="tab-group"]')!
+  const lineStart = () =>
+    frame.getBoundingClientRect().left + parseFloat(getComputedStyle(frame, "::after").left)
+  const from = tab("alpha").element()
+  const start = from.getBoundingClientRect().left
+  const pointer = (target: EventTarget, type: string, clientX: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX }),
+    )
+  pointer(from, "pointerdown", start)
+  pointer(window, "pointermove", start + name.getBoundingClientRect().width + 10)
+
+  await expect.poll(() => name.getBoundingClientRect().left).toBeCloseTo(start, 0)
+  await expect.poll(lineStart).toBeCloseTo(start, 0)
+
+  pointer(window, "pointerup", start + name.getBoundingClientRect().width + 10)
+  await vi.waitFor(() => expect(server.groups()).toEqual([["Checkout", "alpha", "beta"]]))
+  await expect.poll(() => frame.hasAttribute("data-line-moves")).toBe(false)
+  expect(lineStart()).toBeCloseTo(frame.getBoundingClientRect().left, 0)
 })
 
 test("a group dragged by its name moves with its tabs, and does not fold", async () => {

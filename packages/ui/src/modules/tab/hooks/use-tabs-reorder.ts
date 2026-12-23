@@ -7,12 +7,18 @@ import {
   type Tab,
   type UiHost,
 } from "@ivin/plugin-api/ui"
-import { useDragReorder } from "../../../core/components/drag-reorder/drag-reorder.ts"
+import { useRef } from "react"
+import {
+  useDragReorder,
+  type Arrangement,
+} from "../../../core/components/drag-reorder/drag-reorder.ts"
+import { groupFrameOf, shiftGroupLine } from "../../../core/components/tab-group/group-line.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { reorderTabsAtom } from "../atoms/reorder-tabs.ts"
 import { setTabGroupAtom } from "../atoms/tab-groups.ts"
 import { apiTabKey } from "../rules/api-tab.ts"
 import { groupedKeysOf } from "../rules/grouped-bar.ts"
+import { groupLineShift } from "../rules/group-line.ts"
 import { landingOf, moveGroup, type Landing } from "../rules/move-in-groups.ts"
 
 const NAME = "group name\n"
@@ -51,6 +57,32 @@ export const useTabsReorderIn = (
   const draws = (groupId: string) =>
     foldedTabs || bar.groups.find(({ id }) => id === groupId)?.folded === false
 
+  const landing = (moved: string, target: string, placement: ReorderPlacement) => {
+    const groupName = target.startsWith(NAME) ? target.slice(NAME.length) : null
+    const at = groupName === null ? { tab: target } : { groupName }
+    return landingOf(bar, moved, at, placement, groupName !== null && draws(groupName))
+  }
+  const lined = useRef<ReadonlyArray<HTMLElement>>([])
+  const moveLines = (arrangement: Arrangement | null) => {
+    if (arrangement === null) {
+      for (const frame of lined.current) shiftGroupLine(frame, null)
+      lined.current = []
+      return
+    }
+    const { order, elements, moved, to } = arrangement
+    const from = order.indexOf(moved)
+    const landsIn =
+      to === from
+        ? (groupOfKey(bar.groups, moved)?.id ?? null)
+        : landing(moved, order[to]!, to > from ? "after" : "before").groupId
+    lined.current = bar.groups.flatMap((group) => {
+      const frame = groupFrameOf(elements[order.indexOf(nameKey(group.id))])
+      if (frame === null) return []
+      shiftGroupLine(frame, groupLineShift(arrangement, nameKey(group.id), group, landsIn))
+      return [frame]
+    })
+  }
+
   const tabDrag = useDragReorder({
     axis,
     keys: segments.flatMap((segment) =>
@@ -61,11 +93,8 @@ export const useTabsReorderIn = (
             ...(draws(segment.group.id) ? segment.tabs.map(apiTabKey) : []),
           ],
     ),
-    onMove: (moved, target, placement) => {
-      const groupName = target.startsWith(NAME) ? target.slice(NAME.length) : null
-      const at = groupName === null ? { tab: target } : { groupName }
-      land(moved, landingOf(bar, moved, at, placement, groupName !== null && draws(groupName)))
-    },
+    onMove: (moved, target, placement) => land(moved, landing(moved, target, placement)),
+    onArrange: moveLines,
   })
   const groupDrag = useDragReorder({
     axis,

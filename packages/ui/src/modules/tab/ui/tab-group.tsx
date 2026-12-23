@@ -79,7 +79,8 @@ const useGroupName = (group: Group, place: GroupPlace) => {
   const wasActive = useRef(false)
   useEffect(() => {
     if (wasActive.current && !active && document.activeElement === document.body)
-      button.current?.focus()
+      // Typing the name would otherwise draw the focus ring on it.
+      button.current?.focus({ focusVisible: false })
     wasActive.current = active
   }, [active])
   const end = (typed: string | null) => {
