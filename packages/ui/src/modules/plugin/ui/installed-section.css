@@ -1,14 +1,8 @@
-.iv-installed {
-  display: flex;
-  flex-direction: column;
-  gap: var(--iv-space-5);
-  margin-top: var(--iv-space-4);
-}
-
-.iv-installed__group {
+.iv-installed__needs-you {
   display: flex;
   flex-direction: column;
   gap: var(--iv-space-2);
+  margin-top: var(--iv-space-4);
 }
 
 .iv-installed__cards {
@@ -62,55 +56,45 @@
   box-shadow: inset 0 0 0 1px var(--iv-text-faint);
 }
 
-.iv-installed__switch {
-  /* Above the row-wide click target of the accordion. */
-  position: relative;
-  z-index: 1;
-  width: 1%;
+.iv-installed__plugins {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.iv-installed__table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.iv-installed__table th {
-  padding: 0 var(--iv-space-2) var(--iv-space-2);
-  color: var(--iv-text-faint);
-  font-size: var(--iv-text-xs);
-  font-weight: var(--iv-weight-medium);
-  text-align: left;
-}
-
-.iv-installed__table td {
-  height: 32px;
-  padding: 0 var(--iv-space-2);
+.iv-installed__plugin + .iv-installed__plugin {
   border-top: 1px solid var(--iv-border);
 }
 
-.iv-installed__table tr:has(> td > .iv-installed__toggle) {
+.iv-installed__row {
   position: relative;
-}
-
-.iv-installed__table tr[data-open] td,
-.iv-installed__table tr:has(> td > .iv-installed__toggle):hover td {
-  background: var(--iv-bg-hover);
+  display: grid;
+  /* Fixed widths, so every line keeps the same columns. */
+  grid-template-columns: auto minmax(0, 1fr) 88px 120px auto auto;
+  align-items: center;
+  gap: 0 var(--iv-space-3);
+  min-height: 40px;
+  padding: var(--iv-space-1) var(--iv-space-3);
 }
 
 .iv-installed__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--iv-space-2);
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
   color: var(--iv-text);
   font: inherit;
-  white-space: nowrap;
-  cursor: default;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-/* Stretches the click target over the whole row, so the row needs no handler of its own. */
+.iv-installed__toggle[data-off] {
+  color: var(--iv-text-muted);
+}
+
+/* Stretches the click target over the whole line, so the line needs no handler of its own. */
 .iv-installed__toggle::after {
   position: absolute;
   inset: 0;
@@ -121,42 +105,87 @@
   outline: none;
 }
 
-.iv-installed__table tr:has(> td > .iv-installed__toggle:focus-visible) {
+.iv-installed__row:has(> .iv-installed__toggle:focus-visible) {
   outline: 2px solid var(--iv-focus-ring);
   outline-offset: -2px;
 }
 
-.iv-installed__chevron {
-  display: inline-flex;
-  color: var(--iv-text-faint);
-  transition: rotate var(--iv-duration-fast) var(--iv-ease-out);
+@media (hover: hover) and (pointer: fine) {
+  .iv-installed__row:hover {
+    background: var(--iv-bg-hover);
+  }
 }
 
-.iv-installed__toggle[aria-expanded="true"] .iv-installed__chevron {
-  rotate: 90deg;
+.iv-installed__runs {
+  color: var(--iv-text-muted);
+  white-space: nowrap;
 }
 
-.iv-installed__detail td {
-  height: auto;
-  padding: var(--iv-space-1) var(--iv-space-2) var(--iv-space-2);
-  background: transparent;
+.iv-installed__projects {
+  display: flex;
+  min-width: 0;
 }
 
-.iv-installed__detail-body {
+.iv-installed__switch {
+  /* Above the line-wide click target. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+}
+
+.iv-installed__detail {
   display: flex;
   flex-direction: column;
-  gap: var(--iv-space-2);
-  padding-bottom: var(--iv-space-1);
+  gap: var(--iv-space-3);
+  /* Starts under the name. */
+  padding: var(--iv-space-1) var(--iv-space-3) var(--iv-space-3)
+    calc(2 * var(--iv-space-3) + var(--iv-dot-size));
+}
+
+.iv-installed__detail p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.iv-installed__failure {
+  padding: 0 var(--iv-space-3) var(--iv-space-2);
 }
 
 .iv-installed__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--iv-space-2);
 }
 
+/* The first button's text, not its hidden edge, starts under the text above. */
+.iv-installed__detail .iv-installed__actions > .iv-button:first-child {
+  margin-left: calc(-1 * var(--iv-space-2) - 1px);
+}
+
+@container (max-width: 460px) {
+  .iv-installed__row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    padding-block: var(--iv-space-2);
+  }
+
+  .iv-installed__toggle {
+    grid-column: 2 / 4;
+  }
+
+  .iv-installed__runs {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .iv-installed__projects {
+    grid-row: 2;
+    grid-column: 3;
+  }
+}
+
 .iv-installed__tag {
-  /* Above the row-wide click target, so its title still shows on hover. */
+  /* Above the line-wide click target, so its title still shows on hover. */
   position: relative;
   z-index: 1;
   margin-left: var(--iv-space-2);

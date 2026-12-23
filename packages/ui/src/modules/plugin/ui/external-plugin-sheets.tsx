@@ -1,32 +1,19 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import type { ExternalPlugin } from "@ivin/contracts/plugin"
 import { Button, ErrorMessage } from "@ivin/kit"
-import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { ActionSheet } from "../../../core/components/action-sheet/action-sheet.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
-import { externalPluginsAtom, trustExternalPluginOf } from "../atoms/external-plugins.ts"
-import { trustFailureMessage } from "../rules/trust-failure-message.ts"
+import { externalPluginsAtom } from "../atoms/external-plugins.ts"
+import { useTrustExternalPlugin } from "../hooks/use-trust-external-plugin.ts"
+import { externalSourceText } from "../rules/external-source.ts"
 import { PluginReview } from "./plugin-review.tsx"
 import "./project-plugin-sheets.css"
 
-const sourceText = ({ url, path }: ExternalPlugin["source"]) =>
-  path === null ? url : `${url}, folder ${path}`
-
 function TrustSheet({ plugin, moreWaiting }: { plugin: ExternalPlugin; moreWaiting: number }) {
   const [reviewing, setReviewing] = useState(false)
-  const family = trustExternalPluginOf(plugin.id)
-  const result = useAtomValue(family)
-  const setTrusted = useAtomSet(family)
-  const trust = () => setTrusted({ id: plugin.id, hash: plugin.hash })
-  const failure = AsyncResult.isFailure(result)
-    ? trustFailureMessage(
-        Cause.squash(result.cause),
-        plugin.name,
-        `“${plugin.name}” is no longer installed.`,
-      )
-    : null
+  const { trust, trusting, failure } = useTrustExternalPlugin(plugin)
   const isNew = plugin.state === "new"
   return (
     <ActionSheet
@@ -53,7 +40,7 @@ function TrustSheet({ plugin, moreWaiting }: { plugin: ExternalPlugin; moreWaiti
           >
             {reviewing ? "Hide" : "Review"}
           </Button>
-          <Button variant="primary" disabled={result.waiting} onClick={trust}>
+          <Button variant="primary" disabled={trusting} onClick={trust}>
             Trust this version
           </Button>
         </>
@@ -62,8 +49,8 @@ function TrustSheet({ plugin, moreWaiting }: { plugin: ExternalPlugin; moreWaiti
       <div className="iv-project-plugin-sheet__body">
         <Text size="sm" tone="muted">
           {isNew
-            ? `Installed from ${sourceText(plugin.source)}. It runs code in ivin, outside the agent's approvals.`
-            : `Its files from ${sourceText(plugin.source)} changed since you trusted it. Until you trust this version, ivin keeps running the one you trusted before.`}
+            ? `Installed from ${externalSourceText(plugin.source)}. It runs code in ivin, outside the agent's approvals.`
+            : `Its files from ${externalSourceText(plugin.source)} changed since you trusted it. Until you trust this version, ivin keeps running the one you trusted before.`}
         </Text>
         {plugin.permissionsChanged && !isNew && (
           <Text size="sm" tone="muted">

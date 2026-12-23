@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { Button, ErrorMessage, Icon, IconButton, TextField } from "@ivin/kit"
+import { Button, ErrorMessage, IconButton, TextField } from "@ivin/kit"
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { Text } from "../../../core/components/text/text.tsx"
 import { setSettingOf, shownSettingOf } from "../atoms/set-setting.ts"
@@ -14,6 +14,7 @@ import {
 import { pendingAfter, pendingList, replacedItem, type PendingList } from "../rules/list-setting.ts"
 import { settingValue } from "../rules/setting-value.ts"
 import type { PageSetting } from "../rules/settings-page-sections.ts"
+import { AddLineButton, FoldedSetting } from "./folded-setting.tsx"
 import "./variables-setting.css"
 
 type Column = "name" | "value"
@@ -192,9 +193,7 @@ export function VariablesSetting({
         '.iv-variables-setting__cell[data-column="name"]',
       ) ?? []
     const line = focusAfter === "add" ? undefined : names[Math.min(focusAfter, names.length - 1)]
-    ;(
-      line ?? body.current?.querySelector<HTMLElement>(".iv-variables-setting__add button")
-    )?.focus()
+    ;(line ?? body.current?.querySelector<HTMLElement>(".iv-folded-setting__add button"))?.focus()
   }, [focusAfter])
 
   const found = variables.findIndex(({ name }) => name === editing?.name)
@@ -247,58 +246,52 @@ export function VariablesSetting({
   )
 
   return (
-    <li className="iv-settings-page__setting" data-nested={nested || undefined}>
-      <div className="iv-variables-setting">
-        <button
-          type="button"
-          className="iv-variables-setting__toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          aria-describedby={pathId}
-          onClick={() => setOpen(!open)}
-        >
-          <Text weight="medium">{setting.label}</Text>
-          <span className="iv-variables-setting__count">
-            {!open && countText(variables.length)}
-            <span className="iv-variables-setting__chevron" data-open={open || undefined}>
-              <Icon name="chevron-right" size={12} />
-            </span>
-          </span>
-        </button>
-        {open && (
-          <div className="iv-variables-setting__description">
-            <Text size="sm" tone="muted">
-              {setting.description}
+    <FoldedSetting
+      title={setting.label}
+      count={countText(variables.length)}
+      open={open}
+      onOpenChange={setOpen}
+      bodyId={bodyId}
+      describedBy={pathId}
+      nested={nested}
+      head={
+        <>
+          {open && (
+            <div className="iv-variables-setting__description">
+              <Text size="sm" tone="muted">
+                {setting.description}
+              </Text>
+            </div>
+          )}
+          <div id={pathId} className="iv-settings-page__path">
+            <Text size="xs" tone="faint" mono>
+              {setting.path}
             </Text>
           </div>
+        </>
+      }
+      foot={!open && failed}
+    >
+      <div ref={body}>
+        {(lines.length > 0 || failure !== null) && (
+          <div className="iv-folded-setting__box">
+            {lines.length > 0 && (
+              <ul className="iv-variables-setting__list" aria-label={setting.label}>
+                {lines}
+              </ul>
+            )}
+            {failed}
+          </div>
         )}
-        <div id={pathId} className="iv-settings-page__path">
-          <Text size="xs" tone="faint" mono>
-            {setting.path}
-          </Text>
-        </div>
-        {/* Hidden rather than removed, so folding keeps what is being typed. */}
-        <div ref={body} id={bodyId} className="iv-variables-setting__body" hidden={!open}>
-          {(variables.length > 0 || adding) && (
-            <ul className="iv-variables-setting__list" aria-label={setting.label}>
-              {lines}
-            </ul>
-          )}
-          {failed}
-          <span className="iv-variables-setting__add">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="plus"
-              disabled={disabled || editing !== null}
-              onClick={() => setEditing({ name: null, focus: "name" })}
-            >
-              Add a variable
-            </Button>
-          </span>
-        </div>
-        {!open && failed}
+        {!adding && (
+          <AddLineButton
+            disabled={disabled || editing !== null}
+            onClick={() => setEditing({ name: null, focus: "name" })}
+          >
+            Add a variable
+          </AddLineButton>
+        )}
       </div>
-    </li>
+    </FoldedSetting>
   )
 }

@@ -4,8 +4,10 @@ import {
   callNotFound,
   PluginContentChanged,
   PluginNotFound,
+  PluginNotInstalled,
   PluginRpcs,
   type ExternalPlugin,
+  type ExternalPluginUpdate,
   type PluginFailure,
   type PluginStatus,
   type PluginOnlyIn,
@@ -32,6 +34,15 @@ export const fakePluginSlice = () => {
   const pluginTrusts: Array<{ project: string; id: string; hash: string }> = []
   const externalPlugins: Array<ExternalPlugin> = []
   const externalPluginChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<ExternalPlugin>>())
+  const publishExternalPlugins = () =>
+    Effect.runSync(PubSub.publish(externalPluginChanges, [...externalPlugins]))
+  const pluginInstalls: Array<{
+    readonly url: string
+    readonly path?: string | undefined
+    readonly ref?: string | undefined
+  }> = []
+  const pluginInstallAnswers: Array<ExternalPlugin | PluginNotInstalled> = []
+  const pluginUpdateAnswers: Array<ExternalPluginUpdate | PluginNotInstalled> = []
   const externalTrusts: Array<{ id: string; hash: string }> = []
   const pluginsOnlyIn: Array<PluginOnlyIn> = []
   const pluginsOnlyInChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<PluginOnlyIn>>())
@@ -167,13 +178,37 @@ export const fakePluginSlice = () => {
         if (externalPlugins[at]!.hash !== hash) return Effect.fail(new PluginContentChanged({ id }))
         externalTrusts.push({ id, hash })
         externalPlugins[at] = { ...externalPlugins[at]!, state: "trusted", files: [], diff: "" }
-        Effect.runSync(PubSub.publish(externalPluginChanges, [...externalPlugins]))
+        publishExternalPlugins()
         return Effect.void
       }),
-    "plugin.install": ({ url }) =>
-      Effect.succeed({ id: url, name: url, commit: "0000000000000000000000000000000000000000" }),
-    "plugin.update": ({ id }) => Effect.fail(new PluginNotFound({ id })),
-    "plugin.uninstall": ({ id }) => Effect.fail(new PluginNotFound({ id })),
+    "plugin.install": (request) =>
+      Effect.suspend(() => {
+        pluginInstalls.push(request)
+        const answer = pluginInstallAnswers.shift()
+        if (answer === undefined) return Effect.die("The test gave no answer to plugin.install.")
+        if (answer instanceof PluginNotInstalled) return Effect.fail(answer)
+        externalPlugins.push(answer)
+        publishExternalPlugins()
+        return Effect.succeed({ id: answer.id, name: answer.name, commit: answer.source.commit })
+      }),
+    "plugin.update": ({ id }) =>
+      Effect.suspend(
+        (): Effect.Effect<ExternalPluginUpdate, PluginNotFound | PluginNotInstalled> => {
+          const answer = pluginUpdateAnswers.shift()
+          if (answer === undefined) return Effect.fail(new PluginNotFound({ id }))
+          return answer instanceof PluginNotInstalled ? Effect.fail(answer) : Effect.succeed(answer)
+        },
+      ),
+    "plugin.uninstall": ({ id }) =>
+      Effect.suspend(() => {
+        const at = externalPlugins.findIndex((plugin) => plugin.id === id)
+        if (at === -1) return Effect.fail(new PluginNotFound({ id }))
+        externalPlugins.splice(at, 1)
+        const status = pluginStatuses.findIndex((plugin) => plugin.id === id)
+        if (status !== -1) pluginStatuses.splice(status, 1)
+        publishExternalPlugins()
+        return Effect.void
+      }),
     "plugin.markChangesSeen": ({ project }) =>
       Effect.sync(() =>
         changeProject(project, (state) => ({
@@ -201,6 +236,10 @@ export const fakePluginSlice = () => {
       // What `plugin.externalPlugins` streams; `plugin.trustExternal` marks one trusted and records it in `externalTrusts`.
       externalPlugins,
       externalTrusts,
+      // Each `plugin.install` call, in order, and what the next ones answer: the plugin installed, or the failure.
+      pluginInstalls,
+      pluginInstallAnswers,
+      pluginUpdateAnswers,
       // What `plugin.onlyIn` streams; `publishPluginsOnlyIn` streams it again after a change.
       pluginsOnlyIn,
       publishPluginsOnlyIn,

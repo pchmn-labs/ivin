@@ -35,6 +35,11 @@
   font-size: var(--iv-text-sm);
 }
 
+/* The plus is narrower than its box, which would leave more room on the left than on the right. */
+.iv-button[data-icon="plus"] > svg {
+  translate: -2px;
+}
+
 .iv-button--xs {
   height: var(--iv-control-xs);
   padding: 0 var(--iv-space-2);

@@ -1,8 +1,8 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { PluginStatus } from "@ivin/contracts/plugin"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
-import { Button, CodeBlock, EmptyMessage, ErrorMessage, Icon, LoadingRows, Switch } from "@ivin/kit"
+import { useEffect, useId, useRef, useState } from "react"
+import { Button, CodeBlock, ErrorMessage, LoadingRows, Switch } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { desktopPlatform, showInFolder } from "../../file/adapters/show-in-folder.ts"
 import { showInFolderLabel } from "../../file/rules/show-in-folder.ts"
@@ -13,6 +13,10 @@ import {
   settingsSectionAtom,
 } from "../../setting/atoms/settings-page.ts"
 import { sectionOfPlugin } from "../../setting/rules/settings-page-sections.ts"
+import { AddLineButton, FoldChevron, FoldedSetting } from "../../setting/ui/folded-setting.tsx"
+import { SettingList } from "../../setting/ui/setting-row.tsx"
+import { externalPluginsAtom } from "../atoms/external-plugins.ts"
+import { installDraftAtom } from "../atoms/install-plugin.ts"
 import { pluginLogOf, pluginStatusAtom } from "../atoms/plugin-status.ts"
 import { projectPluginsAtom } from "../atoms/project-plugins.ts"
 import {
@@ -23,6 +27,14 @@ import {
   SOURCE_TEXT,
   type PluginHealth,
 } from "../rules/installed-plugins.ts"
+import { EMPTY_DRAFT } from "../rules/install-source.ts"
+import { externalSourceText } from "../rules/external-source.ts"
+import {
+  ExternalPluginActions,
+  UninstallExternalPlugin,
+  WaitingExternalPlugin,
+} from "./external-plugin-parts.tsx"
+import { InstallPluginLine } from "./install-plugin-line.tsx"
 import { PluginPermissions } from "./plugin-permissions.tsx"
 import { useSetPluginEnabled } from "../hooks/use-set-plugin-enabled.ts"
 import { PluginProjectsCell } from "./plugin-projects-cell.tsx"
@@ -128,11 +140,17 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
       )}
       {status.refusal !== undefined && (
         <Text size="sm" tone="muted">
-          {status.refusal}. Change the id in its package.json to run it.
+          {status.refusal}.{" "}
+          {status.source === "external"
+            ? "Uninstall it, or change the id of the other plugin."
+            : "Change the id in its package.json to run it."}
         </Text>
       )}
+      {status.refusal !== undefined && status.source === "external" && (
+        <UninstallExternalPlugin id={status.id} name={status.name} />
+      )}
       {status.refusal === undefined && (
-        <div className="iv-installed__actions">
+        <ExternalPluginActions status={status}>
           <Button
             size="sm"
             variant="ghost"
@@ -143,7 +161,7 @@ function NeedsYouCard({ status }: { status: PluginStatus }) {
             {logOpen ? "Hide log" : "Show log"}
           </Button>
           <FolderButtons status={status} />
-        </div>
+        </ExternalPluginActions>
       )}
       <DeclaredPermissions status={status} />
       {logOpen && <PluginLog id={status.id} />}
@@ -169,78 +187,131 @@ function SettingsLink({ id }: { id: string }) {
   )
 }
 
-function Row({ status }: { status: PluginStatus }) {
+function PluginDetail({ status }: { status: PluginStatus }) {
+  return (
+    <div className="iv-installed__detail">
+      {status.installedFrom !== undefined && (
+        <Text as="p" size="sm" tone="muted">
+          Installed from {externalSourceText(status.installedFrom)}
+        </Text>
+      )}
+      {inQuarantine(status) && (
+        <Text as="p" size="sm" tone="muted">
+          {QUARANTINE_EXPLAINED}
+        </Text>
+      )}
+      <DeclaredPermissions status={status} />
+      <ExternalPluginActions status={status}>
+        <SettingsLink id={status.id} />
+        <FolderButtons status={status} />
+      </ExternalPluginActions>
+    </div>
+  )
+}
+
+function PluginLine({ status }: { status: PluginStatus }) {
   const [open, setOpen] = useState(false)
   const { set, failed, retry } = useSetPluginEnabled(status.id)
   const off = status.off === true
   return (
-    <>
-      <tr data-open={open || undefined}>
-        <td>
-          <button
-            type="button"
-            className="iv-installed__toggle"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            <span className="iv-installed__chevron" aria-hidden="true">
-              <Icon name="chevron-right" size={12} />
-            </span>
-            <span
-              className="iv-installed__mark"
-              data-health={off ? "off" : "active"}
-              aria-hidden="true"
-            />
-            {status.name}
-            <QuarantineTag status={status} />
-          </button>
-        </td>
-        <td>
-          <Text tone="muted">{SOURCE_TEXT[status.source]}</Text>
-        </td>
-        <td>
-          <Text tone="muted">{halvesText(status)}</Text>
-        </td>
-        <td>
-          {off ? <Text tone="faint">–</Text> : <PluginProjectsCell status={status} set={set} />}
-        </td>
-        <td className="iv-installed__switch">
+    <li className="iv-installed__plugin">
+      <div className="iv-installed__row">
+        <span
+          className="iv-installed__mark"
+          data-health={off ? "off" : "active"}
+          aria-hidden="true"
+        />
+        <button
+          type="button"
+          className="iv-installed__toggle"
+          data-off={off || undefined}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {status.name}
+          <QuarantineTag status={status} />
+        </button>
+        <span className="iv-installed__runs">{halvesText(status)}</span>
+        <span className="iv-installed__projects">
+          {!off && <PluginProjectsCell status={status} set={set} />}
+        </span>
+        <span className="iv-installed__switch">
           <Switch
             label={`${status.name} on`}
             checked={!off}
             onChange={(on) => set({ enabled: on })}
           />
-        </td>
-      </tr>
+        </span>
+        <FoldChevron open={open} />
+      </div>
       {failed && (
-        <tr>
-          <td colSpan={5}>
-            <ErrorMessage
-              message={`ivin could not change where ${status.name} runs.`}
-              onRetry={retry}
-            />
-          </td>
-        </tr>
+        <div className="iv-installed__failure">
+          <ErrorMessage
+            message={`ivin could not change where ${status.name} runs.`}
+            onRetry={retry}
+          />
+        </div>
       )}
-      {open && (
-        <tr className="iv-installed__detail">
-          <td colSpan={5}>
-            <div className="iv-installed__detail-body">
-              <div className="iv-installed__actions">
-                <SettingsLink id={status.id} />
-                <FolderButtons status={status} />
-              </div>
-              {inQuarantine(status) && (
-                <Text as="p" size="sm" tone="muted">
-                  {QUARANTINE_EXPLAINED}
-                </Text>
-              )}
-              <DeclaredPermissions status={status} />
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+      {open && <PluginDetail status={status} />}
+    </li>
+  )
+}
+
+function PluginGroup({
+  title,
+  description,
+  plugins,
+  own = false,
+}: {
+  title: string
+  description: string
+  plugins: ReadonlyArray<PluginStatus>
+  // The user's own, where a plugin is added.
+  own?: boolean
+}) {
+  const [open, setOpen] = useState(own)
+  const adding = useAtomValue(installDraftAtom) !== null && own
+  const setDraft = useAtomSet(installDraftAtom)
+  const body = useRef<HTMLDivElement>(null)
+  const [cancelled, setCancelled] = useState(false)
+  const bodyId = useId()
+  useEffect(() => {
+    if (!cancelled) return
+    setCancelled(false)
+    body.current?.querySelector<HTMLElement>(".iv-folded-setting__add button")?.focus()
+  }, [cancelled])
+  const count = plugins.length
+  return (
+    <FoldedSetting
+      title={title}
+      count={count === 0 ? "No plugins" : `${count} plugin${count === 1 ? "" : "s"}`}
+      open={open}
+      onOpenChange={setOpen}
+      bodyId={bodyId}
+      head={
+        <Text size="sm" tone="muted">
+          {description}
+        </Text>
+      }
+    >
+      <div ref={body}>
+        {(count > 0 || adding) && (
+          <div className="iv-folded-setting__box">
+            {count > 0 && (
+              <ul className="iv-installed__plugins" aria-label={title}>
+                {plugins.map((status) => (
+                  <PluginLine key={status.id} status={status} />
+                ))}
+              </ul>
+            )}
+            {adding && <InstallPluginLine onCancel={() => setCancelled(true)} />}
+          </div>
+        )}
+        {own && !adding && (
+          <AddLineButton onClick={() => setDraft(EMPTY_DRAFT)}>Add a plugin from git</AddLineButton>
+        )}
+      </div>
+    </FoldedSetting>
   )
 }
 
@@ -248,6 +319,7 @@ export function InstalledSection() {
   const result = useAtomValue(pluginStatusAtom)
   const refresh = useAtomRefresh(pluginStatusAtom)
   const projects = useAtomValue(projectPluginsAtom)
+  const externals = useAtomValue(externalPluginsAtom)
   if (AsyncResult.isFailure(result)) {
     return <ErrorMessage message="ivin could not read the plugins." onRetry={refresh} />
   }
@@ -260,18 +332,25 @@ export function InstalledSection() {
           .map((plugin) => ({ project: state.project, plugin })),
       )
     : []
-  const attentionCount = needsYou.length + waiting.length
-  if (attentionCount === 0 && listed.length === 0) {
-    return <EmptyMessage>No plugin is installed.</EmptyMessage>
-  }
+  const untrusted = AsyncResult.isSuccess(externals)
+    ? externals.value.filter((plugin) => plugin.state !== "trusted")
+    : []
+  const attentionCount = needsYou.length + waiting.length + untrusted.length
+  const from = (...sources: ReadonlyArray<PluginStatus["source"]>) =>
+    listed.filter(({ source }) => sources.includes(source))
+  const ofProjects = from("project")
+  const builtin = from("builtin")
   return (
-    <div className="iv-installed">
+    <>
       {attentionCount > 0 && (
-        <section className="iv-installed__group" aria-label="Plugins that need you">
+        <section className="iv-installed__needs-you" aria-label="Plugins that need you">
           <Text size="xs" tone="faint" weight="medium">
             Needs you · {attentionCount}
           </Text>
           <ul className="iv-installed__cards">
+            {untrusted.map((plugin) => (
+              <WaitingExternalPlugin key={`external\0${plugin.id}`} plugin={plugin} />
+            ))}
             {needsYou.map((status, index) => (
               <NeedsYouCard key={`${index}:${status.id}`} status={status} />
             ))}
@@ -281,29 +360,24 @@ export function InstalledSection() {
           </ul>
         </section>
       )}
-      {listed.length > 0 && (
-        <section className="iv-installed__group" aria-label="Plugins">
-          <Text size="xs" tone="faint" weight="medium">
-            Plugins · {listed.length}
-          </Text>
-          <table className="iv-installed__table">
-            <thead>
-              <tr>
-                <th scope="col">Plugin</th>
-                <th scope="col">From</th>
-                <th scope="col">Runs</th>
-                <th scope="col">Projects</th>
-                <th scope="col">On</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listed.map((status) => (
-                <Row key={status.id} status={status} />
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-    </div>
+      <SettingList>
+        <PluginGroup
+          title="Your plugins"
+          description="From your ~/.ivin/plugins folder, or installed from git."
+          plugins={from("user", "external")}
+          own
+        />
+        {ofProjects.length > 0 && (
+          <PluginGroup
+            title="Plugins of your projects"
+            description="From the .ivin/plugins folder of each project."
+            plugins={ofProjects}
+          />
+        )}
+        {builtin.length > 0 && (
+          <PluginGroup title="Built-in" description="Shipped with ivin." plugins={builtin} />
+        )}
+      </SettingList>
+    </>
   )
 }

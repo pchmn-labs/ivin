@@ -32,6 +32,7 @@ const isFolder = (path: string) =>
   )
 
 class GitFailed extends Error {}
+class FolderMissing extends Error {}
 
 const git = (args: readonly string[], env: NodeJS.ProcessEnv) =>
   new Promise<string>((resolve, reject) => {
@@ -118,11 +119,11 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
               const folder = path === null ? clone : join(clone, path)
               const at = ref === null ? "" : ` at ${ref}`
               if (!(await isFolder(folder))) {
-                throw new GitFailed(`The repository has no folder ${path}${at}.`)
+                throw new FolderMissing(`The repository has no folder ${path}${at}.`)
               }
               const inside = (await realpath(folder)).startsWith((await realpath(clone)) + sep)
               if (path !== null && !inside) {
-                throw new GitFailed(`${path} leads out of the repository.`)
+                throw new FolderMissing(`${path} leads out of the repository.`)
               }
               if (path === null) await rm(join(clone, ".git"), { recursive: true, force: true })
               const fetched: FetchedPlugin = {
@@ -139,6 +140,7 @@ export const layerGitExternalPlugins = (ivinHome: string) => {
           },
           catch: (error) =>
             new PluginNotFetched({
+              problem: error instanceof FolderMissing ? "noFolder" : "notFetched",
               reason: error instanceof Error ? error.message : String(error),
             }),
         })

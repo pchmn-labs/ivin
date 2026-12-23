@@ -51,7 +51,8 @@ body {
   background: transparent;
 }
 
-:focus-visible {
+/* No specificity: the build loads the components before the theme, and a component's own outline must win. */
+:where(:focus-visible) {
   outline: 2px solid var(--iv-focus-ring);
   outline-offset: 2px;
 }

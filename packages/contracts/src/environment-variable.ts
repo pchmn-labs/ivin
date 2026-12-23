@@ -3,8 +3,8 @@ import { Schema } from "effect"
 // Why a variable of an agent's environment cannot have this name; null when it can.
 export const variableNameProblem = (name: string): string | null => {
   if (name === "") return "A variable needs a name."
-  if (name === "PATH") return "ivin sets PATH itself, so agents find the ivin command."
-  if (name.startsWith("IVIN_")) return "ivin sets the names that start with IVIN_ itself."
+  if (name === "PATH") return "PATH is reserved by ivin."
+  if (name.startsWith("IVIN_")) return "Names that start with IVIN_ are reserved by ivin."
   if (/[\s=\0]/.test(name)) return "A name has no spaces and no equals sign."
   return null
 }

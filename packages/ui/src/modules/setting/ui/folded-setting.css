@@ -1,0 +1,70 @@
+.iv-folded-setting {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The ground reaches past the title on the left only: on the right it ends with the page's hairlines. */
+.iv-folded-setting__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-4);
+  width: calc(100% + var(--iv-space-2));
+  height: var(--iv-control-md);
+  margin: -4px 0 -4px calc(-1 * var(--iv-space-2));
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iv-folded-setting__toggle:hover {
+    background: var(--iv-bg-hover);
+  }
+}
+
+.iv-folded-setting__toggle:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: -2px;
+}
+
+.iv-folded-setting__count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: 20px;
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  line-height: 20px;
+}
+
+.iv-folded-setting__chevron {
+  display: flex;
+  transition: transform var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-folded-setting__chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.iv-folded-setting__box {
+  margin-top: var(--iv-space-3);
+  overflow: hidden;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+}
+
+.iv-folded-setting__box > * + * {
+  border-top: 1px solid var(--iv-border);
+}
+
+.iv-folded-setting__add {
+  margin-top: var(--iv-space-2);
+}

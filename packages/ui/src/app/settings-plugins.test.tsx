@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
+import { PluginNotInstalled, type ExternalPlugin, type PluginStatus } from "@ivin/contracts/plugin"
 import { defaultSettings, type PluginSetting } from "@ivin/contracts/setting"
 import { contributionsAtom } from "../modules/plugin/atoms/contributions.ts"
 import {
@@ -245,7 +246,7 @@ test("the sections are listed in an App group, then a Plugins group", async () =
   expect(names("Plugins")).toEqual(["Installed", "Trust", "github"])
 })
 
-test("Installed puts a plugin that failed first, with its log, and the running ones in a table", async () => {
+test("Installed puts a plugin that failed first, with its log, and folds the running ones by origin", async () => {
   const server = await mountApp()
   server.pluginStatuses.push(
     { id: "files", name: "Files", source: "builtin", ui: "active", server: "active" },
@@ -256,14 +257,19 @@ test("Installed puts a plugin that failed first, with its log, and the running o
   await openSection("installed", "Installed")
 
   await expect.element(page.getByText("Needs you · 1")).toBeVisible()
-  await expect.element(page.getByText("Plugins · 2")).toBeVisible()
   await expect.element(sections().getByRole("img", { name: "A plugin failed" })).toBeVisible()
-  const rows = page.getByRole("row").elements()
-  expect(rows.map((row) => row.textContent)).toEqual([
-    "PluginFromRunsProjectsOn",
-    "Release notesUserUIAll projects",
-    "FilesBuilt-inUI + serverAll projects",
-  ])
+  const lines = (group: string) =>
+    page
+      .getByRole("list", { name: group })
+      .getByRole("listitem")
+      .elements()
+      .map((line) => line.textContent)
+  expect(lines("Your plugins")).toEqual(["Release notesUIAll projects"])
+  await expect
+    .element(page.getByRole("button", { name: /^Plugins of your projects/ }))
+    .not.toBeInTheDocument()
+  await page.getByRole("button", { name: /^Built-in/ }).click()
+  expect(lines("Built-in")).toEqual(["FilesUI + serverAll projects"])
 
   await page.getByRole("button", { name: "Show the log of my-linter" }).click()
   await expect.element(page.getByText("Cannot find module 'eslint'")).toBeVisible()
@@ -315,6 +321,7 @@ test("Installed turns a plugin off with its switch and picks the projects it run
     { id: "lint", enabled: true },
   ])
 
+  await page.getByRole("button", { name: /^Plugins of your projects/ }).click()
   await page.getByRole("button", { name: "Projects of Notes: ivin" }).click()
   await expect
     .element(page.getByText("Plugin owned by the ivin project. Only available in it."))
@@ -340,7 +347,11 @@ test("Installed shows a user plugin's folder in the platform's file manager", as
     )
     await openSection("installed", "Installed")
 
-    await page.getByRole("table").getByRole("button", { name: "Files" }).click()
+    await page.getByRole("button", { name: /^Built-in/ }).click()
+    await page
+      .getByRole("list", { name: "Built-in" })
+      .getByRole("button", { name: "Files" })
+      .click()
     await expect
       .element(page.getByRole("button", { name: "Show in Finder" }))
       .not.toBeInTheDocument()
@@ -398,13 +409,147 @@ test("Installed lists what a user plugin's manifest lets it do", async () => {
   ])
 })
 
-test("Installed says so when no plugin is installed, and the sections show no failure mark", async () => {
+test("Installed still offers to add a plugin when none is installed, and the sections show no failure mark", async () => {
   await mountApp()
   await openSection("installed", "Installed")
-  await expect.element(page.getByText("No plugin is installed.")).toBeVisible()
+  await expect.element(page.getByRole("button", { name: "Add a plugin from git" })).toBeVisible()
   await expect
     .element(sections().getByRole("img", { name: "A plugin failed" }))
     .not.toBeInTheDocument()
+})
+
+const linterSource = {
+  url: "https://github.com/acme/ivin-plugins.git",
+  path: "plugins/linter",
+  ref: null,
+  commit: "9f2c1d7e",
+}
+
+const linter = (state: ExternalPlugin["state"]): ExternalPlugin => ({
+  id: "linter",
+  name: "Linter",
+  hash: "h1",
+  state,
+  permissions: { harness: [], exec: [], fetch: [], sessions: [], methods: [] },
+  permissionsChanged: false,
+  hasServer: false,
+  source: linterSource,
+  files: [],
+  diff: "",
+})
+
+const linterStatus: PluginStatus = {
+  id: "linter",
+  name: "Linter",
+  source: "external",
+  ui: "active",
+  server: "none",
+  installedFrom: linterSource,
+}
+
+test("a plugin is installed from git with the keyboard alone, and a failed install keeps what was typed", async () => {
+  const server = await mountApp()
+  server.pluginInstallAnswers.push(
+    new PluginNotInstalled({
+      problem: "notFetched",
+      reason: "git clone failed",
+      gitOutput: "fatal: repository not found",
+    }),
+    linter("new"),
+  )
+  await openSection("installed", "Installed")
+  const add = page.getByRole("button", { name: "Add a plugin from git" })
+  const url = page.getByRole("textbox", { name: "Git URL" })
+
+  await add.click()
+  await expect.element(url).toHaveFocus()
+  await userEvent.keyboard("{Escape}")
+  await expect.element(add).toHaveFocus()
+
+  await userEvent.keyboard("{Enter}")
+  await expect.element(url).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByText(/^Enter a git URL/)).toBeVisible()
+  expect(server.pluginInstalls).toEqual([])
+
+  await userEvent.keyboard(linterSource.url)
+  await userEvent.tab()
+  await userEvent.keyboard("plugins/linter{Enter}")
+  await expect.element(page.getByText("fatal: repository not found")).toBeVisible()
+  await expect.element(url).toHaveValue(linterSource.url)
+
+  await userEvent.keyboard("{Enter}")
+  await expect.element(url).not.toBeInTheDocument()
+  expect(server.pluginInstalls).toEqual([
+    { url: linterSource.url, path: "plugins/linter" },
+    { url: linterSource.url, path: "plugins/linter" },
+  ])
+  await expect.element(page.getByText("Needs you · 1")).toBeVisible()
+  expect(server.externalTrusts).toEqual([])
+  await expect.element(page.getByRole("button", { name: /^Review.*Linter/ })).toHaveFocus()
+  await page.getByRole("button", { name: "Trust this version of Linter" }).click()
+  await vi.waitFor(() => expect(server.externalTrusts).toEqual([{ id: "linter", hash: "h1" }]))
+})
+
+test("a GitHub folder address typed by hand is read once Install is asked", async () => {
+  const server = await mountApp()
+  server.pluginInstallAnswers.push(linter("new"))
+  await openSection("installed", "Installed")
+  await page.getByRole("button", { name: "Add a plugin from git" }).click()
+  await expect.element(page.getByRole("textbox", { name: "Git URL" })).toHaveFocus()
+  await userEvent.keyboard("https://github.com/acme/ivin-plugins/tree/main/plugins/linter{Enter}")
+  await vi.waitFor(() =>
+    expect(server.pluginInstalls).toEqual([
+      { url: linterSource.url, path: "plugins/linter", ref: "main" },
+    ]),
+  )
+})
+
+test("an update goes on while its line is folded, and shows there that it failed", async () => {
+  const server = await mountApp()
+  server.externalPlugins.push(linter("trusted"))
+  server.pluginStatuses.push(linterStatus)
+  server.pluginUpdateAnswers.push(
+    new PluginNotInstalled({ problem: "idChanged", reason: "other id", id: "other" }),
+  )
+  await openSection("installed", "Installed")
+  const line = page.getByRole("button", { name: "Linter", exact: true })
+  await line.click()
+  const held = server.holdNextCall("plugin.update")
+  await page.getByRole("button", { name: "Update Linter" }).click()
+  await line.click()
+  // Longer than an atom nobody reads is kept.
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  held.release()
+  await vi.waitFor(() => expect(server.pluginUpdateAnswers).toEqual([]))
+  await line.click()
+  await expect.element(page.getByText(/holds another plugin, with the id “other”/)).toBeVisible()
+})
+
+test("a plugin installed from git is updated from its line, and uninstalled once confirmed", async () => {
+  const server = await mountApp()
+  server.externalPlugins.push(linter("trusted"))
+  server.pluginStatuses.push(linterStatus)
+  server.pluginUpdateAnswers.push(
+    new PluginNotInstalled({ problem: "idChanged", reason: "other id", id: "other" }),
+    { id: "linter", outcome: "unchanged", commit: "9f2c1d7e" },
+  )
+  await openSection("installed", "Installed")
+  const line = page.getByRole("button", { name: "Linter", exact: true })
+  await line.click()
+
+  const update = page.getByRole("button", { name: "Update Linter" })
+  await update.click()
+  await expect.element(page.getByText(/holds another plugin, with the id “other”/)).toBeVisible()
+  await page.getByRole("button", { name: "Retry" }).click()
+  await expect.element(page.getByText("Up to date")).toBeVisible()
+
+  await page.getByRole("button", { name: "Uninstall Linter…" }).click()
+  await page.getByRole("button", { name: "Cancel" }).click()
+  expect(server.externalPlugins).toHaveLength(1)
+  await page.getByRole("button", { name: "Uninstall Linter…" }).click()
+  await page.getByRole("button", { name: "Uninstall", exact: true }).click()
+  await expect.element(line).not.toBeInTheDocument()
 })
 
 const linkRules = (value: PluginSetting["value"]): PluginSetting => ({

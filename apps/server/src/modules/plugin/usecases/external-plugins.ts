@@ -6,6 +6,7 @@ import type { PluginFolder } from "./user-plugins.ts"
 // git's own message, or why the fetched folder cannot be a plugin.
 export class PluginNotFetched extends Data.TaggedError("PluginNotFetched")<{
   readonly reason: string
+  readonly problem: "notFetched" | "noFolder"
 }> {}
 
 export interface FetchRequest {

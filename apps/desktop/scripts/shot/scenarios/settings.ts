@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { type Scenario, type Shot, openProject, openSettings } from "../app.ts"
@@ -20,9 +21,33 @@ const writeUserPlugin = (home: string) => {
   writeFileSync(join(folder, "src/ui.tsx"), "export const activate = () => {}\n")
 }
 
+const makePluginRepository = (home: string) => {
+  const repository = join(home, "shot-repositories", "ivin-plugins")
+  const folder = join(repository, "plugins", "word-count")
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(
+    join(folder, "package.json"),
+    JSON.stringify({
+      name: "word-count",
+      ivin: { id: "word-count", name: "Word count", ui: "ui.tsx", permissions: { exec: ["wc"] } },
+    }),
+  )
+  writeFileSync(join(folder, "ui.tsx"), "export const activate = () => {}\n")
+  const git = (...args: ReadonlyArray<string>) =>
+    execFileSync("git", ["-c", "user.name=shot", "-c", "user.email=shot@example.com", ...args], {
+      cwd: repository,
+    })
+  git("init", "--quiet")
+  git("add", ".")
+  git("commit", "--quiet", "--no-gpg-sign", "--message", "add word-count")
+  return `file://${repository}`
+}
+
 const run = async (shot: Shot) => {
   const { app, window, sidebar, shoot } = shot
-  writeUserPlugin(await app.evaluate(() => process.env.IVIN_HOME!))
+  const home = await app.evaluate(() => process.env.IVIN_HOME!)
+  writeUserPlugin(home)
+  const pluginRepository = makePluginRepository(home)
   await openProject(shot)
   const settingsSections = await openSettings(window)
   await shoot("settings")
@@ -51,7 +76,7 @@ const run = async (shot: Shot) => {
   await window.getByRole("button", { name: "Add a variable" }).click()
   await window.keyboard.type("PATH")
   await window.keyboard.press("Enter")
-  await window.getByText(/^ivin sets PATH itself/).waitFor()
+  await window.getByText(/^PATH is reserved by ivin/).waitFor()
   await shoot("settings-agents-variables-refused")
   await window.keyboard.press("Escape")
   await variables.click()
@@ -76,42 +101,47 @@ const run = async (shot: Shot) => {
   await window.getByRole("option", { name: "System", exact: true }).click()
   await window.emulateMedia({ colorScheme: "light" })
   await settingsSections.getByRole("button", { name: "Installed" }).click()
-  await window.getByText(/^Plugins · /).waitFor()
+  const addPlugin = window.getByRole("button", { name: "Add a plugin from git" })
+  await addPlugin.waitFor()
   await shoot("settings-installed")
-  const filesRow = window
-    .getByRole("table")
-    .getByRole("row")
-    .filter({ hasText: /^Files/ })
-  // A click on the Runs cell, away from the name, checks that the whole row opens it.
-  await filesRow.scrollIntoViewIfNeeded()
-  const runsCell = await filesRow.getByRole("cell").nth(2).boundingBox()
-  if (runsCell === null) throw new Error("the Files row has no Runs cell on screen")
-  await window.mouse.click(runsCell.x + runsCell.width / 2, runsCell.y + runsCell.height / 2)
-  await filesRow.getByRole("button", { expanded: true }).waitFor()
-  await window
-    .getByRole("table")
-    .getByRole("row")
-    .filter({ hasText: /^Changes/ })
-    .hover()
-  await shoot("settings-installed-row-open")
-  await filesRow.getByRole("button", { expanded: true }).click()
-  await window
-    .getByRole("table")
-    .getByRole("button", { name: "Release notes", exact: true })
-    .click()
+  await addPlugin.click()
+  await window.keyboard.press("Enter")
+  await window.getByText(/^Enter a git URL/).waitFor()
+  await shoot("settings-installed-add")
+  await window.keyboard.type(pluginRepository)
+  await window.keyboard.press("Tab")
+  await window.keyboard.type("no-such-folder")
+  await window.keyboard.press("Enter")
+  await window.getByText(/^This repository has no such folder/).waitFor()
+  await shoot("settings-installed-add-failed")
+  await window.getByRole("textbox", { name: "Folder" }).fill("plugins/word-count")
+  await window.keyboard.press("Enter")
+  await window.getByRole("button", { name: "Trust this version of Word count" }).waitFor()
+  await shoot("settings-installed-waiting")
+  await window.getByRole("button", { name: "Trust this version of Word count" }).click()
+  await window.getByRole("button", { name: "Word count", exact: true }).click()
+  await window.getByRole("button", { name: "Update Word count" }).click()
+  await window.getByText("Up to date").waitFor()
+  await shoot("settings-installed-from-git")
+  await window.getByRole("button", { name: "Word count", exact: true }).click()
+  await window.getByRole("button", { name: "Release notes", exact: true }).click()
   await window.getByRole("button", { name: "Open in ivin: Release notes" }).waitFor()
   await shoot("settings-installed-user-plugin")
   await window.getByRole("button", { name: "Projects of Release notes: All projects" }).click()
   await window.getByRole("checkbox", { name: "All projects" }).waitFor()
   await shoot("settings-installed-projects")
   await window.keyboard.press("Escape")
+  await window.getByRole("button", { name: /^Built-in/ }).click()
+  const builtin = window.getByRole("list", { name: "Built-in" })
+  const line = (name: string) =>
+    builtin.getByRole("listitem").filter({ has: window.getByRole("button", { name, exact: true }) })
+  // A click away from the name checks that the whole line opens it.
+  await line("Files").getByText(/^UI/).click({ force: true })
+  await line("Files").getByRole("button", { expanded: true }).waitFor()
+  await line("Changes").hover()
+  await shoot("settings-installed-line-open")
   await window.getByRole("switch", { name: "Changes on" }).click()
-  await window
-    .getByRole("table")
-    .getByRole("row")
-    .filter({ hasText: /^Changes/ })
-    .getByText("–")
-    .waitFor()
+  await window.getByRole("button", { name: /^Projects of Changes/ }).waitFor({ state: "detached" })
   await shoot("settings-installed-off")
   await window.getByRole("switch", { name: "Changes on" }).click()
   await settingsSections.getByRole("button", { name: "Command line" }).click()

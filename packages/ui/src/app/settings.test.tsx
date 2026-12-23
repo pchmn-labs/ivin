@@ -484,7 +484,7 @@ test("a refused or duplicate name shows next to the variable, keeps what was typ
 
   await name.fill("PATH")
   await userEvent.keyboard("{Enter}")
-  await expect.element(page.getByText(/^ivin sets PATH itself/)).toBeVisible()
+  await expect.element(page.getByText(/^PATH is reserved by ivin/)).toBeVisible()
   await name.fill("TAKEN")
   await expect.element(page.getByText("TAKEN is already in the list.")).toBeVisible()
 
