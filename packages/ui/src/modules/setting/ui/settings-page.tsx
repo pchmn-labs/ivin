@@ -20,6 +20,8 @@ import { ListSetting } from "./list-setting.tsx"
 import { ImagesSection } from "./images-section.tsx"
 import { VariablesSetting } from "./variables-setting.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
+import { themeChoicesAtom } from "../../theme/atoms/themes.ts"
+import { ThemeProblems } from "../../theme/ui/theme-problems.tsx"
 import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
 import { AgentsSection, isAgentRowPath } from "../../session/ui/agents-section.tsx"
 import "./settings-page.css"
@@ -105,6 +107,7 @@ function SettingRow({
   const shown = useAtomValue(shownSettingOf(setting.path))
   const save = useAtomSet(setSettingOf(setting.path))
   const writing = useAtomValue(setSettingOf(setting.path)).waiting
+  const themes = useAtomValue(themeChoicesAtom)
   const descriptionId = useId()
   const type = setting.plugin?.type
   const control =
@@ -112,7 +115,7 @@ function SettingRow({
       ? "list"
       : setting.count !== undefined
         ? "count"
-        : setting.choices !== undefined
+        : setting.choices !== undefined || setting.themeFor !== undefined
           ? "choice"
           : type === "number"
             ? "number"
@@ -208,7 +211,9 @@ function SettingRow({
           <Select
             label={setting.label}
             value={String(shown.value)}
-            options={setting.choices ?? []}
+            options={
+              setting.themeFor === undefined ? (setting.choices ?? []) : themes[setting.themeFor]
+            }
             disabled={disabled}
             onChange={save}
             aria-describedby={descriptionId}
@@ -269,6 +274,7 @@ export function SettingsPage() {
     <div className="iv-settings-page">
       <section className="iv-settings-page__column" aria-labelledby="iv-settings-page-title">
         {problem !== null && <SettingsFileProblem problem={problem} />}
+        {section.key === "appearance" && <ThemeProblems />}
         <h2 className="iv-settings-page__title" id="iv-settings-page-title">
           {section.title}
         </h2>

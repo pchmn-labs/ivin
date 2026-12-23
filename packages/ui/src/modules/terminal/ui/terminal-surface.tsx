@@ -1,4 +1,5 @@
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { watchTheme } from "../../../core/theme/theme-style.ts"
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react"
 import { focusAreas } from "../../keybinding/adapters/focus-areas.ts"
 import { isMac } from "../../keybinding/adapters/platform.ts"
@@ -142,17 +143,12 @@ export function TerminalSurface({
       fit()
       if (autoFocus) requestAnimationFrame(() => term.focus())
 
-      const theme = new MutationObserver(() => term.refreshTheme())
-      theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-      const scheme = matchMedia("(prefers-color-scheme: dark)")
-      const onScheme = () => term.refreshTheme()
-      scheme.addEventListener("change", onScheme)
+      const stopTheme = watchTheme(() => term.refreshTheme())
 
       cleanup = () => {
         cancelAnimationFrame(fitFrame)
         observer.disconnect()
-        theme.disconnect()
-        scheme.removeEventListener("change", onScheme)
+        stopTheme()
         queue.wake = null
         term.dispose()
         emulator.current = null

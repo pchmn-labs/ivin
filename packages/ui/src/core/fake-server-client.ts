@@ -16,6 +16,7 @@ import { fakeSessionSlice } from "./fake-server/session.ts"
 import { fakeSettingSlice } from "./fake-server/setting.ts"
 import { fakeTabSlice } from "./fake-server/tab.ts"
 import { fakeTerminalSlice } from "./fake-server/terminal.ts"
+import { fakeThemeSlice } from "./fake-server/theme.ts"
 import { fakeTranscriptSlice } from "./fake-server/transcript.ts"
 import { fakeWorktreeSlice } from "./fake-server/worktree.ts"
 
@@ -91,6 +92,7 @@ export const makeFakeServer = (options: FakeOptions = {}) => {
     server,
     plugin,
     setting,
+    fakeThemeSlice(),
     keybinding,
     project,
     tab,

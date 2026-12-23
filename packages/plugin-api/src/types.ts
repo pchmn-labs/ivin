@@ -200,6 +200,9 @@ export interface Settings {
     readonly layout: "panels" | "plane"
     readonly surface: "flat" | "relief"
     readonly colorScheme: "system" | "light" | "dark"
+    // The ids of the themes used in dark and in light; one that is missing or invalid gives forest.
+    readonly darkTheme: string
+    readonly lightTheme: string
     readonly historyButtons: boolean
   }
   readonly sidebar: { readonly layout: "rail" | "strip" }
@@ -228,6 +231,72 @@ export interface Settings {
   readonly webPages: { readonly maxLoaded: number }
   // Each plugin's own settings by plugin id, as its manifest declares them.
   readonly plugins: Readonly<Record<string, Readonly<Record<string, PluginSettingValue>>>>
+}
+
+// A colour written "#rrggbb".
+export type ThemeColor = string
+
+export interface ThemeVariant {
+  readonly background: ThemeColor
+  readonly text: ThemeColor
+  readonly accent: ThemeColor
+  readonly attention: ThemeColor
+  readonly danger: ThemeColor
+  readonly hues: {
+    readonly green: ThemeColor
+    readonly blue: ThemeColor
+    readonly yellow: ThemeColor
+    readonly purple: ThemeColor
+    readonly orange: ThemeColor
+    readonly teal: ThemeColor
+  }
+  // ivin computes each colour below that is left out.
+  readonly backgroundSubtle?: ThemeColor
+  readonly backgroundCard?: ThemeColor
+  readonly backgroundRaised?: ThemeColor
+  readonly backgroundWindow?: ThemeColor
+  readonly textProse?: ThemeColor
+  readonly textMuted?: ThemeColor
+  readonly textFaint?: ThemeColor
+  readonly accentHover?: ThemeColor
+  readonly accentContrast?: ThemeColor
+  readonly syntax?: {
+    readonly keyword?: ThemeColor
+    readonly string?: ThemeColor
+    readonly comment?: ThemeColor
+    readonly number?: ThemeColor
+    readonly type?: ThemeColor
+    readonly function?: ThemeColor
+    readonly tag?: ThemeColor
+    readonly property?: ThemeColor
+  }
+  readonly diff?: { readonly added?: ThemeColor; readonly deleted?: ThemeColor }
+  readonly terminal?: {
+    readonly black?: ThemeColor
+    readonly red?: ThemeColor
+    readonly green?: ThemeColor
+    readonly yellow?: ThemeColor
+    readonly blue?: ThemeColor
+    readonly magenta?: ThemeColor
+    readonly cyan?: ThemeColor
+    readonly white?: ThemeColor
+    readonly brightBlack?: ThemeColor
+    readonly brightRed?: ThemeColor
+    readonly brightGreen?: ThemeColor
+    readonly brightYellow?: ThemeColor
+    readonly brightBlue?: ThemeColor
+    readonly brightMagenta?: ThemeColor
+    readonly brightCyan?: ThemeColor
+    readonly brightWhite?: ThemeColor
+  }
+}
+
+// The JSON of `~/.ivin/themes/<id>.json`; it has a dark variant, a light one, or both.
+export interface ThemeFile {
+  readonly formatVersion: 1
+  readonly name: string
+  readonly dark?: ThemeVariant
+  readonly light?: ThemeVariant
 }
 
 // Null leaves the choice to the harness's own default.

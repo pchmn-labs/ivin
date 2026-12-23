@@ -32,7 +32,7 @@ A component goes in the kit when it needs no atom, hook or module of the window;
 
 ## Styles
 
-A component's styles live in a `.css` file beside it, a screen's in `modules/<subject>/ui/` too. A colour value is defined only in the kit's `theme/tokens.css`, so a theme can change every colour ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)). `pnpm lint` checks what a style may use; an exception goes in the linter's config and `tools/lint-rules/ui-styles.test.ts`.
+A component's styles live in a `.css` file beside it, a screen's in `modules/<subject>/ui/` too. A colour value is defined only in the kit's `theme/tokens.css` and in the themes of `@ivin/contracts`, so a theme can change every colour ([ADR-0002](../adr/0002-design-system-on-base-ui-and-css-custom-properties.md)). `pnpm lint` checks what a style may use; an exception goes in the linter's config and `tools/lint-rules/ui-styles.test.ts`.
 
 ## Tests
 

@@ -19,6 +19,23 @@
   --iv-syntax-tag: var(--iv-project-hue-2);
   --iv-syntax-property: var(--iv-text);
 
+  --iv-terminal-black: var(--iv-bg-raised);
+  --iv-terminal-red: var(--iv-danger);
+  --iv-terminal-green: var(--iv-project-hue-0);
+  --iv-terminal-yellow: var(--iv-project-hue-2);
+  --iv-terminal-blue: var(--iv-project-hue-1);
+  --iv-terminal-magenta: var(--iv-project-hue-3);
+  --iv-terminal-cyan: var(--iv-project-hue-5);
+  --iv-terminal-white: var(--iv-text-prose);
+  --iv-terminal-bright-black: var(--iv-text-faint);
+  --iv-terminal-bright-red: var(--iv-danger);
+  --iv-terminal-bright-green: var(--iv-accent);
+  --iv-terminal-bright-yellow: var(--iv-attention);
+  --iv-terminal-bright-blue: var(--iv-project-hue-1);
+  --iv-terminal-bright-magenta: var(--iv-project-hue-3);
+  --iv-terminal-bright-cyan: var(--iv-project-hue-5);
+  --iv-terminal-bright-white: var(--iv-text);
+
   --iv-git-modified: var(--iv-project-hue-2);
   --iv-git-added: var(--iv-project-hue-0);
   --iv-git-untracked: var(--iv-project-hue-5);

@@ -27,7 +27,7 @@ apps/server/src/
 
 Reasons: [ADR-0012](../adr/0012-server-modules-import-each-other-in-one-order.md). A module imports only the modules below it, lowest first:
 
-1. log, setting, keybinding, plugin
+1. log, setting, theme, keybinding, plugin
 2. skill, cli
 3. project
 4. worktree

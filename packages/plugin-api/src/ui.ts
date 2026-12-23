@@ -802,6 +802,7 @@ export const useSelectPageTab = () => useHost().useSelectPageTab()
 export { isIconName } from "./is-icon-name.ts"
 export { splitBlocks, withBlockLabels, type MessageBlock } from "./message-block.ts"
 export type { MessageQuote } from "./message-quote.ts"
+export type { ThemeColor, ThemeFile, ThemeVariant } from "./types.ts"
 export { miniAppTile } from "./mini-app-tile.ts"
 export { approvalSubject, formatToolInput } from "./format-tool-input.ts"
 export { statusLabel } from "./status-label.ts"

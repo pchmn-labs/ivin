@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { EnvironmentVariables } from "./environment-variable.ts"
+import { DEFAULT_THEME_ID, type ThemeScheme } from "./theme.ts"
 import { RunDefaults, UserHarness, noRunDefaults, userHarnessNames } from "./harness.ts"
 
 export const Settings = Schema.Struct({
@@ -17,6 +18,9 @@ export const Settings = Schema.Struct({
     layout: Schema.Literals(["plane", "panels"]),
     surface: Schema.Literals(["flat", "relief"]),
     colorScheme: Schema.Literals(["system", "light", "dark"]),
+    // A theme's id; one that names no usable theme gives forest and leaves the file valid.
+    darkTheme: Schema.String,
+    lightTheme: Schema.String,
     historyButtons: Schema.Boolean,
   }),
   sidebar: Schema.Struct({ layout: Schema.Literals(["rail", "strip"]) }),
@@ -48,7 +52,14 @@ export const defaultSettings: Settings = {
   tabs: { stopAgentOnClose: true, newTabPosition: "end" },
   worktrees: { removeOnTabClose: true, newSessionFolder: "checkout" },
   files: { folderIcons: true },
-  window: { layout: "plane", surface: "flat", colorScheme: "system", historyButtons: true },
+  window: {
+    layout: "plane",
+    surface: "flat",
+    colorScheme: "system",
+    darkTheme: DEFAULT_THEME_ID,
+    lightTheme: DEFAULT_THEME_ID,
+    historyButtons: true,
+  },
   sidebar: { layout: "strip" },
   transcript: { stepLine: "onHover", messageActions: "inline" },
   agents: {
@@ -105,6 +116,8 @@ export interface SettingSection {
     readonly description: string
     // A setting with fixed values, in the schema's order.
     readonly choices?: ReadonlyArray<{ readonly value: string; readonly label: string }>
+    // A setting that takes the id of a theme with this variant, among those present.
+    readonly themeFor?: ThemeScheme
     // A whole number of `unit` at least `min`, typed rather than picked.
     readonly count?: { readonly min: number; readonly unit: string }
   }>
@@ -287,7 +300,7 @@ export const settingSections: ReadonlyArray<SettingSection> = [
     key: "appearance",
     title: "Appearance",
     description:
-      "Light or dark, how the window lays out the sidebar and the session area, and how its surfaces look.",
+      "Light or dark and the theme of each, how the window lays out the sidebar and the session area, and how its surfaces look.",
     settings: [
       {
         path: "window.colorScheme",
@@ -299,6 +312,20 @@ export const settingSections: ReadonlyArray<SettingSection> = [
           light: "Light",
           dark: "Dark",
         }),
+      },
+      {
+        path: "window.darkTheme",
+        label: "Dark theme",
+        description:
+          "The colours ivin takes while it is dark. Your own themes are the files of ~/.ivin/themes, and one that has a dark variant is listed here.",
+        themeFor: "dark",
+      },
+      {
+        path: "window.lightTheme",
+        label: "Light theme",
+        description:
+          "The colours ivin takes while it is light. Your own themes are the files of ~/.ivin/themes, and one that has a light variant is listed here.",
+        themeFor: "light",
       },
       {
         path: "window.layout",

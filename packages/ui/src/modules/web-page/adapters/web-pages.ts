@@ -1,6 +1,7 @@
 import { AGENT_OVERLAY_TOKENS } from "@ivin/contracts/web-page"
 import type { DesktopWebPageState } from "../../../core/desktop-bridge.ts"
 import "../../../core/desktop-bridge.ts"
+import { watchTheme } from "../../../core/theme/theme-style.ts"
 
 type Bridge = Window["ivin"]["webPages"]
 
@@ -28,14 +29,7 @@ const readLook = () => {
 const followTheme = (bridge: Bridge) => {
   const send = () => bridge.setLook?.(readLook())
   send()
-  const theme = new MutationObserver(send)
-  theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-  const scheme = matchMedia("(prefers-color-scheme: dark)")
-  scheme.addEventListener("change", send)
-  return () => {
-    theme.disconnect()
-    scheme.removeEventListener("change", send)
-  }
+  return watchTheme(send)
 }
 
 const listen = (bridge: Bridge) => {

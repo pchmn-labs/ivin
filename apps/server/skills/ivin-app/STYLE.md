@@ -9,7 +9,7 @@ The rules for a page drawn with `@ivin/kit`, taken from ivin's `DESIGN.md`; each
 
 ## One accent, two signals (DESIGN.md: The One Accent Rule, The Amber Asks, Red Fails Rule)
 
-- The accent (`--iv-accent`) marks focus, selection and the primary action, and nothing for decoration. It is the project hue `app.json` names as `accent`, else yew green; with an `accent`, the `--iv-bg-*`, `--iv-border*` and `--iv-text*` tokens are tinted from that hue too; a page uses `--iv-accent`, never a `--iv-project-hue-*` for it.
+- The accent (`--iv-accent`) marks focus, selection and the primary action, and nothing for decoration. It is the project hue `app.json` names as `accent`, else the accent of ivin's theme; with an `accent`, the `--iv-bg-*`, `--iv-border*` and `--iv-text*` tokens are tinted from that hue too; a page uses `--iv-accent`, never a `--iv-project-hue-*` for it.
 - Amber (`--iv-attention`) marks only what needs the user; red (`--iv-danger`) only what failed.
 
 ## Type (DESIGN.md: Typography, The Native Type Rule)

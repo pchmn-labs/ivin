@@ -61,6 +61,15 @@ const choiceOf = <Value extends string>(
   return value as Value
 }
 
+const textOf = (file: Record<string, unknown>, section: string, key: string, fallback: string) => {
+  const value = sectionOf(file, section)[key]
+  if (value === undefined) return fallback
+  if (typeof value !== "string") {
+    throw new Invalid({ reason: "invalidSetting", setting: `${section}.${key}` })
+  }
+  return value
+}
+
 // Null, or an empty string, leaves the choice to the harness.
 const nullableTextOf = (
   file: Record<string, unknown>,
@@ -157,6 +166,8 @@ const read = (text: string | null, defaults: Settings): Settings => {
         Settings.fields.window.fields.colorScheme.literals,
         defaults.window.colorScheme,
       ),
+      darkTheme: textOf(file, "window", "darkTheme", defaults.window.darkTheme),
+      lightTheme: textOf(file, "window", "lightTheme", defaults.window.lightTheme),
       historyButtons: booleanOf(file, "window", "historyButtons", defaults.window.historyButtons),
     },
     sidebar: {
