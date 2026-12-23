@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.1.0-beta.9](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.8...v0.1.0-beta.9) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* **plugin-api:** replace the event hooks of plugins and mini-apps with one events.on function ([#969](https://github.com/pchmn-labs/ivin/issues/969))
+* **plugin-api:** turn the server commands of plugins into methods with checked arguments, typed results and error codes ([#971](https://github.com/pchmn-labs/ivin/issues/971))
+
+### Features
+
+* **plugin-api:** add github.query, a method a plugin must list in its permissions to call ([#972](https://github.com/pchmn-labs/ivin/issues/972)) ([f8ad004](https://github.com/pchmn-labs/ivin/commit/f8ad00471727a47d3924a64f92b84cd1eb49fad1)), closes [#968](https://github.com/pchmn-labs/ivin/issues/968), references [#971](https://github.com/pchmn-labs/ivin/issues/971)
+* **plugin-api:** replace the event hooks of plugins and mini-apps with one events.on function ([#969](https://github.com/pchmn-labs/ivin/issues/969)) ([8374577](https://github.com/pchmn-labs/ivin/commit/8374577d13cad6ad8c7b08ae5638d9be1ac1c8a4)), closes [#965](https://github.com/pchmn-labs/ivin/issues/965)
+* **plugin-api:** tell plugins and mini-apps when an annotation changes or is removed ([#970](https://github.com/pchmn-labs/ivin/issues/970)) ([4d059d1](https://github.com/pchmn-labs/ivin/commit/4d059d1bea6effc20af53ec153c6f3b97d7d1a70)), closes [#966](https://github.com/pchmn-labs/ivin/issues/966)
+* **plugin-api:** turn the server commands of plugins into methods with checked arguments, typed results and error codes ([#971](https://github.com/pchmn-labs/ivin/issues/971)) ([9c84113](https://github.com/pchmn-labs/ivin/commit/9c84113c78bb02da78362d7438f5535fab26d87d)), closes [#967](https://github.com/pchmn-labs/ivin/issues/967)
+* **session:** let an agent create a child session on the harness and model it picks ([#989](https://github.com/pchmn-labs/ivin/issues/989)) ([70be7ac](https://github.com/pchmn-labs/ivin/commit/70be7aca457776c11156cf2405fac285a7897c95)), closes [#981](https://github.com/pchmn-labs/ivin/issues/981)
+* **tab:** group a project's tabs into named groups that fold ([#993](https://github.com/pchmn-labs/ivin/issues/993)) ([b855ab1](https://github.com/pchmn-labs/ivin/commit/b855ab159dfcf7b3e32c3a0f39a951bdf72c47aa)), closes [#172](https://github.com/pchmn-labs/ivin/issues/172)
+* **ui:** add, update and uninstall a plugin from git in the settings ([#977](https://github.com/pchmn-labs/ivin/issues/977)) ([108de5d](https://github.com/pchmn-labs/ivin/commit/108de5dd739b4cc9448190c0577e259f980e98e7)), closes [#976](https://github.com/pchmn-labs/ivin/issues/976)
+* **ui:** call a session without a tab closed instead of inactive ([#979](https://github.com/pchmn-labs/ivin/issues/979)) ([efeb5b0](https://github.com/pchmn-labs/ivin/commit/efeb5b0c2079da783bdb8a847f6862675460056f))
+* **ui:** fold background tasks behind a count, even for a single task ([#975](https://github.com/pchmn-labs/ivin/issues/975)) ([179a58d](https://github.com/pchmn-labs/ivin/commit/179a58d5833dfde795e8ab02d10ecf8efecf35bd))
+* **ui:** let the user create a child session from a session, with the usual composer ([#992](https://github.com/pchmn-labs/ivin/issues/992)) ([475008f](https://github.com/pchmn-labs/ivin/commit/475008fdb9a7fe05c630acb4da31d9e905d44174)), closes [#983](https://github.com/pchmn-labs/ivin/issues/983), references [#989](https://github.com/pchmn-labs/ivin/issues/989)
+* **ui:** quote a message or a part of one from the transcript into the composer ([#985](https://github.com/pchmn-labs/ivin/issues/985)) ([d807cd5](https://github.com/pchmn-labs/ivin/commit/d807cd520e89e57cad992896bc516cebfa7e1bf0)), closes [#980](https://github.com/pchmn-labs/ivin/issues/980)
+* **ui:** show a session's parent and child sessions in a line docked on the composer ([#994](https://github.com/pchmn-labs/ivin/issues/994)) ([7fa9430](https://github.com/pchmn-labs/ivin/commit/7fa9430f7a3424c1691bb94f5feeea919ff698bc)), closes [#982](https://github.com/pchmn-labs/ivin/issues/982), references [#992](https://github.com/pchmn-labs/ivin/issues/992)
+
+### Bug Fixes
+
+* **session:** keep a session in its new folder when the checkout's branch is refreshed ([#987](https://github.com/pchmn-labs/ivin/issues/987)) ([bb6004e](https://github.com/pchmn-labs/ivin/commit/bb6004eb1699f505192428efc5c0ad1624446c6f))
+* **ui:** complete a word typed while the language server starts ([#990](https://github.com/pchmn-labs/ivin/issues/990)) ([0ba2ec5](https://github.com/pchmn-labs/ivin/commit/0ba2ec50f668a00d22705039d9d4f6ca550da479)), references [#988](https://github.com/pchmn-labs/ivin/issues/988)
+* **ui:** keep the continue button off the chips in the deleted worktree panel ([#995](https://github.com/pchmn-labs/ivin/issues/995)) ([c665165](https://github.com/pchmn-labs/ivin/commit/c665165f880082b5789fa0f25c649af6c1fafb07))
+* **ui:** list only open projects in a plugin's Projects checklist ([#978](https://github.com/pchmn-labs/ivin/issues/978)) ([28579f9](https://github.com/pchmn-labs/ivin/commit/28579f90e54e50320e4c846721df4b6a76f5542d)), references [#837](https://github.com/pchmn-labs/ivin/issues/837)
+* **ui:** open the back button's tooltip below it and align its arrow with the rows ([#973](https://github.com/pchmn-labs/ivin/issues/973)) ([0833dc4](https://github.com/pchmn-labs/ivin/commit/0833dc438217cd658bedcb7082c265b7ef7aba99))
+
 ## [0.1.0-beta.8](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.7...v0.1.0-beta.8) (2026-12-22)
 
 ### Features
