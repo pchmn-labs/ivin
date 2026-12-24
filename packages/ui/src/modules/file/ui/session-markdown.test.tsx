@@ -110,3 +110,22 @@ test("paths show as chips told apart by their folders, and a selection copied fr
   name.dispatchEvent(copyInside)
   expect(copyInside.clipboardData!.getData("text/plain")).toBe("`src/ui/index.ts`")
 })
+
+test("an image from the web, which the window cannot load, shows as a link to it", async () => {
+  const server = composeFakeServer(fakeProjectSlice(), fakeSessionSlice())
+  await render(
+    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
+      <SessionMarkdown
+        text="![diagram](https://example.com/d.png) [![build](https://example.com/b.svg)](https://example.com/ci)"
+        sessionId="s1"
+      />
+    </RegistryProvider>,
+  )
+  await expect
+    .element(page.getByRole("link", { name: "diagram" }))
+    .toHaveAttribute("href", "https://example.com/d.png")
+  await expect
+    .element(page.getByRole("link", { name: "build" }))
+    .toHaveAttribute("href", "https://example.com/ci")
+  expect(page.getByRole("img").elements()).toHaveLength(0)
+})

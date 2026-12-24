@@ -151,6 +151,11 @@ function SessionInlineCode({ node: _node, ...props }: ComponentProps<"code"> & E
 function SessionImage({ node: _node, src, alt = "", ...rest }: ComponentProps<"img"> & ExtraProps) {
   const { openImage } = useContext(LinksContext)
   const inLink = useContext(InLink)
+  // The window's content policy blocks images from the web, so their address shows as a link.
+  if (typeof src === "string" && /^https?:/i.test(src)) {
+    const label = alt === "" ? src : alt
+    return inLink ? <>{label}</> : <a href={src}>{label}</a>
+  }
   const image = <img {...rest} src={src} alt={alt} />
   if (inLink || typeof src !== "string" || src === "") return image
   return (

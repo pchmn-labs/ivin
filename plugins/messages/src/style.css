@@ -69,7 +69,14 @@
   content: " ";
 }
 
-.session-message__text[data-folded] > :first-child :is(hr, img, div:has(> pre) button) {
+.session-message__text[data-folded]
+  > :first-child:not(.session-message__plain)
+  :is(hr, img, div:has(> pre) button) {
+  display: none;
+}
+
+/* The markers in the text already name these pasted texts and files. */
+.session-message__text[data-folded] > .session-message__plain > div {
   display: none;
 }
 

@@ -93,6 +93,23 @@ test("a long message from another session unfolds, and stays unfolded when it is
   await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
 })
 
+test("a file block another session passed on shows as the file's marker, and its tile once unfolded", async () => {
+  await mount({
+    ...base,
+    id: "file",
+    type: "message",
+    role: "user",
+    text: 'See <attached-file bytes="12">/tmp/a/report.pdf</attached-file> first',
+    images: [],
+    sender: { _tag: "session", sessionId: "s2", title: "Tab bar" },
+  })
+  const file = page.getByRole("button", { name: "Open report.pdf" })
+  await expect.element(file).toBeVisible()
+  expect(document.body.textContent).not.toContain("<attached-file")
+  await page.getByRole("button", { name: "Show more" }).click()
+  await expect.poll(() => file.elements()).toHaveLength(2)
+})
+
 const worktree = {
   ...base,
   type: "working_folder" as const,

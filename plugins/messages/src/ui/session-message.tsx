@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { Icon, Markdown, Text } from "@ivin/plugin-api/ui"
+import { Icon, Markdown, MessageText, splitBlocks, Text } from "@ivin/plugin-api/ui"
 import type { MessageSender, SlotProps } from "@ivin/plugin-api/ui"
 import { SessionLink } from "./sender-line.tsx"
 
@@ -7,6 +7,11 @@ type MessageItem = Extract<SlotProps["transcript.message"]["item"], { type: "mes
 
 // Folding hides these or runs them on as text, so a message holding one can unfold even when it fits.
 const FLATTENED = "li, pre, table, blockquote, img, hr"
+
+// An agent can pass on what it read in the user's message, such as a pasted text or an attached file.
+const holdsBlocks = (text: string) =>
+  /<attached-file bytes="\d+">[^\n]+?<\/attached-file>/.test(text) ||
+  splitBlocks(text).some(({ type }) => type !== "text")
 
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 
@@ -23,6 +28,7 @@ export function SessionMessage({
   sessionId: string
 }) {
   const text = useRef<HTMLDivElement>(null)
+  const hasBlocks = holdsBlocks(item.text)
   const [open, setShownOpen] = useState(() => unfolded.has(item.id))
   const [isCut, setIsCut] = useState(false)
   const setOpen = (next: boolean) => {
@@ -36,14 +42,15 @@ export function SessionMessage({
     if (!element || open) return
     const measure = () =>
       setIsCut(
-        element.scrollHeight > element.clientHeight + 1 ||
+        hasBlocks ||
+          element.scrollHeight > element.clientHeight + 1 ||
           element.querySelector(FLATTENED) !== null,
       )
     measure()
     const resizes = new ResizeObserver(measure)
     resizes.observe(element)
     return () => resizes.disconnect()
-  }, [item.text, open])
+  }, [item.text, hasBlocks, open])
   return (
     <div className="session-message" data-message-frame="">
       <div className="session-message__head" data-testid="message-sender" data-text-skip="">
@@ -63,7 +70,18 @@ export function SessionMessage({
           if (isCut && event.target.matches(":focus-visible")) setOpen(true)
         }}
       >
-        <Markdown text={item.text} sessionId={sessionId} />
+        {hasBlocks ? (
+          <div className="session-message__plain">
+            <MessageText
+              sessionId={sessionId}
+              itemId={item.id}
+              text={item.text}
+              images={item.images}
+            />
+          </div>
+        ) : (
+          <Markdown text={item.text} sessionId={sessionId} />
+        )}
       </div>
       {(isCut || open) && (
         <button
