@@ -97,6 +97,18 @@ test("a height taken from the view's does not make the frame grow", async () => 
   expect(element.clientHeight).toBe(40)
 })
 
+test.each(["height: 0", "transform: translateX(100%)", "transform: translateY(60px)"])(
+  "a card that comes in from { %s } has its final size at once",
+  async (from) => {
+    const { element, box, content } = await shownFrame(
+      `<style>@keyframes in { from { ${from} } } p { margin: 0; height: 100px; animation: in 20s }</style><p>Queue</p>`,
+    )
+    expect(element.clientHeight).toBe(100)
+    expect(element.clientWidth).toBe(box.clientWidth)
+    expect(content().getAnimations()[0]!.currentTime).toBeLessThan(10_000)
+  },
+)
+
 test("a drawing's variables follow the theme, and its own colours stay", async () => {
   const { content } = await shownFrame(
     `<p id="theme" style="color:var(--text)">a</p><p id="own" style="color:rgb(1, 2, 3)">b</p>`,

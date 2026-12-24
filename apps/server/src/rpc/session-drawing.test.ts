@@ -18,8 +18,9 @@ const { withServer } = testServerFor(
       Layer.succeed(DrawingPainter)({
         paint: ({ light }) =>
           Effect.sync(() => {
-            const data = light.includes("flat") ? null : "cGljdHVyZQ=="
-            return { scheme: "light" as const, data }
+            if (light.includes("flat")) return { type: "empty" as const }
+            if (light.includes("slow")) return { type: "failed" as const }
+            return { type: "taken" as const, scheme: "light" as const, data: "cGljdHVyZQ==" }
           }),
       }),
     ),
@@ -68,15 +69,20 @@ test("a drawn drawing is in the transcript after a restart, where its correction
   )
 })
 
-test("a drawing with no height is refused, and is not added to the transcript", async () => {
+test("a drawing with no height, or that could not be drawn, is not added to the transcript", async () => {
   await withServer((client) =>
     Effect.gen(function* () {
       yield* client["project.open"]({ path: "/p" })
       const { id: sessionId } = yield* client["session.create"]({ projectPath: "/p" })
-      const refused = yield* Effect.flip(
-        client["session.showDrawing"]({ sessionId, ...drawing("<i id=flat></i>"), show: true }),
-      )
-      expect(refused).toMatchObject({ problem: expect.stringContaining("no height") })
+      for (const [id, problem] of [
+        ["flat", "no height"],
+        ["slow", "in time"],
+      ] as const) {
+        const refused = yield* Effect.flip(
+          client["session.showDrawing"]({ sessionId, ...drawing(`<i id=${id}></i>`), show: true }),
+        )
+        expect(refused).toMatchObject({ problem: expect.stringContaining(problem) })
+      }
       expect(yield* textsOf(client, sessionId)).toEqual([])
     }),
   )

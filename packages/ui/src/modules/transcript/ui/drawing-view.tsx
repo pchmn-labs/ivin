@@ -15,6 +15,20 @@ const windowTheme = (): DrawingTheme => {
   }
 }
 
+// Runs `measure` with each animation at its end, since one that brings the content in starts at another size.
+const withAnimationsEnded = (content: Document, measure: () => void) => {
+  const animations = content.getAnimations().map((animation) => {
+    const { currentTime } = animation
+    const { delay = 0, duration, iterations = 1 } = animation.effect!.getComputedTiming()
+    const runs = iterations === Infinity ? 1 : iterations
+    // Just before the end, past which an animation can leave its last frame.
+    animation.currentTime = delay + Number(duration) * runs - 0.01
+    return { animation, currentTime }
+  })
+  measure()
+  for (const { animation, currentTime } of animations) animation.currentTime = currentTime
+}
+
 // The frame takes its content's size, and the box around it scrolls what goes past.
 const fitFrame = (box: HTMLElement, frame: HTMLIFrameElement) => {
   const content = frame.contentDocument?.documentElement
@@ -50,7 +64,8 @@ export function DrawingView({ drawing }: DrawingViewProps) {
   useLayoutEffect(() => {
     box.current!.style.maxHeight = `${DRAWING_MAX_HEIGHT}px`
     const observer = new ResizeObserver(() => {
-      if (frame.current) fitFrame(box.current!, frame.current)
+      const content = frame.current?.contentDocument
+      if (content) withAnimationsEnded(content, () => fitFrame(box.current!, frame.current!))
     })
     observer.observe(box.current!)
     return () => observer.disconnect()
@@ -76,7 +91,9 @@ export function DrawingView({ drawing }: DrawingViewProps) {
               scrolling="no"
               tabIndex={-1}
               onLoad={({ currentTarget }) => {
-                fitFrame(box.current!, currentTarget)
+                withAnimationsEnded(currentTarget.contentDocument!, () =>
+                  fitFrame(box.current!, currentTarget),
+                )
                 pauseWhenHidden(currentTarget)
               }}
             />

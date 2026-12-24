@@ -267,21 +267,24 @@ const layerDesktopWebPageDriver = Layer.succeed(WebPageDriver)({
 
 const isDrawingReply = (
   data: unknown,
-): data is { type: "drawing-reply"; id: number; picture: DrawingPicture | null } =>
+): data is { type: "drawing-reply"; id: number; picture: DrawingPicture } =>
   (data as { type?: unknown } | null)?.type === "drawing-reply"
 
 const DRAWING_PICTURE_WAIT = "15 seconds"
 let nextDrawingRequest = 0
-const drawingRequests = new Map<number, (picture: DrawingPicture | null) => void>()
+const drawingRequests = new Map<number, (picture: DrawingPicture) => void>()
 
 const layerDesktopDrawingPainter = Layer.succeed(DrawingPainter)({
   paint: (pages) =>
-    Effect.callback<DrawingPicture | null>((resume) => {
+    Effect.callback<DrawingPicture>((resume) => {
       const id = nextDrawingRequest++
       drawingRequests.set(id, (picture) => resume(Effect.succeed(picture)))
       parentPort.postMessage({ type: "drawing-request", id, pages })
       return Effect.sync(() => drawingRequests.delete(id))
-    }).pipe(Effect.timeoutOption(DRAWING_PICTURE_WAIT), Effect.map(Option.getOrElse(() => null))),
+    }).pipe(
+      Effect.timeoutOption(DRAWING_PICTURE_WAIT),
+      Effect.map(Option.getOrElse(() => ({ type: "failed" as const }))),
+    ),
 })
 
 // Each port main hands over is one client; a window reload brings a new one.

@@ -29,9 +29,14 @@ export const showDrawing = (sessionId: string, title: string, html: string, show
     }
     const pages = { dark: pageIn("dark"), light: pageIn("light") }
     const picture = yield* (yield* DrawingPainter).paint(pages)
-    if (picture?.data === null)
+    if (picture?.type === "empty")
       return yield* new DrawingRefused({
         problem: "html draws nothing: its content has no height.",
+      })
+    // It could freeze the user's window too, so it is not shown.
+    if (picture?.type === "failed")
+      return yield* new DrawingRefused({
+        problem: "ivin could not draw it in time. Simplify it, or try again.",
       })
 
     if (show) yield* (yield* SessionRuns).record(session, { type: "drawing", drawing, raw: null })

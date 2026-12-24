@@ -64,7 +64,7 @@ export const drawingPage = (
   // The drawing's own <html> comes after: the browser keeps this head and adds the rest to it.
   return `<!doctype html>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="viewport" content="width=device-width"><title>${escapeHtml(title)}</title>
-<style>:root{color-scheme:${scheme};${variables.join(";")}}body{margin:0;color:var(--text);font:14px/1.5 system-ui,sans-serif;${ground ? "background:var(--bg)" : ""}}
+<style>:root{color-scheme:${scheme};${variables.join(";")}}*,::before,::after{box-sizing:border-box}body{margin:0;color:var(--text);font:14px/1.5 system-ui,sans-serif;${ground ? "background:var(--bg)" : ""}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-delay:0s!important;animation-duration:1ms!important;animation-iteration-count:1!important;transition:none!important}}
 [data-paused] *,[data-paused] ::before,[data-paused] ::after{animation-play-state:paused!important}</style>
 ${html}

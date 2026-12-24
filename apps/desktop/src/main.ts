@@ -833,10 +833,10 @@ void app.whenReady().then(() => {
         const { id, pages } = message
         const scheme: ThemeScheme = nativeTheme.shouldUseDarkColors ? "dark" : "light"
         void takeDrawingPicture(pages[scheme])
-          .then((data) => ({ scheme, data }))
+          .then((data) => (data === null ? { type: "empty" } : { type: "taken", scheme, data }))
           .catch((error: unknown) => {
             console.error("could not take a drawing's picture", error)
-            return null
+            return { type: "failed" }
           })
           .then((picture) => {
             if (server === started) started.postMessage({ type: "drawing-reply", id, picture })

@@ -40,6 +40,36 @@ test.each([
   expect(read(`<p>kept</p>${html}`)).not.toMatch(danger)
 })
 
+test("markup that turns into a refresh or a link once written out loses them", () => {
+  const html = read(
+    `<p>kept</p><math><mtext><table><mglyph><style><meta http-equiv="refresh" content="0;url=https://a.test"><a href="https://a.test">x</a></style></mglyph></table></mtext></math>`,
+  )
+  expect(html).toContain("kept")
+  expect(html).not.toMatch(/<meta|href=/)
+})
+
+const nestedUses = Array.from(
+  { length: 9 },
+  (_, i) => `<g id="g${i + 1}">${`<use href="#g${i}"/>`.repeat(10)}</g>`,
+).join("")
+
+test.each([
+  ["nested <use>", `<svg><g id="g0"><rect/></g>${nestedUses}</svg>`],
+  [
+    "tags copied into each paragraph",
+    `<p>${Array.from({ length: 3000 }, (_, i) => `<b a${i}>`).join("")}${"<p>x".repeat(3000)}`,
+  ],
+  ["deep nesting", "<div>".repeat(10_000)],
+])("%s is refused quickly", (_name, html) => {
+  const start = performance.now()
+  expect(refusal(html)).toContain("too complex")
+  expect(performance.now() - start).toBeLessThan(1000)
+})
+
+test("a <use> that names itself or a shape used many times is kept", () => {
+  expect(read(`<svg><g id="a"><use href="#a"/></g><use href="#a"/></svg>`)).toContain("<use")
+})
+
 test("an empty or too large drawing is refused with the reason", () => {
   expect(refusal("  ")).toContain("draws nothing")
   expect(refusal("<style>p{color:red}</style><script>draw()</script>")).toContain("draws nothing")
