@@ -379,6 +379,10 @@ const createWindow = async () => {
     event.preventDefault()
     openOutside(window, event.url, false)
   })
+  // A drawing's frame shows only the page the window gave it.
+  window.webContents.on("will-frame-navigate", (event) => {
+    if (!event.isMainFrame) event.preventDefault()
+  })
   // Any show call, even showInactive, raises the window above other apps.
   if (!openInBackground) window.once("ready-to-show", () => window.show())
   if (devUrl) {

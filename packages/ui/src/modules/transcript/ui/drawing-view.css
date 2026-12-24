@@ -19,8 +19,6 @@
   top: 0;
   left: 0;
   border: 0;
-  /* The window keeps its shortcuts, its scrolling and what is dropped on it over a drawing. */
-  pointer-events: none;
 }
 
 .iv-drawing__actions {

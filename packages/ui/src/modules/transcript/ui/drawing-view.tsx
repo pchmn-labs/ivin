@@ -3,6 +3,7 @@ import { IconButton } from "@ivin/kit"
 import type { DrawingViewProps } from "@ivin/plugin-api/ui"
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useThemeVersion } from "../../../core/theme/use-theme-version.ts"
+import { replayFrameEvents } from "../adapters/frame-events.ts"
 import { savePage } from "../adapters/save-page.ts"
 import { useNearView } from "../hooks/use-near-view.ts"
 import "./drawing-view.css"
@@ -55,6 +56,10 @@ export function DrawingView({ drawing }: DrawingViewProps) {
   const version = useThemeVersion()
   const box = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
+  const fit = () => {
+    const content = frame.current?.contentDocument
+    if (content) withAnimationsEnded(content, () => fitFrame(box.current!, frame.current!))
+  }
   const near = useNearView(box, true)
   const page = useMemo(() => {
     void version
@@ -63,10 +68,7 @@ export function DrawingView({ drawing }: DrawingViewProps) {
 
   useLayoutEffect(() => {
     box.current!.style.maxHeight = `${DRAWING_MAX_HEIGHT}px`
-    const observer = new ResizeObserver(() => {
-      const content = frame.current?.contentDocument
-      if (content) withAnimationsEnded(content, () => fitFrame(box.current!, frame.current!))
-    })
+    const observer = new ResizeObserver(() => fit())
     observer.observe(box.current!)
     return () => observer.disconnect()
   }, [])
@@ -91,10 +93,11 @@ export function DrawingView({ drawing }: DrawingViewProps) {
               scrolling="no"
               tabIndex={-1}
               onLoad={({ currentTarget }) => {
-                withAnimationsEnded(currentTarget.contentDocument!, () =>
-                  fitFrame(box.current!, currentTarget),
-                )
+                fit()
                 pauseWhenHidden(currentTarget)
+                replayFrameEvents(currentTarget)
+                // A block the user unfolds changes the height; the event does not bubble.
+                currentTarget.contentDocument!.addEventListener("toggle", fit, true)
               }}
             />
           )}

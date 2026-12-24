@@ -1,7 +1,7 @@
 import { RegistryProvider } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { expect, test, vi } from "vitest"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 import { cleanup, render } from "vitest-browser-react"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
@@ -121,15 +121,47 @@ test("a drawing's variables follow the theme, and its own colours stay", async (
   showThemeCss("")
 })
 
-// The server takes all of this out; the frame must hold without it.
-test("a click, a script, a refresh, a form and a link out of the frame do nothing in the frame", async () => {
-  Object.assign(window, { ran: 0 })
+test("keys, clicks and the wheel in a drawing reach the window, and a file dragged over it does too", async () => {
+  const { element, content } = await shownFrame(`<p>Queue</p>`)
+  const seen: string[] = []
+  const note = (event: Event) => {
+    seen.push(event.type)
+    if (event.type === "keydown") event.preventDefault()
+  }
+  const types = ["keydown", "pointerdown", "pointerup", "wheel"]
+  for (const type of types) window.addEventListener(type, note)
+  await userEvent.click(page.getByTitle("Jobs"))
+  await userEvent.keyboard("k")
+  const wheel = new WheelEvent("wheel", { deltaY: -10, bubbles: true })
+  content().body.dispatchEvent(wheel)
+  for (const type of types) window.removeEventListener(type, note)
+  expect(new Set(seen)).toEqual(new Set(types))
+
+  content().body.dispatchEvent(new DragEvent("dragenter", { bubbles: true }))
+  expect(getComputedStyle(element).pointerEvents).toBe("none")
+  window.dispatchEvent(new PointerEvent("pointermove"))
+  expect(getComputedStyle(element).pointerEvents).toBe("auto")
+})
+
+test("text in a drawing can be selected, and a block that unfolds makes the frame higher", async () => {
   const { element, content } = await shownFrame(
+    `<details><summary>More</summary><div style="height:300px">inside</div></details>`,
+  )
+  const before = element.clientHeight
+  const summary = page.frameLocator(page.getByTitle("Jobs")).getByText("More")
+  await userEvent.click(summary)
+  await vi.waitFor(() => expect(element.clientHeight).toBe(before + 300))
+  await userEvent.dblClick(page.frameLocator(page.getByTitle("Jobs")).getByText("inside"))
+  expect(content().getSelection()!.toString().trim()).toBe("inside")
+})
+
+// The server takes all of this out; the frame must hold without it.
+test("a script, a refresh, a form and a link out of the frame do nothing in the frame", async () => {
+  Object.assign(window, { ran: 0 })
+  const { content } = await shownFrame(
     `<script>top.ran++</script><img src="data:," onerror="top.ran++"><meta http-equiv="refresh" content="0;url=data:text/html,gone">
     <a id="top" target="_top" href="about:blank">top</a><form action="data:text/html,gone"><button>send</button></form><p>still here</p>`,
   )
-  const { x, y, width, height } = element.getBoundingClientRect()
-  expect(document.elementFromPoint(x + width / 2, y + height / 2)).not.toBe(element)
   content().querySelector("form")!.requestSubmit()
   content().getElementById("top")!.click()
   await new Promise((resolve) => setTimeout(resolve, 300))

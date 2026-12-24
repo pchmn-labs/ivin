@@ -8,7 +8,7 @@ A drawing never runs a script, loads a file, sends a form or goes to another pag
 - The page ivin builds around the drawing starts with a Content Security Policy that allows inline styles and `data:` images, and nothing else.
 - In the transcript, the frame is sandboxed without `allow-scripts`. It has `allow-same-origin`, so the window can measure the content; the two together would let a script remove the sandbox. The hidden window has JavaScript off and refuses every navigation.
 
-The frame also takes no click and no focus. A frame that did would keep the window's shortcuts, the files dropped on the chat and the wheel for itself. The cost: a drawing in the transcript has no hover and its text cannot be selected; the exported file has both.
+The user can select a drawing's text, hover it and unfold a block. The events of a frame do not reach the window, so ivin plays its keys, wheel and pointer presses again in the window, which keeps the shortcuts and the following of a running turn. A file dragged over the frame goes to the window behind it.
 
 The theme's main colours reach the drawing as CSS variables (`--bg`, `--text`, `--accent`…), so a drawing that uses them follows the theme. When the user asks for other colours, such as those of their app, the agent finds them in the project and writes them. There is no setting.
 
