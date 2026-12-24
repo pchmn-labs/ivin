@@ -37,10 +37,9 @@ export interface DrawnDiagram {
 }
 
 // The same for every diagram: a style in an SVG applies to the whole page.
-const STYLE = `.iv-diagram-flow{fill:none;stroke-width:5;stroke-linecap:round;stroke-dasharray:0 20;animation:iv-diagram-flow 1.4s linear infinite}@keyframes iv-diagram-flow{to{stroke-dashoffset:-20}}.iv-diagram-arrow{display:none}@media(prefers-reduced-motion:reduce){.iv-diagram-flow{animation:none}.iv-diagram-arrow{display:inline}}`
+const STYLE = `.iv-diagram-flow{fill:none;stroke-width:5;stroke-linecap:round;stroke-dasharray:0 20;animation:iv-diagram-flow 1.4s linear infinite}@keyframes iv-diagram-flow{to{stroke-dashoffset:-20}}@media(prefers-reduced-motion:reduce){.iv-diagram-flow{animation:none}}`
 
 // `id` keeps the names of the gradients apart from those of the other diagrams of the page.
-// `still`: for a picture, where an arrow says the direction the dots cannot show.
 export const drawDiagram = (
   diagram: Diagram,
   width: number,
@@ -105,10 +104,9 @@ export const drawDiagram = (
     ({ path }) =>
       `<path class="iv-diagram-flow" d="${path}" stroke="${c.accent}"${still ? ' style="animation:none"' : ""}/>`,
   )
-  // With no motion the dots do not say where a link goes.
   const arrows = links.map(
     ({ end }) =>
-      `<path class="iv-diagram-arrow" d="M-13 -8L0 0L-13 8z" transform="translate(${n(end.x)} ${n(end.y)}) rotate(${end.angle})" fill="${c.accent}"${still ? ' style="display:inline"' : ""}/>`,
+      `<path d="M-13 -8L0 0L-13 8z" transform="translate(${n(end.x)} ${n(end.y)}) rotate(${end.angle})" fill="${c.accent}"/>`,
   )
   const main = cards.find(({ card }) => card.main === true)
   const glow =

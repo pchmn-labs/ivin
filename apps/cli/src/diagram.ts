@@ -53,7 +53,7 @@ export const drawDiagram = (
     )
     const text = exported
       ? `Wrote the diagram to ${yield* writePage(String(diagram["title"]), html)}, a web page with no script and nothing to fetch. It was not added to the transcript.`
-      : `The user sees this diagram in the transcript.${picture === null ? "" : " Here is its picture; the arrows stand for the moving dots."} To correct it, call the tool again with the same title.`
+      : `The user sees this diagram in the transcript.${picture === null ? "" : " Here is its picture."} To correct it, call the tool again with the same title.`
     return [
       { type: "text", text },
       ...(picture === null
