@@ -21,7 +21,6 @@ import { ImagesSection } from "./images-section.tsx"
 import { VariablesSetting } from "./variables-setting.tsx"
 import { SettingsFileProblem } from "./settings-file-problem.tsx"
 import { themeChoicesAtom } from "../../theme/atoms/themes.ts"
-import { ProjectDiagramTheme } from "../../theme/ui/project-diagram-theme.tsx"
 import { ThemeProblems } from "../../theme/ui/theme-problems.tsx"
 import { UpdatesPanel } from "../../update/ui/updates-panel.tsx"
 import { AgentsSection, isAgentRowPath } from "../../session/ui/agents-section.tsx"
@@ -269,7 +268,6 @@ export function SettingsPage() {
         <AgentsSection disabled={problem !== null || !loaded} agentSettings={agentSettings} />
       ) : null}
       {settingRows}
-      {section.key === "appearance" && <ProjectDiagramTheme />}
     </ul>
   )
   return (

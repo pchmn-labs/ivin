@@ -1,4 +1,3 @@
-import { noProjectDefaults } from "@ivin/contracts/harness"
 import { ProjectRpcs } from "@ivin/contracts/project"
 import { SessionRpcs } from "@ivin/contracts/session"
 import { TranscriptRpcs } from "@ivin/contracts/transcript"
@@ -76,25 +75,23 @@ test("a drawn diagram is in the transcript after a restart, where its correction
   )
 })
 
-test("the project's diagram theme colours the picture and the export", async () => {
+test("the colours a diagram gives are those of its picture and its export", async () => {
   await withServer((client) =>
     Effect.gen(function* () {
       yield* client["project.open"]({ path: "/p" })
       const { id: sessionId } = yield* client["session.create"]({ projectPath: "/p" })
-      const draw = client["session.drawDiagram"]({
+      const { html } = yield* client["session.drawDiagram"]({
         sessionId,
-        diagram: diagram("Queue"),
+        diagram: {
+          ...diagram("Queue"),
+          colors: { background: "#fbfaf7", text: "#1c1b3a", accent: "#2b2fd0" },
+        },
         show: false,
       })
-      const before = yield* draw
-      yield* client["project.setDefaults"]({
-        path: "/p",
-        defaults: { ...noProjectDefaults, diagramTheme: "terracotta" },
-      })
-      const after = yield* draw
-      const ground = (html: string) => /background:(#\w+)/.exec(html)![1]
-      expect(ground(after.html)).not.toBe(ground(before.html))
-      expect(ground(painted.at(-1)!.html)).toBe(ground(after.html))
+      for (const page of [html, painted.at(-1)!.html]) {
+        expect(page).toContain("background:#fbfaf7")
+        expect(page).toContain("#2b2fd0")
+      }
     }),
   )
 })

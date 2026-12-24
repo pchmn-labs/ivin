@@ -234,7 +234,7 @@ const showVisual = {
   tool: {
     name: "show_visual",
     description:
-      "Draws a diagram of cards and links in this session's transcript, where the user sees it. Use it when the user asks for a diagram, or when a picture explains better than text how parts work together: where data goes, which service calls which, what the steps are. Describe the cards and the links; ivin places them from left to right along the links and draws them in the user's theme, so give no coordinates, colours, HTML or SVG. It returns a picture of the result: look at it, and call the tool again with the same title to correct the diagram. Keep texts short, and do not repeat the diagram as text or ASCII art in your answer.",
+      "Draws a diagram of cards and links in this session's transcript, where the user sees it. Use it when the user asks for a diagram, or when a picture explains better than text how parts work together: where data goes, which service calls which, what the steps are. Describe the cards and the links; ivin places them from left to right along the links and draws them in the user's theme, so give no coordinates, HTML or SVG, and colours only when the user asks for a style. It returns a picture of the result: look at it, and call the tool again with the same title to correct the diagram. Keep texts short, and do not repeat the diagram as text or ASCII art in your answer.",
     inputSchema: {
       type: "object",
       properties: {
@@ -306,6 +306,21 @@ const showVisual = {
             },
             required: ["from", "to"],
           },
+        },
+        colors: {
+          type: "object",
+          description:
+            "Only when the user asks for a style, such as \"in the style of our site\": find that style's real colours, in the project's code for instance, and give them as #rrggbb. ivin works out the others.",
+          properties: {
+            background: { type: "string", description: "The ground behind the cards" },
+            text: { type: "string", description: "Must be easy to read on the background" },
+            accent: {
+              type: "string",
+              description:
+                "The main card, the icons and the links; must stand out on the background",
+            },
+          },
+          required: ["background", "text", "accent"],
         },
         export: {
           type: "boolean",

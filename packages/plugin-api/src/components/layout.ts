@@ -156,7 +156,6 @@ export interface UsageReportCardProps {
 
 export interface DiagramViewProps {
   readonly diagram: Diagram
-  readonly sessionId: string
 }
 
 export interface EmptyMessageProps {

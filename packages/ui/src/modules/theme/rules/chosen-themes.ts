@@ -23,15 +23,14 @@ const THEMES_FOLDER = "~/.ivin/themes"
 const idFor = (chosen: ChosenIds, scheme: ThemeScheme) =>
   scheme === "dark" ? chosen.darkTheme : chosen.lightTheme
 
-// `scheme`: the variant a theme must have; null takes every theme.
 export const themeChoices = (
-  scheme: ThemeScheme | null,
+  scheme: ThemeScheme,
   user: ReadonlyArray<UserTheme>,
 ): ReadonlyArray<ThemeChoice> => {
   const all = [
     ...BUILTIN_THEME_IDS.map((id) => ({ id, theme: builtinThemes[id] })),
     ...user.flatMap((theme) => (theme._tag === "valid" ? [theme] : [])),
-  ].filter(({ theme }) => scheme === null || theme[scheme] !== undefined)
+  ].filter(({ theme }) => theme[scheme] !== undefined)
   return all.map(({ id, theme: { name } }) => ({
     value: id,
     label: all.some((other) => other.id !== id && other.theme.name === name)

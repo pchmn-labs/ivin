@@ -1,28 +1,23 @@
-import { builtinThemes } from "@ivin/contracts/builtin-themes"
 import { BUILTIN_THEME_IDS } from "@ivin/contracts/theme"
 import { contrastOf } from "@ivin/contracts/theme-colors"
 import { expect, test } from "vitest"
-import { diagramColors } from "./colors.ts"
+import { paletteColors, windowColors } from "./colors.ts"
 
-const window = { darkTheme: "forest", lightTheme: "forest" }
-
-test("a project's theme draws its diagrams, in its other variant when it lacks the window's", () => {
-  const user = [
-    {
-      _tag: "valid" as const,
-      id: "night",
-      theme: {
-        formatVersion: 1 as const,
-        name: "Night",
-        dark: { ...builtinThemes.graphite.dark!, background: "#101010" },
-      },
-    },
-  ]
-  const own = diagramColors({ scheme: "light", window, project: "night", user })
-  expect(own).toMatchObject({ own: true, scheme: "dark", ground: "#101010" })
-  const gone = diagramColors({ scheme: "light", window, project: "gone", user })
-  expect(gone).toEqual(diagramColors({ scheme: "light", window, project: null, user }))
-  expect(gone.own).toBe(false)
+test.each([
+  { background: "#fbfaf7", text: "#1c1b3a", accent: "#2b2fd0" },
+  { background: "#10131a", text: "#e8eaf0", accent: "#ffb020" },
+  { background: "#ffffff", text: "#222222", accent: "#ffe27a" },
+])("a diagram's own colours $accent on $background give readable texts", (palette) => {
+  const c = paletteColors(palette)
+  expect(c).toMatchObject({ own: true, ground: palette.background, accent: palette.accent })
+  for (const [ink, ground] of [
+    [c.text, c.card],
+    [c.muted, c.card],
+    [c.muted, c.ground],
+    [c.onAccent, c.accent],
+    [c.onAccent, c.accentLight],
+  ] as const)
+    expect(contrastOf(ink, ground)).toBeGreaterThanOrEqual(4.5)
 })
 
 const schemes = BUILTIN_THEME_IDS.flatMap((id) =>
@@ -30,12 +25,7 @@ const schemes = BUILTIN_THEME_IDS.flatMap((id) =>
 )
 
 test.each(schemes)("$id $scheme: texts and category dots are visible", ({ id, scheme }) => {
-  const c = diagramColors({
-    scheme,
-    window: { darkTheme: id, lightTheme: id },
-    project: null,
-    user: [],
-  })
+  const c = windowColors(scheme, { darkTheme: id, lightTheme: id }, [])
   for (const [ink, ground] of [
     [c.text, c.card],
     [c.muted, c.card],

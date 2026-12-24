@@ -22,11 +22,7 @@ const loadedAtom = Atom.readable(
 
 export const themeChoicesAtom = Atom.readable((get) => {
   const user = get(userThemesAtom)
-  return {
-    dark: themeChoices("dark", user),
-    light: themeChoices("light", user),
-    any: themeChoices(null, user),
-  }
+  return { dark: themeChoices("dark", user), light: themeChoices("light", user) }
 })
 
 export const themeMessagesAtom = Atom.readable((get) =>

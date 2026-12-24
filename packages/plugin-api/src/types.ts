@@ -818,6 +818,8 @@ export interface Diagram {
   readonly title: string
   readonly cards: ReadonlyArray<DiagramCard>
   readonly links: ReadonlyArray<DiagramLink>
+  // Each written #rrggbb; the window's theme colours it when left out.
+  readonly colors?: { readonly background: string; readonly text: string; readonly accent: string }
 }
 
 export interface DiagramItem extends ItemFields {

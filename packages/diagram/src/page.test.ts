@@ -1,14 +1,9 @@
 import type { Diagram } from "@ivin/contracts/diagram"
 import { expect, test } from "vitest"
-import { diagramColors } from "./colors.ts"
+import { windowColors } from "./colors.ts"
 import { diagramPage } from "./page.ts"
 
-const colors = diagramColors({
-  scheme: "dark",
-  window: { darkTheme: "forest", lightTheme: "forest" },
-  project: null,
-  user: [],
-})
+const colors = windowColors("dark", { darkTheme: "forest", lightTheme: "forest" }, [])
 
 test("an exported page fetches nothing, runs nothing and holds colour values", () => {
   const attack = `</title><script>alert(1)</script><img src="https://x.test/a" onerror='a'>`

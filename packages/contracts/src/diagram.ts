@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { contrastOf, MIN_CONTRAST } from "./theme-colors.ts"
 
 export const DiagramIcon = Schema.Literals([
   "database",
@@ -39,10 +40,20 @@ export const DiagramLink = Schema.Struct({
 })
 export type DiagramLink = typeof DiagramLink.Type
 
+// Each written #rrggbb.
+export const DiagramPalette = Schema.Struct({
+  background: Schema.String,
+  text: Schema.String,
+  accent: Schema.String,
+})
+export type DiagramPalette = typeof DiagramPalette.Type
+
 export const Diagram = Schema.Struct({
   title: Schema.String,
   cards: Schema.Array(DiagramCard),
   links: Schema.Array(DiagramLink),
+  // The window's theme colours it when left out.
+  colors: Schema.optionalKey(DiagramPalette),
 })
 export type Diagram = typeof Diagram.Type
 
@@ -112,6 +123,11 @@ const object =
     ]
   }
 
+const color: Check = (value, path) =>
+  typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+    ? []
+    : [`${path} must be a colour written #rrggbb.`]
+
 const shape = object(
   {
     title: text(DIAGRAM_LIMITS.title),
@@ -136,6 +152,7 @@ const shape = object(
     ),
   },
   {
+    colors: object({ background: color, text: color, accent: color }, {}),
     links: list(
       DIAGRAM_LIMITS.links,
       object(
@@ -146,10 +163,15 @@ const shape = object(
   },
 )
 
-const relations = ({ cards, links }: Diagram): ReadonlyArray<string> => {
+const relations = ({ cards, links, colors }: Diagram): ReadonlyArray<string> => {
   const ids = cards.map(({ id }) => id)
   const main = cards.findIndex((card) => card.main === true)
   return [
+    ...(colors !== undefined && contrastOf(colors.text, colors.background) < MIN_CONTRAST
+      ? [
+          `colors.text is too close to colors.background to be read; the contrast must be at least ${MIN_CONTRAST}.`,
+        ]
+      : []),
     ...(cards.length === 0 ? ["cards must hold at least one card."] : []),
     ...cards.flatMap((card, i) => [
       ...(ids.indexOf(card.id) < i ? [`cards[${i}].id is already the id of another card.`] : []),

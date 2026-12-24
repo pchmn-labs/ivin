@@ -1,3 +1,4 @@
+import type { DiagramPalette } from "@ivin/contracts/diagram"
 import { findTheme } from "@ivin/contracts/builtin-themes"
 import {
   DEFAULT_THEME_ID,
@@ -63,28 +64,27 @@ const colorsOf = (scheme: ThemeScheme, variant: ThemeVariant): DiagramColors => 
   }
 }
 
-export interface DiagramThemes {
-  // The scheme the window is in.
-  readonly scheme: ThemeScheme
-  readonly window: { readonly darkTheme: string; readonly lightTheme: string }
-  readonly project: string | null
-  readonly user: ReadonlyArray<UserTheme>
+const defaultVariant = (scheme: ThemeScheme) => findTheme(DEFAULT_THEME_ID, [])![scheme]!
+
+// `own`: the diagram gives its colours, so it stands on its own ground in the window.
+export type ShownColors = DiagramColors & { readonly own: boolean }
+
+export const windowColors = (
+  scheme: ThemeScheme,
+  chosen: { readonly darkTheme: string; readonly lightTheme: string },
+  user: ReadonlyArray<UserTheme>,
+): ShownColors => {
+  const id = scheme === "dark" ? chosen.darkTheme : chosen.lightTheme
+  const variant = findTheme(id, user)?.[scheme] ?? defaultVariant(scheme)
+  return { ...colorsOf(scheme, variant), own: false }
 }
 
-// `own`: the project's theme draws the diagram, not the window's.
-export const diagramColors = ({
-  scheme,
-  window,
-  project,
-  user,
-}: DiagramThemes): DiagramColors & { readonly own: boolean } => {
-  const other = scheme === "dark" ? "light" : "dark"
-  const theme = project === null ? undefined : findTheme(project, user)
-  for (const one of [scheme, other] as const) {
-    const variant = theme?.[one]
-    if (variant !== undefined) return { ...colorsOf(one, variant), own: true }
+export const paletteColors = ({ background, text, accent }: DiagramPalette): ShownColors => {
+  const scheme =
+    contrastOf("#ffffff", background) > contrastOf("#000000", background) ? "dark" : "light"
+  const { attention, danger, hues } = defaultVariant(scheme)
+  return {
+    ...colorsOf(scheme, { background, text, accent, attention, danger, hues }),
+    own: true,
   }
-  const id = scheme === "dark" ? window.darkTheme : window.lightTheme
-  const variant = findTheme(id, user)?.[scheme] ?? findTheme(DEFAULT_THEME_ID, [])![scheme]!
-  return { ...colorsOf(scheme, variant), own: false }
 }

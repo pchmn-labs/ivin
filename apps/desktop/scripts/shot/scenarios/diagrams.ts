@@ -1,14 +1,7 @@
 import { execFileSync, spawn } from "node:child_process"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
-import {
-  type Scenario,
-  type Shot,
-  askHowManyFiles,
-  desktopDir,
-  openProject,
-  openSettings,
-} from "../app.ts"
+import { type Scenario, type Shot, askHowManyFiles, desktopDir, openProject } from "../app.ts"
 
 const cli = join(desktopDir, "../cli/dist/ivin.js")
 
@@ -127,16 +120,10 @@ const run = async (shot: Shot) => {
   await shoot("narrow")
   await resize(1320, 900)
 
-  const sections = await openSettings(window)
-  await sections.getByRole("button", { name: "Appearance" }).click()
-  const theme = window.getByRole("combobox", { name: "Diagram theme" })
-  await theme.click()
-  await window.getByRole("option", { name: "Terracotta" }).click()
-  await theme.scrollIntoViewIfNeeded()
-  await shoot("project-theme")
-  await window.getByRole("button", { name: "Back to sessions" }).click()
-  await window.locator("[data-testid=diagram][data-own]").first().waitFor()
-  await shoot("own-ground")
+  const colors = { background: "#f6f4fb", text: "#241a47", accent: "#5b35d5" }
+  await showVisual(session, { ...payment, colors })
+  await window.locator("[data-testid=diagram][data-own]").waitFor()
+  await shoot("own-colours")
 }
 
 export const diagrams: Scenario = { name: "diagrams", run }

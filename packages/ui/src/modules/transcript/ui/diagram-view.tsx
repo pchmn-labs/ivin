@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import type { ThemeScheme } from "@ivin/contracts/theme"
+import { paletteColors } from "@ivin/diagram/colors"
 import { describeDiagram } from "@ivin/diagram/describe"
 import { drawDiagram } from "@ivin/diagram/draw"
 import { diagramPage } from "@ivin/diagram/page"
@@ -7,8 +8,7 @@ import { IconButton } from "@ivin/kit"
 import type { DiagramViewProps } from "@ivin/plugin-api/ui"
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useThemeVersion } from "../../../core/theme/use-theme-version.ts"
-import { projectPathOf } from "../../session/atoms/open-sessions.ts"
-import { diagramColorsOf } from "../../theme/atoms/diagram-colors.ts"
+import { windowDiagramColorsAtom } from "../../theme/atoms/diagram-colors.ts"
 import { savePage } from "../adapters/save-page.ts"
 import { useNearView } from "../hooks/use-near-view.ts"
 import "./diagram-view.css"
@@ -40,8 +40,12 @@ const useScheme = (): ThemeScheme => {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }
 
-export function DiagramView({ diagram, sessionId }: DiagramViewProps) {
-  const colors = useAtomValue(diagramColorsOf(useAtomValue(projectPathOf(sessionId))))[useScheme()]
+export function DiagramView({ diagram }: DiagramViewProps) {
+  const windowColors = useAtomValue(windowDiagramColorsAtom)[useScheme()]
+  const colors = useMemo(
+    () => (diagram.colors === undefined ? windowColors : paletteColors(diagram.colors)),
+    [diagram.colors, windowColors],
+  )
   const id = `iv-diagram-${useId().replaceAll(/\W/g, "")}`
   const { ref, width } = useDrawnWidth()
   const frame = useRef<HTMLElement>(null)

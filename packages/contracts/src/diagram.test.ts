@@ -33,6 +33,14 @@ test.each([
   ["title", { ...valid, title: "x".repeat(81) }],
   ["title", { cards: valid.cards }],
   ["The diagram", "a drawing"],
+  [
+    "colors.accent",
+    { ...valid, colors: { background: "#ffffff", text: "#111111", accent: "blue" } },
+  ],
+  [
+    "colors.text",
+    { ...valid, colors: { background: "#ffffff", text: "#eeeeee", accent: "#0000ff" } },
+  ],
 ])("the error names %s", (field, value) => {
   const problems = problemsOf(value)
   expect(problems).toHaveLength(1)

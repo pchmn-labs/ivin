@@ -182,7 +182,7 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
       </Block>
     )
   }
-  if (item.type === "diagram") return <DiagramView diagram={item.diagram} sessionId={sessionId} />
+  if (item.type === "diagram") return <DiagramView diagram={item.diagram} />
   if (item.role === "user") {
     const bubble = (
       <Block tone="bubble">

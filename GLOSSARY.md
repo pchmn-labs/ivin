@@ -103,7 +103,7 @@ A turn the user interrupts before the agent has called any tool. It leaves the t
 _Avoid_: rewind, undo, cancelled turn
 
 **Diagram**:
-A drawing of **cards** and the **links** between them that an agent describes with the `show_visual` agent tool, and that ivin places and draws in the transcript. One card can be the main one. A project can have a theme for its diagrams.
+A drawing of **cards** and the **links** between them that an agent describes with the `show_visual` agent tool, and that ivin places and draws in the transcript. One card can be the main one. It takes the window's theme, or colours the agent gives when the user asks for a style.
 _Avoid_: visual, chart (which plots data), schema
 
 **Prompt suggestion**:

@@ -28,10 +28,6 @@ export type RunDefaults = typeof RunDefaults.Type
 export const noRunDefaults: RunDefaults = { model: null, effort: null, permissionMode: null }
 
 export const ProjectDefaults = Schema.Struct({
-  // The id of the theme its diagrams are drawn in; null takes the window's.
-  diagramTheme: Schema.NullOr(Schema.String).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(null)),
-  ),
   harness: Schema.NullOr(UserHarness),
   runOptions: Schema.Struct({
     claude: RunDefaults,
@@ -43,7 +39,6 @@ export const ProjectDefaults = Schema.Struct({
 export type ProjectDefaults = typeof ProjectDefaults.Type
 
 export const noProjectDefaults: ProjectDefaults = {
-  diagramTheme: null,
   harness: null,
   runOptions: { claude: noRunDefaults, opencode: noRunDefaults, agy: noRunDefaults },
 }
