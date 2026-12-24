@@ -4,58 +4,67 @@ import { BODY, MAIN_TITLE, TITLE } from "./card-content.ts"
 import { placeDiagram, type Box, type Placement } from "./place.ts"
 import { textWidth } from "./wrap-text.ts"
 
-const importJob: Diagram = {
-  title: "Nightly import",
+const dailyReport: Diagram = {
+  title: "The daily sales report",
   cards: [
     {
-      id: "cold",
-      title: "Cold storage",
+      id: "returns",
+      title: "Returns archive",
       icon: "archive",
-      lines: [{ text: "Order", category: "order" }, { text: "CustomerHistory" }],
-    },
-    {
-      id: "live",
-      title: "OrdersDB",
-      icon: "database",
       lines: [
-        { text: "Order", category: "order" },
-        { text: "PriceHistory", category: "price" },
+        { text: "Parcel", category: "parcels" },
+        { text: "Refund", category: "refunds" },
       ],
     },
     {
-      id: "job",
-      title: "Import job",
-      main: true,
-      steps: ["removes duplicates", "masks the secrets", "converts to rows", "finds the shop"],
+      id: "shop",
+      title: "ShopDB",
+      icon: "database",
+      lines: [
+        { text: "Parcel", category: "parcels" },
+        { text: "Refund", category: "refunds" },
+        { text: "Coupon", category: "coupons" },
+      ],
     },
-    { id: "events", title: "write_events", icon: "table", text: "changes, sign-ins, history" },
-    { id: "calls", title: "api_call_events", icon: "table", text: "calls to the API" },
+    {
+      id: "report",
+      title: "Daily report",
+      main: true,
+      steps: ["groups by country", "adds up the totals", "rounds the prices", "flags the gaps"],
+    },
+    { id: "sales", title: "daily_sales", icon: "table", text: "one row per country and day" },
+    { id: "refunds", title: "refund_totals", icon: "table", text: "one row per product" },
   ],
   links: [
-    { from: "cold", to: "job" },
-    { from: "live", to: "job" },
-    { from: "job", to: "events" },
-    { from: "job", to: "calls" },
+    { from: "returns", to: "report" },
+    { from: "shop", to: "report" },
+    { from: "report", to: "sales" },
+    { from: "report", to: "refunds" },
   ],
 }
 
-const helpChat: Diagram = {
-  title: "Help chat",
+const payment: Diagram = {
+  title: "Paying for a basket",
   cards: [
-    { id: "browser", title: "Browser", icon: "browser", text: "shows the chat" },
-    { id: "app", title: "Shop app", icon: "app", text: "checks the user, keeps nothing" },
-    { id: "agent", title: "Agent service", main: true, steps: ["runs the agent", "keeps it all"] },
-    { id: "catalog", title: "Catalog", icon: "database", text: "products and orders" },
-    { id: "model", title: "Model", icon: "model", text: "writes the answers" },
+    { id: "page", title: "Checkout page", icon: "browser", text: "lists the basket" },
+    { id: "app", title: "Shop app", icon: "app", text: "works out the price and the delivery" },
+    {
+      id: "payment",
+      title: "Payment service",
+      main: true,
+      steps: ["reserves the amount", "emails the receipt"],
+    },
+    { id: "ledger", title: "Ledger", icon: "database", text: "every payment made" },
+    { id: "risk", title: "Risk score", icon: "model", text: "rates each order" },
   ],
   links: [
-    { from: "browser", to: "app", label: "question" },
-    { from: "app", to: "browser", label: "answer" },
-    { from: "app", to: "agent", label: "sends the question" },
-    { from: "agent", to: "app", label: "streams the answer" },
-    { from: "app", to: "agent", label: "page reloaded: asks again", dashed: true },
-    { from: "agent", to: "catalog", label: "reads" },
-    { from: "agent", to: "model", label: "calls" },
+    { from: "page", to: "app", label: "basket" },
+    { from: "app", to: "page", label: "receipt" },
+    { from: "app", to: "payment", label: "asks to pay" },
+    { from: "payment", to: "app", label: "confirms the payment" },
+    { from: "app", to: "payment", label: "order cancelled: refunds it", dashed: true },
+    { from: "payment", to: "ledger", label: "writes" },
+    { from: "payment", to: "risk", label: "checks" },
   ],
 }
 
@@ -92,8 +101,8 @@ const numbered = (title: string, links: ReadonlyArray<readonly [number, number]>
 })
 
 const diagrams: ReadonlyArray<Diagram> = [
-  importJob,
-  helpChat,
+  dailyReport,
+  payment,
   longNames,
   { title: "One card", cards: [{ id: "a", title: "Alone", icon: "file" }], links: [] },
   numbered(
@@ -202,7 +211,7 @@ test("the cards go in 2 to 4 columns, and one on another in a narrow place", () 
   const columns = (diagram: Diagram, width: number) =>
     new Set(placeDiagram(diagram, width).cards.map((card) => Math.round(card.x + card.width / 2)))
       .size
-  expect(columns(importJob, 880)).toBe(3)
-  expect(columns(importJob, 400)).toBe(1)
+  expect(columns(dailyReport, 880)).toBe(3)
+  expect(columns(dailyReport, 400)).toBe(1)
   for (const diagram of diagrams) expect(columns(diagram, 880)).toBeLessThanOrEqual(4)
 })

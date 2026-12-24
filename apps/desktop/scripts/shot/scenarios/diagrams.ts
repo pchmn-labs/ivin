@@ -12,67 +12,67 @@ import {
 
 const cli = join(desktopDir, "../cli/dist/ivin.js")
 
-const importJob = {
-  title: "The nightly import",
+const dailyReport = {
+  title: "The daily sales report",
   cards: [
     {
-      id: "cold",
-      title: "Cold storage",
+      id: "returns",
+      title: "Returns archive",
       icon: "archive",
       lines: [
-        { text: "Order", category: "orders" },
-        { text: "CustomerHistory", category: "customers" },
+        { text: "Parcel", category: "parcels" },
+        { text: "Refund", category: "refunds" },
       ],
     },
     {
-      id: "live",
-      title: "OrdersDB",
+      id: "shop",
+      title: "ShopDB",
       icon: "database",
       lines: [
-        { text: "Order", category: "orders" },
-        { text: "CustomerHistory", category: "customers" },
-        { text: "PriceHistory", category: "prices" },
+        { text: "Parcel", category: "parcels" },
+        { text: "Refund", category: "refunds" },
+        { text: "Coupon", category: "coupons" },
       ],
     },
     {
-      id: "job",
-      title: "Import job",
+      id: "report",
+      title: "Daily report",
       main: true,
-      steps: ["removes duplicates", "masks the secrets", "converts to rows", "finds the shop"],
+      steps: ["groups by country", "adds up the totals", "rounds the prices", "flags the gaps"],
     },
-    { id: "events", title: "write_events", icon: "table", text: "changes, sign-ins, history" },
-    { id: "calls", title: "api_call_events", icon: "table", text: "calls to the API" },
+    { id: "sales", title: "daily_sales", icon: "table", text: "one row per country and day" },
+    { id: "refunds", title: "refund_totals", icon: "table", text: "one row per product" },
   ],
   links: [
-    { from: "cold", to: "job" },
-    { from: "live", to: "job" },
-    { from: "job", to: "events" },
-    { from: "job", to: "calls" },
+    { from: "returns", to: "report" },
+    { from: "shop", to: "report" },
+    { from: "report", to: "sales" },
+    { from: "report", to: "refunds" },
   ],
 }
 
-const helpChat = {
-  title: "A question in the help chat",
+const payment = {
+  title: "Paying for a basket",
   cards: [
-    { id: "browser", title: "Browser", icon: "browser", text: "shows the chat" },
-    { id: "app", title: "Shop app", icon: "app", text: "checks the user, keeps nothing" },
+    { id: "page", title: "Checkout page", icon: "browser", text: "lists the basket" },
+    { id: "app", title: "Shop app", icon: "app", text: "works out the price and the delivery" },
     {
-      id: "agent",
-      title: "Agent service",
+      id: "payment",
+      title: "Payment service",
       main: true,
-      steps: ["runs the agent", "keeps the conversations"],
+      steps: ["reserves the amount", "emails the receipt"],
     },
-    { id: "catalog", title: "Catalog", icon: "database", text: "products and orders" },
-    { id: "model", title: "Model", icon: "model", text: "writes the answers" },
+    { id: "ledger", title: "Ledger", icon: "database", text: "every payment made" },
+    { id: "risk", title: "Risk score", icon: "model", text: "rates each order" },
   ],
   links: [
-    { from: "browser", to: "app", label: "question" },
-    { from: "app", to: "browser", label: "answer" },
-    { from: "app", to: "agent", label: "sends the question" },
-    { from: "agent", to: "app", label: "streams the answer" },
-    { from: "app", to: "agent", label: "page reloaded: asks again", dashed: true },
-    { from: "agent", to: "catalog", label: "reads" },
-    { from: "agent", to: "model", label: "calls" },
+    { from: "page", to: "app", label: "basket" },
+    { from: "app", to: "page", label: "receipt" },
+    { from: "app", to: "payment", label: "asks to pay" },
+    { from: "payment", to: "app", label: "confirms the payment" },
+    { from: "app", to: "payment", label: "order cancelled: refunds it", dashed: true },
+    { from: "payment", to: "ledger", label: "writes" },
+    { from: "payment", to: "risk", label: "checks" },
   ],
 }
 
@@ -117,10 +117,10 @@ const run = async (shot: Shot) => {
   const picture = (content: ReadonlyArray<Content>) =>
     Buffer.from(content.find(({ type }) => type === "image")!.data!, "base64")
 
-  saveImage("agent-picture", picture(await showVisual(session, importJob)))
+  saveImage("agent-picture", picture(await showVisual(session, dailyReport)))
   await diagrams.nth(0).hover()
   await shoot("cards")
-  saveImage("agent-picture-chat", picture(await showVisual(session, helpChat)))
+  saveImage("agent-picture-links", picture(await showVisual(session, payment)))
   await diagrams.nth(1).waitFor()
   await shoot("links")
   await resize(660, 900)
