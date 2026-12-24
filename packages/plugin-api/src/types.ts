@@ -782,49 +782,15 @@ export interface TaskStopItem extends ItemFields {
   readonly description: string
 }
 
-export interface DiagramLine {
-  readonly text: string
-  readonly category?: string
-}
-
-export interface DiagramCard {
-  readonly id: string
+// The HTML an agent wrote for the user to see, which ivin shows in a frame of its own.
+export interface Drawing {
   readonly title: string
-  readonly icon?:
-    | "database"
-    | "archive"
-    | "table"
-    | "browser"
-    | "app"
-    | "service"
-    | "model"
-    | "file"
-    | "person"
-  readonly text?: string
-  readonly lines?: ReadonlyArray<DiagramLine>
-  readonly main?: boolean
-  readonly steps?: ReadonlyArray<string>
+  readonly html: string
 }
 
-export interface DiagramLink {
-  readonly from: string
-  readonly to: string
-  readonly label?: string
-  readonly dashed?: boolean
-}
-
-// Cards and links an agent described, which ivin places and draws.
-export interface Diagram {
-  readonly title: string
-  readonly cards: ReadonlyArray<DiagramCard>
-  readonly links: ReadonlyArray<DiagramLink>
-  // Each written #rrggbb; the window's theme colours it when left out.
-  readonly colors?: { readonly background: string; readonly text: string; readonly accent: string }
-}
-
-export interface DiagramItem extends ItemFields {
-  readonly type: "diagram"
-  readonly diagram: Diagram
+export interface DrawingItem extends ItemFields {
+  readonly type: "drawing"
+  readonly drawing: Drawing
 }
 
 export type TranscriptItem =
@@ -839,7 +805,7 @@ export type TranscriptItem =
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem
-  | DiagramItem
+  | DrawingItem
 
 // A piece of a message's drawn text: offsets in the text the row shows, the row of actions left out.
 export type TextRange = {

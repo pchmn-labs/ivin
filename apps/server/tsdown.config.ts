@@ -116,6 +116,9 @@ const server = {
       /^@ivin\//,
       /^@jsquash\//,
       /^jsonc-parser/,
+      // entities is parse5's dependency.
+      /^parse5/,
+      /^entities/,
       /^rolldown/,
       /^@rolldown\/pluginutils/,
       /^@oxc-project\//,

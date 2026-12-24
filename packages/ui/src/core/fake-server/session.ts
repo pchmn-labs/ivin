@@ -443,7 +443,7 @@ export const fakeSessionSlice = (options: FakeSessionOptions = {}) => {
       Effect.fail(new SessionNotFound({ sessionId: parentSessionId })),
     "session.sendToSession": ({ sessionId }: { sessionId: string }) =>
       Effect.fail(new SessionNotFound({ sessionId })),
-    "session.drawDiagram": ({ sessionId }: { sessionId: string }) =>
+    "session.showDrawing": ({ sessionId }: { sessionId: string }) =>
       Effect.fail(new SessionNotFound({ sessionId })),
     "session.taskOutput": ({ sessionId, taskId }: { sessionId: string; taskId: string }) =>
       Effect.sync(() => taskOutputs.get(`${sessionId}/${taskId}`) ?? null),

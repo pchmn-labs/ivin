@@ -111,21 +111,17 @@ test("the built-in tools fail with the messages of ivin link and ivin session re
   expect(outcome.title).toBe("Mine")
 }, 15_000)
 
-test("show_visual names the wrong field, and writes an export outside the transcript", async () => {
-  const cards = [
-    { id: "a", title: "Queue", icon: "table" },
-    { id: "b", title: "Worker", main: true },
-  ]
+test("show_visual says why it refuses a drawing, and writes an export outside the transcript", async () => {
   const answers = await withCliServer(async (socketPath, run) => {
     const session = await run(createSession("/p"))
     return askMcp({ IVIN_SOCKET: socketPath, IVIN_SESSION_ID: session.id }, [
-      call("show_visual", { title: "Jobs", cards, links: [{ from: "a", to: "z" }] }),
-      call("show_visual", { title: "Jobs / été", cards, export: true }),
+      call("show_visual", { title: "Jobs", html: "<script>1</script>" }),
+      call("show_visual", { title: "Jobs / été", html: "<p>Worker</p>", export: true }),
     ])
   })
   const [refused, exported] = answers as { content: { text: string }[]; isError?: boolean }[]
   expect(refused).toMatchObject({ isError: true })
-  expect(refused!.content[0]!.text).toContain("links[0].to")
+  expect(refused!.content[0]!.text).toContain("html draws nothing")
   const file = /\S+jobs-ete\.html/.exec(exported!.content[0]!.text)?.[0]
   expect(readFileSync(file!, "utf8")).toContain("Worker")
 }, 15_000)

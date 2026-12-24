@@ -70,7 +70,7 @@ const cliSocketTags = [
   "server.getRunOptions",
   "server.listHarnesses",
   "session.createChild",
-  "session.drawDiagram",
+  "session.showDrawing",
   "session.inspect",
   "session.list",
   "session.listOthers",

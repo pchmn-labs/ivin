@@ -14,46 +14,43 @@ const fileNameOf = (title: string) =>
     .replaceAll(/[^A-Za-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "")
     .toLowerCase()
-    .slice(0, 60) || "diagram"
+    .slice(0, 60) || "drawing"
 
 // In the temporary folder, never a path the agent names: ivin's tools run without its harness asking the user.
 const writePage = (title: string, html: string) =>
   Effect.tryPromise({
     try: async () => {
-      const file = join(await mkdtemp(join(tmpdir(), "ivin-diagram-")), `${fileNameOf(title)}.html`)
+      const file = join(await mkdtemp(join(tmpdir(), "ivin-drawing-")), `${fileNameOf(title)}.html`)
       await writeFile(file, html)
       return file
     },
     catch: () =>
-      new CommandFailed({ reason: "failed", message: "The diagram's file could not be written." }),
+      new CommandFailed({ reason: "failed", message: "The drawing's file could not be written." }),
   })
 
-export const drawDiagram = (
-  sessionId: string,
-  diagram: Readonly<Record<string, unknown>>,
-  exported: boolean,
-) =>
+export const showDrawing = (sessionId: string, title: string, html: string, exported: boolean) =>
   Effect.gen(function* () {
     const { client } = yield* Server
-    const { picture, html } = yield* client["session.drawDiagram"]({
+    const { picture, page } = yield* client["session.showDrawing"]({
       sessionId,
-      diagram,
+      title,
+      html,
       show: !exported,
     }).pipe(
       Effect.catchTags({
         SessionNotFound: () => sessionNotFound(sessionId),
-        DiagramRefused: ({ problems }) =>
+        DrawingRefused: ({ problem }) =>
           Effect.fail(
             new CommandFailed({
-              reason: "diagramRefused",
-              message: `The diagram was not drawn. ${problems.join(" ")}`,
+              reason: "drawingRefused",
+              message: `ivin did not show the drawing: ${problem}`,
             }),
           ),
       }),
     )
     const text = exported
-      ? `Wrote the diagram to ${yield* writePage(String(diagram["title"]), html)}, a web page with no script and nothing to fetch. It was not added to the transcript.`
-      : `The user sees this diagram in the transcript.${picture === null ? "" : " Here is its picture."} To correct it, call the tool again with the same title.`
+      ? `Wrote the drawing to ${yield* writePage(title, page)}, a web page with no script and nothing to fetch. It was not added to the transcript.`
+      : `The user sees this drawing in the transcript.${picture === null ? "" : " Here is its picture."} To correct it, call the tool again with the same title.`
     return [
       { type: "text", text },
       ...(picture === null

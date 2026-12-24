@@ -1,5 +1,5 @@
 import type { builtInAgentTools } from "@ivin/contracts/agent-tool"
-import { DIAGRAM_LIMITS, DiagramIcon } from "@ivin/contracts/diagram"
+import { DRAWING_LIMITS, DRAWING_VARIABLES, DRAWING_WIDTH } from "@ivin/contracts/drawing"
 import { Effect } from "effect"
 import { CommandFailed, UsageError } from "./command.ts"
 import type { Server } from "./connection.ts"
@@ -8,7 +8,7 @@ import { createArgumentsOf, createChild, createdLine } from "./session-create.ts
 import { harnessLines, listHarnesses } from "./session-harnesses.ts"
 import type { McpContent, McpTool } from "./mcp-tools.ts"
 import { listOtherSessions, sessionLines } from "./session-list.ts"
-import { drawDiagram } from "./diagram.ts"
+import { showDrawing } from "./drawing.ts"
 import { limitOf, messageLines, readMessages } from "./session-read.ts"
 import { renameSessionTo, titleOf } from "./session-rename.ts"
 import { sendArgumentsOf, sendToSession } from "./session-send.ts"
@@ -233,111 +233,43 @@ const createSessionTool = {
 const showVisual = {
   tool: {
     name: "show_visual",
-    description:
-      "Draws a diagram of cards and links in this session's transcript, where the user sees it. Use it when the user asks for a diagram, or when a picture explains better than text how parts work together: where data goes, which service calls which, what the steps are. Describe the cards and the links; ivin places them from left to right along the links and draws them in the user's theme, so give no coordinates, HTML or SVG, and colours only when the user asks for a style. It returns a picture of the result: look at it, and call the tool again with the same title to correct the diagram. Keep texts short, and do not repeat the diagram as text or ASCII art in your answer.",
+    description: `Shows a drawing you write in HTML, SVG and CSS in this session's transcript, where the user sees it: a diagram, a timeline, a chart, a mock-up of a screen. Use it when the user asks for one, or when a picture explains better than text. It returns a picture of the result: look at it, and call the tool again with the same title to correct the drawing. Do not repeat the drawing as text in your answer.
+
+The drawing is a still page: scripts, links, forms, SMIL animations and remote files are taken out, so use CSS animations and \`data:\` images. It is as wide as the chat, ${DRAWING_WIDTH}px at most and about 400px in a narrow window, and as high as its content.
+
+Advice:
+- Colours: use the CSS variables ${DRAWING_VARIABLES.join(", ")}. They follow the user's light or dark theme; set no background of your own with them. When the user asks for other colours, such as those of their app, find the real ones in the project and write them, with the background.
+- Lay text out with HTML (grid, flex) rather than SVG text, which does not wrap.
+- A diagram's default look: rounded cards (12px) on var(--bg-raised) with a 1px var(--border), a bold title over a muted line, the card it is about filled with var(--accent) and var(--accent-contrast), thin links with short labels that cross no card.
+- Show the direction of a link with an arrowhead, not with motion alone.`,
     inputSchema: {
       type: "object",
       properties: {
         title: {
           type: "string",
-          description: `What the diagram shows, up to ${DIAGRAM_LIMITS.title} characters. Screen readers read it and it names the exported file; it is not drawn.`,
+          description: `What the drawing shows, up to ${DRAWING_LIMITS.title} characters. Screen readers read it and it names the exported file; it is not shown.`,
         },
-        cards: {
-          type: "array",
-          maxItems: DIAGRAM_LIMITS.cards,
-          items: {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "A short name the links use" },
-              title: { type: "string", description: "One to three words" },
-              icon: {
-                type: "string",
-                enum: DiagramIcon.literals,
-                description: "Required, except on the main card, which shows none",
-              },
-              text: {
-                type: "string",
-                description: `One short sentence, up to ${DIAGRAM_LIMITS.text} characters. Not with lines.`,
-              },
-              lines: {
-                type: "array",
-                maxItems: DIAGRAM_LIMITS.lines,
-                description: "A list in place of the text, such as the collections of a database",
-                items: {
-                  type: "object",
-                  properties: {
-                    text: { type: "string" },
-                    category: {
-                      type: "string",
-                      description:
-                        "Shows as a coloured dot, the same colour in every card, to follow one thing from card to card",
-                    },
-                  },
-                  required: ["text"],
-                },
-              },
-              main: {
-                type: "boolean",
-                description: "The card the diagram is about, filled with colour. One at most.",
-              },
-              steps: {
-                type: "array",
-                maxItems: DIAGRAM_LIMITS.steps,
-                items: { type: "string" },
-                description: "What the main card does, in order; numbered. Only on the main card.",
-              },
-            },
-            required: ["id", "title"],
-          },
-        },
-        links: {
-          type: "array",
-          maxItems: DIAGRAM_LIMITS.links,
-          items: {
-            type: "object",
-            properties: {
-              from: { type: "string", description: "The id of a card" },
-              to: { type: "string", description: "The id of another card" },
-              label: { type: "string", description: "One to four words" },
-              dashed: {
-                type: "boolean",
-                description: "For a link that is occasional or of another kind",
-              },
-            },
-            required: ["from", "to"],
-          },
-        },
-        colors: {
-          type: "object",
-          description:
-            "Only when the user asks for a style, such as \"in the style of our site\": find that style's real colours, in the project's code for instance, and give them as #rrggbb. ivin works out the others.",
-          properties: {
-            background: { type: "string", description: "The ground behind the cards" },
-            text: { type: "string", description: "Must be easy to read on the background" },
-            accent: {
-              type: "string",
-              description:
-                "The main card, the icons and the links; must stand out on the background",
-            },
-          },
-          required: ["background", "text", "accent"],
+        html: {
+          type: "string",
+          description: `The drawing: HTML with its <style> and SVG, up to ${DRAWING_LIMITS.html} characters.`,
         },
         export: {
           type: "boolean",
           description:
-            "Writes the diagram to an HTML file instead of the transcript, to put it in a web page you publish. The answer gives the file's path.",
+            "Writes the drawing to an HTML file instead of the transcript, to put it in a web page you publish. The answer gives the file's path.",
         },
       },
-      required: ["title", "cards"],
+      required: ["title", "html"],
     },
     annotations: readOnly,
   },
-  run: (sessionId: string, { export: exported, ...diagram }: Arguments) =>
-    answerOf(
-      exported === undefined || typeof exported === "boolean"
-        ? drawDiagram(sessionId, diagram, exported === true)
-        : Effect.fail(new UsageError({ message: "export must be true or false." })),
-    ),
+  run: (sessionId: string, { title, html, export: exported }: Arguments) => {
+    if (typeof title !== "string" || typeof html !== "string")
+      return answerOf(Effect.fail(new UsageError({ message: "title and html must be texts." })))
+    if (exported !== undefined && typeof exported !== "boolean")
+      return answerOf(Effect.fail(new UsageError({ message: "export must be true or false." })))
+    return answerOf(showDrawing(sessionId, title, html, exported === true))
+  },
 }
 
 export interface BuiltInTool {

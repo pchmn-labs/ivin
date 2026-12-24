@@ -190,7 +190,7 @@ export const mcp: Command = {
   summary: "Serve ivin's and the plugins' agent tools to the agent, as an MCP server over stdio",
   usage: "ivin mcp",
   description:
-    "Speaks the Model Context Protocol on stdin and stdout, serving to the agent of the session IVIN_SESSION_ID the link, rename_session, list_sessions, read_session, send_to_session, list_harnesses and create_session tools, which do what ivin link, ivin session rename, list, read, send, harnesses and create do, the show_visual tool, which draws a diagram in the transcript, and each agent tool the plugins registered. ivin starts it with every agent; you need not run it yourself.",
+    "Speaks the Model Context Protocol on stdin and stdout, serving to the agent of the session IVIN_SESSION_ID the link, rename_session, list_sessions, read_session, send_to_session, list_harnesses and create_session tools, which do what ivin link, ivin session rename, list, read, send, harnesses and create do, the show_visual tool, which shows in the transcript a drawing the agent writes, and each agent tool the plugins registered. ivin starts it with every agent; you need not run it yourself.",
   options: {},
   maxArguments: 0,
   local: true,

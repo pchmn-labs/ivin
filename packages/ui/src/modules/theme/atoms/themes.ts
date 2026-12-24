@@ -11,7 +11,7 @@ const watchedThemesAtom = serverRuntime
 
 const noThemes: ReadonlyArray<UserTheme> = []
 
-export const userThemesAtom = Atom.readable((get) => {
+const userThemesAtom = Atom.readable((get) => {
   const result = get(watchedThemesAtom)
   return AsyncResult.isSuccess(result) ? result.value : noThemes
 })

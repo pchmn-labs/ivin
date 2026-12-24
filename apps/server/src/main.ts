@@ -44,7 +44,7 @@ import { layerFsUserPlugins } from "./modules/plugin/adapters/fs-user-plugins.ts
 import { layerChildMiniAppLauncher } from "./modules/mini-app/adapters/child-mini-app-launcher.ts"
 import { layerFsMiniAppFiles } from "./modules/mini-app/adapters/fs-mini-app-files.ts"
 import { layerUnixMiniAppSockets } from "./modules/mini-app/adapters/unix-mini-app-sockets.ts"
-import { type DiagramPicture, DiagramPainter } from "./modules/session/usecases/diagram-painter.ts"
+import { type DrawingPicture, DrawingPainter } from "./modules/session/usecases/drawing-painter.ts"
 import { layerFsThemeFiles } from "./modules/theme/adapters/fs-theme-files.ts"
 import { layerFsSettingsFile } from "./modules/setting/adapters/fs-settings-file.ts"
 import {
@@ -265,23 +265,23 @@ const layerDesktopWebPageDriver = Layer.succeed(WebPageDriver)({
     }),
 })
 
-const isDiagramReply = (
+const isDrawingReply = (
   data: unknown,
-): data is { type: "diagram-reply"; id: number; picture: DiagramPicture | null } =>
-  (data as { type?: unknown } | null)?.type === "diagram-reply"
+): data is { type: "drawing-reply"; id: number; picture: DrawingPicture | null } =>
+  (data as { type?: unknown } | null)?.type === "drawing-reply"
 
-const DIAGRAM_PICTURE_WAIT = "15 seconds"
-let nextDiagramRequest = 0
-const diagramRequests = new Map<number, (picture: DiagramPicture | null) => void>()
+const DRAWING_PICTURE_WAIT = "15 seconds"
+let nextDrawingRequest = 0
+const drawingRequests = new Map<number, (picture: DrawingPicture | null) => void>()
 
-const layerDesktopDiagramPainter = Layer.succeed(DiagramPainter)({
+const layerDesktopDrawingPainter = Layer.succeed(DrawingPainter)({
   paint: (pages) =>
-    Effect.callback<DiagramPicture | null>((resume) => {
-      const id = nextDiagramRequest++
-      diagramRequests.set(id, (picture) => resume(Effect.succeed(picture)))
-      parentPort.postMessage({ type: "diagram-request", id, pages })
-      return Effect.sync(() => diagramRequests.delete(id))
-    }).pipe(Effect.timeoutOption(DIAGRAM_PICTURE_WAIT), Effect.map(Option.getOrElse(() => null))),
+    Effect.callback<DrawingPicture | null>((resume) => {
+      const id = nextDrawingRequest++
+      drawingRequests.set(id, (picture) => resume(Effect.succeed(picture)))
+      parentPort.postMessage({ type: "drawing-request", id, pages })
+      return Effect.sync(() => drawingRequests.delete(id))
+    }).pipe(Effect.timeoutOption(DRAWING_PICTURE_WAIT), Effect.map(Option.getOrElse(() => null))),
 })
 
 // Each port main hands over is one client; a window reload brings a new one.
@@ -295,9 +295,9 @@ parentPort.on("message", ({ data, ports: [port] }) => {
     else pending.resolve(data.result)
     return
   }
-  if (isDiagramReply(data)) {
-    diagramRequests.get(data.id)?.(data.picture)
-    diagramRequests.delete(data.id)
+  if (isDrawingReply(data)) {
+    drawingRequests.get(data.id)?.(data.picture)
+    drawingRequests.delete(data.id)
     return
   }
   if (isThumbnailRequest(data)) {
@@ -355,7 +355,7 @@ const startup = Effect.gen(function* () {
           layerFsKeybindingsFile(ivinHome),
           layerSettingsFile,
           layerFsThemeFiles(ivinHome),
-          layerDesktopDiagramPainter,
+          layerDesktopDrawingPainter,
           layerFsUserPlugins(
             ivinHome,
             pnpmFolder,

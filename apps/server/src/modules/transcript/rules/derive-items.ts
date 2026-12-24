@@ -13,7 +13,7 @@ type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 type ApprovalItem = Extract<TranscriptItem, { type: "approval" }>
 type QuestionItem = Extract<TranscriptItem, { type: "question" }>
 type TaskItem = Extract<TranscriptItem, { type: "task" }>
-type DiagramItem = Extract<TranscriptItem, { type: "diagram" }>
+type DrawingItem = Extract<TranscriptItem, { type: "drawing" }>
 type CompactionItem = Extract<TranscriptItem, { type: "compaction" }>
 
 // Bump when a change to these rules alters items already stored, so they are derived again.
@@ -36,8 +36,8 @@ export interface ItemState {
   readonly todoLists: ReadonlyMap<string, ToolCallItem>
   // Where the last message that opens a turn is.
   readonly turnAt: number
-  // The turn's diagrams, by title.
-  readonly diagrams: ReadonlyMap<string, DiagramItem>
+  // The turn's drawings, by title.
+  readonly drawings: ReadonlyMap<string, DrawingItem>
 }
 
 export const MAIN_AGENT = ""
@@ -51,7 +51,7 @@ export const emptyItemState: ItemState = {
   failedCompactionReason: null,
   todoLists: new Map(),
   turnAt: 0,
-  diagrams: new Map(),
+  drawings: new Map(),
 }
 
 // A harness can share one list between its agents: a to-do belongs to the agent whose call created it.
@@ -143,7 +143,7 @@ export const applyEvent = (
           openMessage: null,
           failedCompactionReason: null,
           turnAt: item.steer ? state.turnAt : item.position,
-          diagrams: item.steer ? state.diagrams : new Map(),
+          drawings: item.steer ? state.drawings : new Map(),
         },
         item,
       }
@@ -234,14 +234,14 @@ export const applyEvent = (
         item,
       }
     }
-    case "diagram": {
-      const shown = state.diagrams.get(event.diagram.title)
-      const item: DiagramItem = {
-        ...(shown ?? { ...base, type: "diagram" as const }),
-        diagram: event.diagram,
+    case "drawing": {
+      const shown = state.drawings.get(event.drawing.title)
+      const item: DrawingItem = {
+        ...(shown ?? { ...base, type: "drawing" as const }),
+        drawing: event.drawing,
       }
       return {
-        state: { ...state, diagrams: new Map(state.diagrams).set(event.diagram.title, item) },
+        state: { ...state, drawings: new Map(state.drawings).set(event.drawing.title, item) },
         item,
       }
     }

@@ -43,7 +43,7 @@ const openMessage: ItemState = {
   openCompaction: null,
   failedCompactionReason: null,
   todoLists: new Map(),
-  diagrams: new Map(),
+  drawings: new Map(),
   turnAt: 0,
   openMessage: {
     id: "m",

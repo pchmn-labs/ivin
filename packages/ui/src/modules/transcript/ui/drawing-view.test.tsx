@@ -2,7 +2,7 @@ import { RegistryProvider } from "@effect/atom-react"
 import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { expect, test, vi } from "vitest"
 import { page } from "vitest/browser"
-import { render } from "vitest-browser-react"
+import { cleanup, render } from "vitest-browser-react"
 import { PluginsProvider } from "../../../app/plugin-host.tsx"
 import { fakeAnnotationSlice } from "../../../core/fake-server/annotation.ts"
 import { composeFakeServer } from "../../../core/fake-server/core.ts"
@@ -10,6 +10,7 @@ import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
 import { fakeSessionSlice } from "../../../core/fake-server/session.ts"
 import { fakeSettingSlice } from "../../../core/fake-server/setting.ts"
 import { fakeTranscriptSlice } from "../../../core/fake-server/transcript.ts"
+import { showThemeCss } from "../../../core/theme/theme-style.ts"
 import { serverClientLayerAtom } from "../../../core/server-client.ts"
 import { builtinPlugins } from "../../../core/test-builtin-plugins.ts"
 import { TranscriptView } from "./transcript-view.tsx"
@@ -44,18 +45,19 @@ const todos = (id: string, doing: number): TranscriptItem =>
       status: i < doing ? "completed" : i === doing ? "in_progress" : "pending",
     })),
   }) as TranscriptItem
-const diagram = (): TranscriptItem => ({
+const drawing = (html = "<p>Queue</p>"): TranscriptItem => ({
   ...base("d1"),
-  type: "diagram",
-  diagram: {
-    title: "Jobs",
-    cards: [
-      { id: "a", title: "Queue", icon: "table", lines: [{ text: "Order", category: "orders" }] },
-      { id: "b", title: "Worker", main: true, steps: ["reads", "stores"] },
-    ],
-    links: [{ from: "a", to: "b", label: "feeds" }],
-  },
+  type: "drawing",
+  drawing: { title: "Jobs", html },
 })
+
+const shownFrame = async (html: string) => {
+  await mount([message("go", "user"), drawing(html)], false)
+  const frame = page.getByTitle("Jobs")
+  await vi.waitFor(() => expect((frame.element() as HTMLIFrameElement).style.height).not.toBe(""))
+  const element = frame.element() as HTMLIFrameElement
+  return { element, content: () => element.contentDocument!, box: element.closest("figure")! }
+}
 
 const mount = async (items: TranscriptItem[], live: boolean) => {
   const transcript = fakeTranscriptSlice()
@@ -78,22 +80,58 @@ const mount = async (items: TranscriptItem[], live: boolean) => {
   )
 }
 
-test("a diagram reads as lists of its cards and links", async () => {
-  await mount([message("go", "user"), diagram(), message("Done", "assistant")], false)
-  const cards = page.getByRole("figure", { name: "Jobs" }).getByRole("list", { name: "Cards" })
-  await expect.element(cards).toHaveTextContent("Queue: Order (orders)Worker: 1. reads, 2. stores")
-  await expect
-    .element(page.getByRole("list", { name: "Links" }))
-    .toHaveTextContent("Queue to Worker: feeds")
+test("a drawing is as high as its content, and one too high or too wide scrolls in its own box", async () => {
+  const small = await shownFrame(`<div style="height:120px;min-width:100vw"></div>`)
+  expect(small.element.clientHeight).toBe(120)
+  expect(small.element.clientWidth).toBe(small.box.clientWidth)
+  await cleanup()
+  const large = await shownFrame(`<div style="height:9000px;width:4000px"></div>`)
+  expect(large.element.clientHeight).toBe(9000)
+  expect(large.box.clientHeight).toBe(1600)
+  expect(document.documentElement.scrollWidth).toBe(innerWidth)
 })
 
-test("a running turn shows its diagram once when the step that drew it is no longer among the last", async () => {
+test("a height taken from the view's does not make the frame grow", async () => {
+  const { element } = await shownFrame(`<div style="min-height:100vh;padding:20px"></div>`)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(element.clientHeight).toBe(40)
+})
+
+test("a drawing's variables follow the theme, and its own colours stay", async () => {
+  const { content } = await shownFrame(
+    `<p id="theme" style="color:var(--text)">a</p><p id="own" style="color:rgb(1, 2, 3)">b</p>`,
+  )
+  const colorOf = (id: string) => getComputedStyle(content().getElementById(id)!).color
+  expect(colorOf("theme")).not.toBe("rgb(0, 0, 0)")
+  showThemeCss(":root:root:root { --iv-text: #0a141e }")
+  await vi.waitFor(() => expect(colorOf("theme")).toBe("rgb(10, 20, 30)"))
+  expect(colorOf("own")).toBe("rgb(1, 2, 3)")
+  showThemeCss("")
+})
+
+// The server takes all of this out; the frame must hold without it.
+test("a click, a script, a refresh, a form and a link out of the frame do nothing in the frame", async () => {
+  Object.assign(window, { ran: 0 })
+  const { element, content } = await shownFrame(
+    `<script>top.ran++</script><img src="data:," onerror="top.ran++"><meta http-equiv="refresh" content="0;url=data:text/html,gone">
+    <a id="top" target="_top" href="about:blank">top</a><form action="data:text/html,gone"><button>send</button></form><p>still here</p>`,
+  )
+  const { x, y, width, height } = element.getBoundingClientRect()
+  expect(document.elementFromPoint(x + width / 2, y + height / 2)).not.toBe(element)
+  content().querySelector("form")!.requestSubmit()
+  content().getElementById("top")!.click()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(content().body.textContent).toContain("still here")
+  expect(window).toMatchObject({ ran: 0 })
+})
+
+test("a running turn shows its drawing once when the step that drew it is no longer among the last", async () => {
   await mount(
     [
       message("go", "user"),
       message("drawing", "assistant"),
       call("show"),
-      diagram(),
+      drawing(),
       ...["one", "two", "three", "four"].flatMap((name) => [
         message(name, "assistant"),
         call(`call-${name}`),
@@ -103,17 +141,17 @@ test("a running turn shows its diagram once when the step that drew it is no lon
   )
   await expect.element(page.getByText("four", { exact: true })).toBeVisible()
   await expect.element(page.getByText("drawing", { exact: true })).not.toBeInTheDocument()
-  await vi.waitFor(() => expect(page.getByTestId("diagram").elements()).toHaveLength(1))
+  await vi.waitFor(() => expect(page.getByTestId("drawing").elements()).toHaveLength(1))
 })
 
-test("a diagram drawn for a to-do that a long list no longer shows stays in the running turn", async () => {
+test("a drawing drawn for a to-do that a long list no longer shows stays in the running turn", async () => {
   await mount(
     [
       message("go", "user"),
       todos("list", 0),
       message("drawing", "assistant"),
       call("show"),
-      diagram(),
+      drawing(),
       todos("later", 7),
       message("now", "assistant"),
       call("next"),
@@ -122,11 +160,11 @@ test("a diagram drawn for a to-do that a long list no longer shows stays in the 
   )
   await expect.element(page.getByText("To-do 7")).toBeVisible()
   await expect.element(page.getByText("To-do 0")).not.toBeInTheDocument()
-  expect(page.getByTestId("diagram").elements()).toHaveLength(1)
+  expect(page.getByTestId("drawing").elements()).toHaveLength(1)
 })
 
-test("the export button saves the diagram as a web page named after it", async () => {
-  await mount([message("go", "user"), diagram()], false)
+test("the export button saves the drawing as a web page named after it", async () => {
+  await mount([message("go", "user"), drawing()], false)
   let saved: { name: string; url: string } | null = null
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
     this: HTMLAnchorElement,

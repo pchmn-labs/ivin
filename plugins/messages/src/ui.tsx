@@ -1,7 +1,7 @@
 import { lazy } from "react"
 import {
   Block,
-  DiagramView,
+  DrawingView,
   Disclosure,
   Icon,
   Markdown,
@@ -182,7 +182,7 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
       </Block>
     )
   }
-  if (item.type === "diagram") return <DiagramView diagram={item.diagram} />
+  if (item.type === "drawing") return <DrawingView drawing={item.drawing} />
   if (item.role === "user") {
     const bubble = (
       <Block tone="bubble">

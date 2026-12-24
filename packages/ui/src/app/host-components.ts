@@ -31,7 +31,7 @@ import { ChoiceList } from "../core/components/choice-list/choice-list.tsx"
 import { Steps } from "../core/components/steps/steps.tsx"
 import { Stack } from "../core/components/stack/stack.tsx"
 import { MeterCard } from "../core/components/meter-card/meter-card.tsx"
-import { DiagramView } from "../modules/transcript/ui/diagram-view.tsx"
+import { DrawingView } from "../modules/transcript/ui/drawing-view.tsx"
 import { UsageReportCard } from "../modules/transcript/ui/usage-report-card.tsx"
 import { StatusMark } from "../core/components/status-mark/status-mark.tsx"
 import { SetupCheck } from "../core/components/setup-check/setup-check.tsx"
@@ -113,7 +113,7 @@ export const hostComponents = {
   StatusMark,
   SetupCheck,
   MeterCard,
-  DiagramView,
+  DrawingView,
   UsageReportCard,
   Markdown: SessionMarkdown,
   FilePath,

@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { Diagram } from "./diagram.ts"
+import { Drawing } from "./drawing.ts"
 
 export const ImageMediaType = Schema.Literals([
   "image/png",
@@ -262,8 +262,8 @@ const TodoListClosedBody = Schema.Struct({
   toolCallId: Schema.String,
 })
 
-// A diagram the agent described; one with the title of another of the same turn replaces it.
-const DiagramBody = Schema.Struct({ type: Schema.Literal("diagram"), diagram: Diagram })
+// A drawing the agent wrote; one with the title of another of the same turn replaces it.
+const DrawingBody = Schema.Struct({ type: Schema.Literal("drawing"), drawing: Drawing })
 
 const InterruptionBody = Schema.Struct({ type: Schema.Literal("interruption") })
 
@@ -351,7 +351,7 @@ export const HarnessEvent = Schema.Union([
   RunOptionBody.mapFields((f) => ({ ...f, ...raw })),
   TaskStopBody.mapFields((f) => ({ ...f, ...raw })),
   TodoListClosedBody.mapFields((f) => ({ ...f, ...raw })),
-  DiagramBody.mapFields((f) => ({ ...f, ...raw })),
+  DrawingBody.mapFields((f) => ({ ...f, ...raw })),
 ])
 export type HarnessEvent = typeof HarnessEvent.Type
 
@@ -435,7 +435,7 @@ export const TranscriptEvent = Schema.Union([
   RunOptionBody.mapFields((f) => ({ ...f, ...stored })),
   TaskStopBody.mapFields((f) => ({ ...f, ...stored })),
   TodoListClosedBody.mapFields((f) => ({ ...f, ...stored })),
-  DiagramBody.mapFields((f) => ({ ...f, ...stored })),
+  DrawingBody.mapFields((f) => ({ ...f, ...stored })),
 ])
 export type TranscriptEvent = typeof TranscriptEvent.Type
 
@@ -613,10 +613,10 @@ export const TaskStopItem = Schema.Struct({
   ...taskStopFields,
 })
 
-export const DiagramItem = Schema.Struct({
+export const DrawingItem = Schema.Struct({
   ...itemFields,
-  type: Schema.Literal("diagram"),
-  diagram: Diagram,
+  type: Schema.Literal("drawing"),
+  drawing: Drawing,
 })
 
 export const TranscriptItem = Schema.Union([
@@ -633,7 +633,7 @@ export const TranscriptItem = Schema.Union([
   WorkingFolderItem,
   RunOptionItem,
   TaskStopItem,
-  DiagramItem,
+  DrawingItem,
 ])
 export type TranscriptItem = typeof TranscriptItem.Type
 

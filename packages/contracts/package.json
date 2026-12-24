@@ -9,7 +9,7 @@
     "./attached-file": "./src/attached-file.ts",
     "./builtin-themes": "./src/builtin-themes.ts",
     "./cli": "./src/cli.ts",
-    "./diagram": "./src/diagram.ts",
+    "./drawing": "./src/drawing.ts",
     "./diff": "./src/diff.ts",
     "./environment-variable": "./src/environment-variable.ts",
     "./file": "./src/file.ts",

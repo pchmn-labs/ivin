@@ -74,9 +74,8 @@ import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
 import { isAppSender } from "./app-sender.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
-import type { PicturePage } from "@ivin/diagram/page"
 import type { ThemeScheme } from "@ivin/contracts/theme"
-import { takeDiagramPicture } from "./diagram-picture.ts"
+import { takeDrawingPicture } from "./drawing-picture.ts"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { createWebPages, type WebPages } from "./web-pages.ts"
 import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts"
@@ -155,9 +154,9 @@ type ServerMessage =
       readonly action: WebPageDriverRequest
     }
   | {
-      readonly type: "diagram-request"
+      readonly type: "drawing-request"
       readonly id: number
-      readonly pages: Readonly<Record<ThemeScheme, PicturePage>>
+      readonly pages: Readonly<Record<ThemeScheme, string>>
     }
   | { readonly type: "ready" }
 
@@ -533,7 +532,7 @@ app.on("will-quit", (event) => {
 
 app.on("second-instance", () => {
   if (openInBackground) return
-  // Not the window a diagram's picture is taken in.
+  // Not the window a drawing's picture is taken in.
   const window = BrowserWindow.getAllWindows().find((one) => !one.webContents.isOffscreen())
   if (!window) return
   if (window.isMinimized()) window.restore()
@@ -830,17 +829,17 @@ void app.whenReady().then(() => {
         )
         return
       }
-      if (message.type === "diagram-request") {
+      if (message.type === "drawing-request") {
         const { id, pages } = message
         const scheme: ThemeScheme = nativeTheme.shouldUseDarkColors ? "dark" : "light"
-        void takeDiagramPicture(pages[scheme])
+        void takeDrawingPicture(pages[scheme])
+          .then((data) => ({ scheme, data }))
           .catch((error: unknown) => {
-            console.error("could not draw a diagram's picture", error)
+            console.error("could not take a drawing's picture", error)
             return null
           })
-          .then((data) => {
-            const picture = data === null ? null : { scheme, data }
-            if (server === started) started.postMessage({ type: "diagram-reply", id, picture })
+          .then((picture) => {
+            if (server === started) started.postMessage({ type: "drawing-reply", id, picture })
           })
         return
       }

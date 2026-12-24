@@ -493,10 +493,10 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                ORDER BY at DESC, sequence DESC LIMIT 1`,
             )
             .get(sessionId) as { sequence: number } | undefined
-          const diagrams = readItems(
+          const drawings = readItems(
             report,
             `SELECT id, payload FROM transcript_items
-             WHERE session_id = ? AND type = 'diagram' AND position > ? ORDER BY position`,
+             WHERE session_id = ? AND type = 'drawing' AND position > ? ORDER BY position`,
             sessionId,
             turn?.sequence ?? 0,
           )
@@ -527,9 +527,9 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               todoLists.map((item) => [item.parentToolCallId ?? MAIN_AGENT, item]),
             ),
             turnAt: turn?.sequence ?? 0,
-            diagrams: new Map(
-              diagrams.flatMap((item) =>
-                item.type === "diagram" ? [[item.diagram.title, item] as const] : [],
+            drawings: new Map(
+              drawings.flatMap((item) =>
+                item.type === "drawing" ? [[item.drawing.title, item] as const] : [],
               ),
             ),
           }
