@@ -56,6 +56,7 @@ import type {
   EmptyMessageProps,
   ErrorMessageProps,
   MeterCardProps,
+  DrawingViewProps,
   UsageReportCardProps,
   PageBodyProps,
   SettingListProps,
@@ -123,6 +124,7 @@ export interface HostComponents {
   readonly StatusMark: ComponentType<StatusMarkProps>
   readonly SetupCheck: ComponentType<SetupCheckProps>
   readonly MeterCard: ComponentType<MeterCardProps>
+  readonly DrawingView: ComponentType<DrawingViewProps>
   readonly UsageReportCard: ComponentType<UsageReportCardProps>
   readonly Markdown: ComponentType<MarkdownProps>
   readonly FilePath: ComponentType<FilePathProps>

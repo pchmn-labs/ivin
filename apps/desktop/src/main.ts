@@ -74,6 +74,8 @@ import { moveDatabaseAside } from "./move-database-aside.ts"
 import { openRefusal } from "./open-refusal.ts"
 import { isAppSender } from "./app-sender.ts"
 import { isWebUrl, linkTarget } from "./link-target.ts"
+import type { ThemeScheme } from "@ivin/contracts/theme"
+import { takeDrawingPicture } from "./drawing-picture.ts"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { createWebPages, type WebPages } from "./web-pages.ts"
 import { createMiniAppWindows, type MiniAppWindows } from "./mini-app-windows.ts"
@@ -150,6 +152,11 @@ type ServerMessage =
       readonly type: "web-page-request"
       readonly id: number
       readonly action: WebPageDriverRequest
+    }
+  | {
+      readonly type: "drawing-request"
+      readonly id: number
+      readonly pages: Readonly<Record<ThemeScheme, string>>
     }
   | { readonly type: "ready" }
 
@@ -372,6 +379,10 @@ const createWindow = async () => {
     event.preventDefault()
     openOutside(window, event.url, false)
   })
+  // A drawing's frame shows only the page the window gave it.
+  window.webContents.on("will-frame-navigate", (event) => {
+    if (!event.isMainFrame) event.preventDefault()
+  })
   // Any show call, even showInactive, raises the window above other apps.
   if (!openInBackground) window.once("ready-to-show", () => window.show())
   if (devUrl) {
@@ -525,7 +536,8 @@ app.on("will-quit", (event) => {
 
 app.on("second-instance", () => {
   if (openInBackground) return
-  const [window] = BrowserWindow.getAllWindows()
+  // Not the window a drawing's picture is taken in.
+  const window = BrowserWindow.getAllWindows().find((one) => !one.webContents.isOffscreen())
   if (!window) return
   if (window.isMinimized()) window.restore()
   window.show()
@@ -819,6 +831,20 @@ void app.whenReady().then(() => {
           (result) => reply({ result }),
           (error) => reply({ error: error instanceof Error ? error.message : String(error) }),
         )
+        return
+      }
+      if (message.type === "drawing-request") {
+        const { id, pages } = message
+        const scheme: ThemeScheme = nativeTheme.shouldUseDarkColors ? "dark" : "light"
+        void takeDrawingPicture(pages[scheme])
+          .then((data) => (data === null ? { type: "empty" } : { type: "taken", scheme, data }))
+          .catch((error: unknown) => {
+            console.error("could not take a drawing's picture", error)
+            return { type: "failed" }
+          })
+          .then((picture) => {
+            if (server === started) started.postMessage({ type: "drawing-reply", id, picture })
+          })
         return
       }
       if (message.type === "database-failed") {

@@ -526,3 +526,28 @@ test("a turn that ends in the middle of a compaction leaves it failed", () => {
 
   expect(items).toMatchObject([{ type: "compaction", status: "failed", reason: null }])
 })
+
+test("a drawing drawn again under its title in the turn replaces the first; a later turn adds one", () => {
+  const drawn = (title: string, card: string): Body => ({
+    type: "drawing",
+    drawing: { title, html: card },
+  })
+  const items = derive(
+    events(
+      user("go"),
+      drawn("A", "one"),
+      drawn("B", "two"),
+      drawn("A", "three"),
+      user("again"),
+      drawn("A", "four"),
+    ),
+  )
+
+  expect(
+    items.flatMap((item) => (item.type === "drawing" ? [[item.position, item.drawing.html]] : [])),
+  ).toEqual([
+    [2, "three"],
+    [3, "two"],
+    [6, "four"],
+  ])
+})

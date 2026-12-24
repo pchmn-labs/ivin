@@ -13,6 +13,7 @@ type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
 type ApprovalItem = Extract<TranscriptItem, { type: "approval" }>
 type QuestionItem = Extract<TranscriptItem, { type: "question" }>
 type TaskItem = Extract<TranscriptItem, { type: "task" }>
+type DrawingItem = Extract<TranscriptItem, { type: "drawing" }>
 type CompactionItem = Extract<TranscriptItem, { type: "compaction" }>
 
 // Bump when a change to these rules alters items already stored, so they are derived again.
@@ -35,6 +36,8 @@ export interface ItemState {
   readonly todoLists: ReadonlyMap<string, ToolCallItem>
   // Where the last message that opens a turn is.
   readonly turnAt: number
+  // The turn's drawings, by title.
+  readonly drawings: ReadonlyMap<string, DrawingItem>
 }
 
 export const MAIN_AGENT = ""
@@ -48,6 +51,7 @@ export const emptyItemState: ItemState = {
   failedCompactionReason: null,
   todoLists: new Map(),
   turnAt: 0,
+  drawings: new Map(),
 }
 
 // A harness can share one list between its agents: a to-do belongs to the agent whose call created it.
@@ -139,6 +143,7 @@ export const applyEvent = (
           openMessage: null,
           failedCompactionReason: null,
           turnAt: item.steer ? state.turnAt : item.position,
+          drawings: item.steer ? state.drawings : new Map(),
         },
         item,
       }
@@ -226,6 +231,17 @@ export const applyEvent = (
       const item: ToolCallItem = { ...list, todosClosed: true }
       return {
         state: { ...state, todoLists: new Map(state.todoLists).set(MAIN_AGENT, item) },
+        item,
+      }
+    }
+    case "drawing": {
+      const shown = state.drawings.get(event.drawing.title)
+      const item: DrawingItem = {
+        ...(shown ?? { ...base, type: "drawing" as const }),
+        drawing: event.drawing,
+      }
+      return {
+        state: { ...state, drawings: new Map(state.drawings).set(event.drawing.title, item) },
         item,
       }
     }

@@ -782,6 +782,17 @@ export interface TaskStopItem extends ItemFields {
   readonly description: string
 }
 
+// The HTML an agent wrote for the user to see, which ivin shows in a frame of its own.
+export interface Drawing {
+  readonly title: string
+  readonly html: string
+}
+
+export interface DrawingItem extends ItemFields {
+  readonly type: "drawing"
+  readonly drawing: Drawing
+}
+
 export type TranscriptItem =
   | MessageItem
   | ThinkingItem
@@ -794,6 +805,7 @@ export type TranscriptItem =
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem
+  | DrawingItem
 
 // A piece of a message's drawn text: offsets in the text the row shows, the row of actions left out.
 export type TextRange = {

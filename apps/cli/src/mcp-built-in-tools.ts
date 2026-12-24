@@ -1,4 +1,5 @@
 import type { builtInAgentTools } from "@ivin/contracts/agent-tool"
+import { DRAWING_LIMITS, DRAWING_VARIABLES, DRAWING_WIDTH } from "@ivin/contracts/drawing"
 import { Effect } from "effect"
 import { CommandFailed, UsageError } from "./command.ts"
 import type { Server } from "./connection.ts"
@@ -7,6 +8,7 @@ import { createArgumentsOf, createChild, createdLine } from "./session-create.ts
 import { harnessLines, listHarnesses } from "./session-harnesses.ts"
 import type { McpContent, McpTool } from "./mcp-tools.ts"
 import { listOtherSessions, sessionLines } from "./session-list.ts"
+import { showDrawing } from "./drawing.ts"
 import { limitOf, messageLines, readMessages } from "./session-read.ts"
 import { renameSessionTo, titleOf } from "./session-rename.ts"
 import { sendArgumentsOf, sendToSession } from "./session-send.ts"
@@ -22,8 +24,11 @@ const textOf = (value: unknown) => (typeof value === "string" ? value : null)
 
 // The agent reads the same message `ivin link` or `ivin session rename` prints.
 const resultOf = <E, R>(effect: Effect.Effect<string, E | UsageError | CommandFailed, R>) =>
+  answerOf(effect.pipe(Effect.map((text): McpContent[] => [{ type: "text", text }])))
+
+const answerOf = <E, R>(effect: Effect.Effect<McpContent[], E | UsageError | CommandFailed, R>) =>
   effect.pipe(
-    Effect.map((text): ToolResult => ({ content: [{ type: "text", text }] })),
+    Effect.map((content): ToolResult => ({ content })),
     Effect.catchIf(
       (error) => error instanceof UsageError || error instanceof CommandFailed,
       (error) =>
@@ -225,6 +230,48 @@ const createSessionTool = {
   },
 }
 
+const showVisual = {
+  tool: {
+    name: "show_visual",
+    description: `Shows a drawing you write in HTML, SVG and CSS in this session's transcript, where the user sees it: a diagram, a timeline, a chart, a mock-up of a screen. Use it when the user asks for one, or when a picture explains better than text. It returns a picture of the result: look at it, and call the tool again with the same title to correct the drawing. Do not repeat the drawing as text in your answer.
+
+The drawing is a still page: scripts, links, forms, SMIL animations and remote files are taken out, so use CSS animations and \`data:\` images. It is as wide as the chat, ${DRAWING_WIDTH}px at most and about 400px in a narrow window, and as high as its content.
+
+Advice:
+- Colours: use the CSS variables ${DRAWING_VARIABLES.join(", ")}. They follow the user's light or dark theme; set no background of your own with them. When the user asks for other colours, such as those of their app, find the real ones in the project and write them, with the background.
+- Lay text out with HTML (grid, flex) rather than SVG text, which does not wrap.
+- A diagram's default look: rounded cards (12px) on var(--bg-raised) with a 1px var(--border), a bold title over a muted line, the card it is about filled with var(--accent) and var(--accent-contrast), thin links with short labels that cross no card.
+- Show the direction of a link with an arrowhead, not with motion alone.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: {
+          type: "string",
+          description: `What the drawing shows, up to ${DRAWING_LIMITS.title} characters. Screen readers read it and it names the exported file; it is not shown.`,
+        },
+        html: {
+          type: "string",
+          description: `The drawing: HTML with its <style> and SVG, up to ${DRAWING_LIMITS.html} characters.`,
+        },
+        export: {
+          type: "boolean",
+          description:
+            "Writes the drawing to an HTML file instead of the transcript, to put it in a web page you publish. The answer gives the file's path.",
+        },
+      },
+      required: ["title", "html"],
+    },
+    annotations: readOnly,
+  },
+  run: (sessionId: string, { title, html, export: exported }: Arguments) => {
+    if (typeof title !== "string" || typeof html !== "string")
+      return answerOf(Effect.fail(new UsageError({ message: "title and html must be texts." })))
+    if (exported !== undefined && typeof exported !== "boolean")
+      return answerOf(Effect.fail(new UsageError({ message: "export must be true or false." })))
+    return answerOf(showDrawing(sessionId, title, html, exported === true))
+  },
+}
+
 export interface BuiltInTool {
   readonly tool: McpTool
   // Waits on the user's answer to an approval, so the call has no time limit.
@@ -243,4 +290,5 @@ export const builtInTools: ReadonlyMap<string, BuiltInTool> = new Map<
   ["send_to_session", sendToSessionTool],
   ["list_harnesses", listHarnessesTool],
   ["create_session", createSessionTool],
+  ["show_visual", showVisual],
 ] as const)

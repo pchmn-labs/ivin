@@ -61,6 +61,7 @@ export const blockAfterEvent = (
     event.type === "task_started" ||
     event.type === "task_ended" ||
     event.type === "todo_list_closed" ||
+    event.type === "drawing" ||
     event.type === "approval_decision"
   )
     return block

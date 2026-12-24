@@ -493,6 +493,13 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                ORDER BY at DESC, sequence DESC LIMIT 1`,
             )
             .get(sessionId) as { sequence: number } | undefined
+          const drawings = readItems(
+            report,
+            `SELECT id, payload FROM transcript_items
+             WHERE session_id = ? AND type = 'drawing' AND position > ? ORDER BY position`,
+            sessionId,
+            turn?.sequence ?? 0,
+          )
           return {
             openMessage: openMessage?.type === "message" ? openMessage : null,
             openToolCalls: new Map(
@@ -520,6 +527,11 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
               todoLists.map((item) => [item.parentToolCallId ?? MAIN_AGENT, item]),
             ),
             turnAt: turn?.sequence ?? 0,
+            drawings: new Map(
+              drawings.flatMap((item) =>
+                item.type === "drawing" ? [[item.drawing.title, item] as const] : [],
+              ),
+            ),
           }
         }),
     }

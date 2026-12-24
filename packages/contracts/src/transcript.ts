@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { Drawing } from "./drawing.ts"
 
 export const ImageMediaType = Schema.Literals([
   "image/png",
@@ -261,6 +262,9 @@ const TodoListClosedBody = Schema.Struct({
   toolCallId: Schema.String,
 })
 
+// A drawing the agent wrote; one with the title of another of the same turn replaces it.
+const DrawingBody = Schema.Struct({ type: Schema.Literal("drawing"), drawing: Drawing })
+
 const InterruptionBody = Schema.Struct({ type: Schema.Literal("interruption") })
 
 const CompactionStartedBody = Schema.Struct({ type: Schema.Literal("compaction_started") })
@@ -347,6 +351,7 @@ export const HarnessEvent = Schema.Union([
   RunOptionBody.mapFields((f) => ({ ...f, ...raw })),
   TaskStopBody.mapFields((f) => ({ ...f, ...raw })),
   TodoListClosedBody.mapFields((f) => ({ ...f, ...raw })),
+  DrawingBody.mapFields((f) => ({ ...f, ...raw })),
 ])
 export type HarnessEvent = typeof HarnessEvent.Type
 
@@ -430,6 +435,7 @@ export const TranscriptEvent = Schema.Union([
   RunOptionBody.mapFields((f) => ({ ...f, ...stored })),
   TaskStopBody.mapFields((f) => ({ ...f, ...stored })),
   TodoListClosedBody.mapFields((f) => ({ ...f, ...stored })),
+  DrawingBody.mapFields((f) => ({ ...f, ...stored })),
 ])
 export type TranscriptEvent = typeof TranscriptEvent.Type
 
@@ -607,6 +613,12 @@ export const TaskStopItem = Schema.Struct({
   ...taskStopFields,
 })
 
+export const DrawingItem = Schema.Struct({
+  ...itemFields,
+  type: Schema.Literal("drawing"),
+  drawing: Drawing,
+})
+
 export const TranscriptItem = Schema.Union([
   MessageItem,
   ThinkingItem,
@@ -621,6 +633,7 @@ export const TranscriptItem = Schema.Union([
   WorkingFolderItem,
   RunOptionItem,
   TaskStopItem,
+  DrawingItem,
 ])
 export type TranscriptItem = typeof TranscriptItem.Type
 

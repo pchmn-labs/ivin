@@ -13,6 +13,7 @@ import { browser } from "./shot/scenarios/browser.ts"
 import { changes } from "./shot/scenarios/changes.ts"
 import { childSession } from "./shot/scenarios/child-session.ts"
 import { composer } from "./shot/scenarios/composer.ts"
+import { drawings } from "./shot/scenarios/drawings.ts"
 import { editor } from "./shot/scenarios/editor.ts"
 import { files } from "./shot/scenarios/files.ts"
 import { gitFailure } from "./shot/scenarios/git-failure.ts"
@@ -44,6 +45,7 @@ const scenarios: readonly Scenario[] = [
   accountUsage,
   palette,
   transcript,
+  drawings,
   quotes,
   thinking,
   todoList,

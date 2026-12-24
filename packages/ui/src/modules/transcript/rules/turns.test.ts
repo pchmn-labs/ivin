@@ -48,6 +48,11 @@ const call = (
   status,
   output: null,
 })
+const drawing = (id: string): TranscriptItem => ({
+  ...base(id),
+  type: "drawing",
+  drawing: { title: id, html: id },
+})
 const usage = (id: string): TranscriptItem => ({
   ...base(id),
   type: "usage",
@@ -703,4 +708,24 @@ test("a to-do another agent checked off keeps the steps made for it", () => {
     ["1", ["a"]],
     ["2", ["b"]],
   ])
+})
+
+test("a drawing stays among the steps while the turn runs, and joins the answer once it ends", () => {
+  const rows = transcriptRows([
+    user("u"),
+    text("t1"),
+    call("c1"),
+    drawing("d1"),
+    call("c2"),
+    drawing("d2"),
+    text("t2"),
+  ])
+  expect(shownRows(rows, false)[1]).toMatchObject({
+    itemIds: ["t1", "c1", "c2"],
+    answerIds: ["d1", "d2", "t2"],
+  })
+  expect(shownRows(rows, true)[1]).toMatchObject({
+    itemIds: ["t1", "c1", "d1", "c2", "d2", "t2"],
+    answerIds: [],
+  })
 })

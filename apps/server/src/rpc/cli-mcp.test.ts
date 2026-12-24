@@ -3,6 +3,7 @@ import { SessionRpcs } from "@ivin/contracts/session"
 import { layerHarnesses, layerScripted } from "@ivin/harness"
 import { Layer } from "effect"
 import { spawn } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { expect, inject, test } from "vitest"
 import { listAnnotations } from "../modules/annotation/usecases/list-annotations.ts"
@@ -69,6 +70,7 @@ test("ivin mcp lists link and rename_session with no plugin, and runs them on it
     "send_to_session",
     "list_harnesses",
     "create_session",
+    "show_visual",
   ])
   expect(linked).not.toHaveProperty("isError")
   expect(outcome.annotations).toMatchObject([
@@ -107,4 +109,19 @@ test("the built-in tools fail with the messages of ivin link and ivin session re
     },
   ])
   expect(outcome.title).toBe("Mine")
+}, 15_000)
+
+test("show_visual says why it refuses a drawing, and writes an export outside the transcript", async () => {
+  const answers = await withCliServer(async (socketPath, run) => {
+    const session = await run(createSession("/p"))
+    return askMcp({ IVIN_SOCKET: socketPath, IVIN_SESSION_ID: session.id }, [
+      call("show_visual", { title: "Jobs", html: "<script>1</script>" }),
+      call("show_visual", { title: "Jobs / été", html: "<p>Worker</p>", export: true }),
+    ])
+  })
+  const [refused, exported] = answers as { content: { text: string }[]; isError?: boolean }[]
+  expect(refused).toMatchObject({ isError: true })
+  expect(refused!.content[0]!.text).toContain("html draws nothing")
+  const file = /\S+jobs-ete\.html/.exec(exported!.content[0]!.text)?.[0]
+  expect(readFileSync(file!, "utf8")).toContain("Worker")
 }, 15_000)

@@ -8,6 +8,7 @@ import { createBlankChild } from "../../modules/session/usecases/create-blank-ch
 import { createChildSession } from "../../modules/session/usecases/create-child-session.ts"
 import { createSession } from "../../modules/session/usecases/create-session.ts"
 import { deleteSession } from "../../modules/session/usecases/delete-session.ts"
+import { showDrawing } from "../../modules/session/usecases/show-drawing.ts"
 import { fastForward } from "../../modules/session/usecases/fast-forward.ts"
 import { layerFirstMessageReading } from "../../modules/session/usecases/first-message-reading.ts"
 import { inspectSession } from "../../modules/session/usecases/inspect-session.ts"
@@ -124,6 +125,8 @@ export const sessionHandlers = SessionRpcs.toLayer(
         readMessages(sessionId, fromSessionId, limit),
       "session.sendToSession": ({ sessionId, fromSessionId, text }) =>
         sendToSession(sessionId, fromSessionId, text),
+      "session.showDrawing": ({ sessionId, title, html, show }) =>
+        showDrawing(sessionId, title, html, show),
       "session.rename": ({ sessionId, title, by }) => renameSession(sessionId, title, by),
       "session.markSeen": ({ sessionId, statusChangedAt }) => markSeen(sessionId, statusChangedAt),
       "session.sendMessage": ({

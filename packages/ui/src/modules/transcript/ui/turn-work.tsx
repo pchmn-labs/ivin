@@ -23,6 +23,7 @@ import { useLeavingIds } from "../hooks/use-leaving-ids.ts"
 import {
   SHOWN_CALLS_WHILE_LIVE,
   callPhrases,
+  drawingsOf,
   duration,
   earlierSteps,
   earlierStepsKey,
@@ -33,6 +34,7 @@ import {
   thoughtKey,
   turnOpenByDefault,
   turnVerb,
+  withoutDrawings,
   type Outcome,
   type Step,
   type TurnWork as Work,
@@ -130,6 +132,33 @@ function ThinkingRow({
   )
 }
 
+// The drawings of steps that are drawn closed, or not at all.
+export function StepDrawings({
+  steps,
+  sessionId,
+}: {
+  steps: ReadonlyArray<Step>
+  sessionId: string
+}) {
+  const filters = useAtomValue(transcriptFilterListAtom)
+  return drawingsOf(steps).map((item) => {
+    const decision = filterDecision(item, filters)
+    if (decision === "hide") return null
+    const content = <ItemSlot item={item} sessionId={sessionId} />
+    return (
+      <div key={item.id} className="iv-turn__drawing" data-item-id={item.id}>
+        {decision === "fold" ? (
+          <FoldedRow sessionId={sessionId} item={item}>
+            {content}
+          </FoldedRow>
+        ) : (
+          content
+        )}
+      </div>
+    )
+  })
+}
+
 export const StepView = memo(function StepView({
   step,
   sessionId,
@@ -150,7 +179,7 @@ export const StepView = memo(function StepView({
   const setFold = useAtomSet(setFoldAtom)
   const onToggle = () => setFold({ sessionId, key: foldKey, open: !open })
   const shown = useMemo(
-    () => (step.calls.length === 0 || open ? step.children : pinnedCalls(step)),
+    () => (step.calls.length === 0 || open ? withoutDrawings(step).children : pinnedCalls(step)),
     [step, open],
   )
   const scrolls = live && open && shown.length > SHOWN_CALLS_WHILE_LIVE
@@ -260,6 +289,7 @@ export const StepView = memo(function StepView({
           ))}
         </div>
       )}
+      <StepDrawings steps={[step]} sessionId={sessionId} />
     </div>
   )
 })
@@ -417,10 +447,11 @@ export const TurnWork = memo(function TurnWork({
               onToggle={() => toggle(earlierStepsKey(rowId), earlierOpen)}
             />
           )}
+          <StepDrawings steps={work.steps.slice(0, firstShown)} sessionId={sessionId} />
           {work.steps.map((step, index) => {
             const gone = index < firstShown
             if (gone && !leaving.has(step.id)) return null
-            const view = stepView(step)
+            const view = stepView(gone ? withoutDrawings(step) : step)
             return gone ? (
               <div key={step.id} className="iv-turn__leaving">
                 <div className="iv-turn__leaving-body">{view}</div>

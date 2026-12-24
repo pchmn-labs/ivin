@@ -6,7 +6,7 @@ const attachDebugger = (contents: WebContents) => {
   if (!contents.debugger.isAttached()) contents.debugger.attach("1.3")
 }
 
-const send = <T = Record<string, unknown>>(
+export const send = <T = Record<string, unknown>>(
   contents: WebContents,
   method: string,
   params?: Record<string, unknown>,

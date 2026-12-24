@@ -1,4 +1,4 @@
-import { builtinThemes, type BuiltinThemeId } from "@ivin/contracts/builtin-themes"
+import { builtinThemes, findTheme } from "@ivin/contracts/builtin-themes"
 import type { Settings } from "@ivin/contracts/setting"
 import {
   BUILTIN_THEME_IDS,
@@ -23,15 +23,6 @@ const THEMES_FOLDER = "~/.ivin/themes"
 const idFor = (chosen: ChosenIds, scheme: ThemeScheme) =>
   scheme === "dark" ? chosen.darkTheme : chosen.lightTheme
 
-const isBuiltin = (id: string): id is BuiltinThemeId =>
-  (BUILTIN_THEME_IDS as ReadonlyArray<string>).includes(id)
-
-const themeOf = (id: string, user: ReadonlyArray<UserTheme>) => {
-  if (isBuiltin(id)) return builtinThemes[id]
-  const found = user.find((theme) => theme.id === id)
-  return found?._tag === "valid" ? found.theme : undefined
-}
-
 export const themeChoices = (
   scheme: ThemeScheme,
   user: ReadonlyArray<UserTheme>,
@@ -55,7 +46,7 @@ const variantFor = (
   user: ReadonlyArray<UserTheme>,
 ): ThemeVariant | null => {
   const id = idFor(chosen, scheme)
-  return id === DEFAULT_THEME_ID ? null : (themeOf(id, user)?.[scheme] ?? null)
+  return id === DEFAULT_THEME_ID ? null : (findTheme(id, user)?.[scheme] ?? null)
 }
 
 // `:root` twice, to win over the selectors of tokens.css wherever its stylesheet loads; `data-theme` still forces forest.
@@ -83,7 +74,7 @@ export const themeMessages = (
   const choices = themeSchemes.flatMap((scheme) => {
     const id = idFor(chosen, scheme)
     const path = `window.${scheme}Theme`
-    const theme = themeOf(id, user)
+    const theme = findTheme(id, user)
     if (theme?.[scheme] !== undefined) return []
     const used = `ivin uses Forest for ${path}`
     if (theme !== undefined) return [`${used}: the theme "${id}" has no ${scheme} variant.`]

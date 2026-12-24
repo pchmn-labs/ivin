@@ -1,0 +1,41 @@
+.iv-drawing {
+  position: relative;
+  margin: var(--iv-space-2) 0;
+}
+
+.iv-drawing__box {
+  overflow: auto;
+  border-radius: var(--iv-radius-lg);
+}
+
+.iv-drawing__sheet {
+  position: relative;
+  /* The height of a small drawing, until this one is measured. */
+  height: 240px;
+}
+
+.iv-drawing__frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+}
+
+.iv-drawing__actions {
+  position: absolute;
+  top: var(--iv-space-1);
+  right: var(--iv-space-1);
+  border-radius: var(--iv-radius-md);
+  background: var(--iv-bg-raised);
+  opacity: 0;
+  transition: opacity var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-drawing:hover > .iv-drawing__actions,
+.iv-drawing__actions:focus-within {
+  opacity: 1;
+}
+
+.iv-turn__drawing {
+  margin-top: var(--iv-space-2);
+}

@@ -102,6 +102,10 @@ _Avoid_: queued message, interjection
 A turn the user interrupts before the agent has called any tool. It leaves the transcript and the agent's conversation, as if it had never been sent.
 _Avoid_: rewind, undo, cancelled turn
 
+**Drawing**:
+A still page an agent writes in HTML, SVG and CSS with the `show_visual` agent tool, and that ivin shows in the transcript: a diagram, a timeline, a chart, a mock-up of a screen. The user can export it as one HTML file.
+_Avoid_: visual, artifact, diagram (one kind of drawing)
+
 **Prompt suggestion**:
 The message the harness predicts the user will send next, offered in the empty composer once a turn ends.
 _Avoid_: ghost text, autocomplete

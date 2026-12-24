@@ -15,7 +15,7 @@ The design does without dense dashboards, IDE chrome and decoration.
 - **Flat or slight relief, tinted neutrals.** Depth comes from the ground tones (`--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`) and hairlines; in Relief, also from the `--iv-depth-*` shadows. Reasons: [ADR-0046](docs/adr/0046-flat-and-relief-are-a-setting-whose-tokens-every-control-and-surface-always-uses.md).
 - **One accent, two signals,** each with a single job: amber for "the user must answer", red for "something failed".
 - **Native type.** System UI type with mono for code, commands and paths.
-- **Transcript rows are cheap.** Every loaded row is in the page and the browser draws only those near the view, so a row's look stays a block, text, a disclosure or a code block.
+- **Transcript rows are cheap.** Every loaded row is in the page and the browser draws only those near the view, so a row's look stays a block, text, a disclosure, a code block or an agent's drawing, whose frame is loaded only near the view. Inside its frame a drawing follows none of the rules below: the agent chooses its look, and gets the theme's colours as CSS variables.
 
 ## Colors
 

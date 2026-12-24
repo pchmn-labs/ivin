@@ -1,13 +1,14 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Todo } from "@ivin/contracts/transcript"
 import { Icon } from "@ivin/kit"
-import { Fragment, useRef, type ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { useGlide } from "../hooks/use-glide.ts"
 import { shownTodos, type TodoGroup as Group, type TodoOutline } from "../rules/todo-outline.ts"
 import { beforeLastSteps, type Step } from "../rules/turns.ts"
 import { EarlierStepsLine } from "./earlier-steps-line.tsx"
+import { StepDrawings } from "./turn-work.tsx"
 import { TodoMark } from "./todo-mark.tsx"
 import "./turn-todos.css"
 
@@ -31,7 +32,7 @@ function FoldedSteps({
   return (
     <>
       <EarlierStepsLine steps={steps} open={open} onToggle={toggle} />
-      {open && steps.map(stepView)}
+      {open ? steps.map(stepView) : <StepDrawings steps={steps} sessionId={sessionId} />}
     </>
   )
 }
@@ -119,6 +120,7 @@ function TodoSection({
   return (
     <>
       <Heading todos={shown} live={live} open={open} onToggle={hasSteps ? toggle : undefined} />
+      {!open && <StepDrawings steps={group.steps} sessionId={sessionId} />}
       {open && hasSteps && (
         <LastSteps
           sessionId={sessionId}
@@ -198,7 +200,9 @@ export function TurnTodos({
 
   return (
     <div ref={box} className="iv-turn__steps" data-todos>
-      {!onlyCurrent && (
+      {onlyCurrent ? (
+        <StepDrawings steps={outline.before} sessionId={sessionId} />
+      ) : (
         <>
           <FoldedSteps
             sessionId={sessionId}
@@ -209,9 +213,10 @@ export function TurnTodos({
           <MoreTodos count={from} which="earlier" open={earlier.open} onToggle={earlier.toggle} />
         </>
       )}
-      {drawn.map((group) => (
-        <Fragment key={group.todos[0]!.id}>
+      {groups.map((group) =>
+        drawn.includes(group) ? (
           <TodoSection
+            key={group.todos[0]!.id}
             sessionId={sessionId}
             rowId={rowId}
             group={group}
@@ -220,8 +225,10 @@ export function TurnTodos({
             live={live}
             stepView={stepView}
           />
-        </Fragment>
-      ))}
+        ) : (
+          <StepDrawings key={group.todos[0]!.id} steps={group.steps} sessionId={sessionId} />
+        ),
+      )}
       {!onlyCurrent && (
         <MoreTodos count={todos.length - to} which="more" open={more.open} onToggle={more.toggle} />
       )}

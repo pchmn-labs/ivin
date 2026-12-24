@@ -11,6 +11,7 @@ import {
   TranscriptEvent,
   TranscriptItem,
 } from "./transcript.ts"
+import { DrawingRefused, ShownDrawing } from "./drawing.ts"
 import { Harness } from "./harness.ts"
 import { ProjectNotTrusted } from "./project.ts"
 
@@ -395,6 +396,18 @@ export const SessionRpcs = RpcGroup.make(
     },
     success: Session,
     error: Schema.Union([SessionNotFound, SessionTitleChosenByUser]),
+  }),
+  // Checks the drawing an agent wrote and takes its picture; `show` adds it to the transcript, in place of the one
+  // with the same title in the running turn.
+  Rpc.make("session.showDrawing", {
+    payload: {
+      sessionId: Schema.String,
+      title: Schema.String,
+      html: Schema.String,
+      show: Schema.Boolean,
+    },
+    success: ShownDrawing,
+    error: Schema.Union([SessionNotFound, DrawingRefused]),
   }),
   // For an agent debugging a past session; `read` adds its events or items, of `type` alone when given.
   Rpc.make("session.inspect", {

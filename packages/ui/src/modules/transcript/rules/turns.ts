@@ -3,6 +3,7 @@ import { isTodoCall, todoOutline, type TodoOutline, type TodoVersion } from "./t
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
 type ToolCallItem = Extract<TranscriptItem, { type: "tool_call" }>
+type DrawingItem = Extract<TranscriptItem, { type: "drawing" }>
 type ThinkingItem = Extract<TranscriptItem, { type: "thinking" }>
 
 export type TranscriptRow =
@@ -24,6 +25,8 @@ export type TranscriptRow =
 // A subagent's steps show in its task's sheet; the server's page leaves them out too.
 export const isSubagentStep = (item: TranscriptItem) =>
   "parentToolCallId" in item && item.parentToolCallId !== undefined
+
+const isDrawing = (item: TranscriptItem): item is DrawingItem => item.type === "drawing"
 
 const isAssistantText = (item: TranscriptItem): item is MessageItem =>
   item.type === "message" && item.role === "assistant"
@@ -76,14 +79,19 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
     const rest = user ? turn.slice(1) : turn
     if (user) rows.push({ type: "item", id: user.id, opensTurn: true })
     const lastWork = workEnd(rest)
+    const worked = rest.slice(0, lastWork + 1)
     const ending = rest.slice(lastWork + 1)
-    const answer = ending.filter((item) => item.type !== "usage" && !isTodoCall(item))
+    // The user reads a drawing as part of the answer, so it does not fold with the work.
+    const answer = [
+      ...worked.filter(isDrawing),
+      ...ending.filter((item) => item.type !== "usage" && !isTodoCall(item)),
+    ]
     const lastAnswerMessageId = answer.findLast(isAssistantText)?.id
     if (rest.some(isWork) || (user && !isCompactCommand(user))) {
       rows.push({
         type: "work",
         id: `work:${turn[0]!.id}`,
-        itemIds: [...rest.slice(0, lastWork + 1), ...ending.filter(isTodoCall)]
+        itemIds: [...worked.filter((item) => !isDrawing(item)), ...ending.filter(isTodoCall)]
           .filter(
             (item) => item.type !== "usage" && (item.type !== "thinking" || isShownThinking(item)),
           )
@@ -313,6 +321,15 @@ export const beforeLastSteps = (steps: ReadonlyArray<Step>): ReadonlyArray<Step>
   steps.slice(0, Math.max(0, steps.length - SHOWN_STEPS_WHILE_LIVE))
 
 export const earlierStepsKey = (rowId: string) => `${rowId}:earlier`
+
+// Shown even when their step is folded or hidden.
+export const drawingsOf = (steps: ReadonlyArray<Step>) =>
+  steps.flatMap((step) => step.children.filter(isDrawing))
+
+export const withoutDrawings = (step: Step): Step => ({
+  ...step,
+  children: step.children.filter((item) => !isDrawing(item)),
+})
 
 export const pinnedCalls = (step: Step) => step.calls.filter((call) => call.kind === "agent")
 
