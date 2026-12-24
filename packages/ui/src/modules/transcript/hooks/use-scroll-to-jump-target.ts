@@ -1,9 +1,10 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import type { TextRange } from "@ivin/plugin-api/ui"
 import { useLayoutEffect, useRef } from "react"
 import { jumpTargetOf, lightOf, type JumpTarget } from "../atoms/jump-target.ts"
 import { rowHolding, type TranscriptRow } from "../rules/turns.ts"
 import { rowAt, scrollRowTo } from "../adapters/transcript-rows.ts"
-import { drawnRange, drawnText } from "../adapters/drawn-text.ts"
+import { drawnRange, drawnText, textRects } from "../adapters/drawn-text.ts"
 import { locateRange } from "../rules/highlight-lines.ts"
 
 export function useScrollToJumpTarget({
@@ -70,17 +71,24 @@ export function useScrollToJumpTarget({
 
 const LIT_MARGIN = 24
 
+const rangeOf = (element: Element, light: TextRange) => {
+  const at = locateRange(drawnText(element), light)
+  return at && drawnRange(element, at.start, at.end)
+}
+
 const messageElement = (view: HTMLElement, itemId: string) =>
   view.querySelector(`[data-message-text][data-item-id="${CSS.escape(itemId)}"]`)
 
 // Answers true when the text to light was cut, and its message has been asked to unfold.
 const unfoldCutText = (view: HTMLElement, target: JumpTarget): boolean => {
-  if (target.light === "message") return false
+  if (target.light === "message" || target.light === undefined) return false
   const element = messageElement(view, target.itemId)
   const clip = element?.querySelector("[data-text-clip]")
-  const lit = litRect(view, target)
-  if (!element || !clip || lit === null) return false
-  if ((lit.top + lit.bottom) / 2 <= clip.getBoundingClientRect().bottom) return false
+  if (!element || !clip) return false
+  const range = rangeOf(element, target.light)
+  const { bottom } = clip.getBoundingClientRect()
+  const isCut = (rect: DOMRect) => (rect.top + rect.bottom) / 2 > bottom
+  if (range === null || !textRects(element, range).some(isCut)) return false
   const toggle = element.querySelector<HTMLElement>("[data-text-unfold]")
   toggle?.click()
   return toggle !== null
@@ -90,7 +98,5 @@ const litRect = (view: HTMLElement, { itemId, light }: JumpTarget): DOMRect | nu
   const element = messageElement(view, itemId)
   if (element === null) return null
   if (light === "message" || light === undefined) return element.getBoundingClientRect()
-  const at = locateRange(drawnText(element), light)
-  const range = at && drawnRange(element, at.start, at.end)
-  return range?.getClientRects()[0] ?? null
+  return rangeOf(element, light)?.getClientRects()[0] ?? null
 }
