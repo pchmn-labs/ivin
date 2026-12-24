@@ -1,10 +1,12 @@
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
-import { render } from "vitest-browser-react"
+import { cleanup, render } from "vitest-browser-react"
 import { activatePlugin, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { SlotProps } from "@ivin/plugin-api/ui"
 import { activate } from "./ui.tsx"
+// Folding is done in CSS, which the test host does not load.
+import "./style.css"
 
 const mount = async (
   item: SlotProps["transcript.message"]["item"],
@@ -67,11 +69,28 @@ test("a message another session sent names that session by its current title, wh
       useOpenTab: () => (sessionId: string) => void opened.push(sessionId),
     },
   )
-  await expect
-    .element(page.getByTestId("message-sender"))
-    .toHaveTextContent("From sessionRefactor the tab bar")
   await page.getByRole("button", { name: "Refactor the tab bar" }).click()
   expect(opened).toEqual(["s2"])
+})
+
+test("a long message from another session unfolds, and stays unfolded when it is drawn again", async () => {
+  const item = {
+    ...base,
+    id: "long",
+    type: "message" as const,
+    role: "user" as const,
+    text: Array.from({ length: 12 }, (_, i) => `Paragraph ${i} of what the session did.`).join(
+      "\n\n",
+    ),
+    images: [],
+    sender: { _tag: "session" as const, sessionId: "s2", title: "Tab bar" },
+  }
+  await mount(item)
+  await page.getByRole("button", { name: "Show more" }).click()
+  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
+  await cleanup()
+  await mount(item)
+  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
 })
 
 const worktree = {

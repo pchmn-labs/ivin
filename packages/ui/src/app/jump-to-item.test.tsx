@@ -24,6 +24,10 @@ function KeptTranscript() {
   return null
 }
 
+const CUT = "The last paragraph of the report."
+const REPORT = [...Array.from({ length: 12 }, (_, i) => `Paragraph ${i} of the report.`), CUT]
+const CUT_PART = { start: 0, end: CUT.length, text: CUT }
+
 function JumpPlugin() {
   const jump = useJumpToItem()
   const [failure, setFailure] = useState<string>()
@@ -37,6 +41,7 @@ function JumpPlugin() {
       {button("m73")}
       {button("m4")}
       {button("nowhere")}
+      <button onClick={() => void jump("s1", "m0", { light: CUT_PART })}>cut part</button>
       {failure && <p>{failure}</p>}
     </>
   )
@@ -103,6 +108,33 @@ test("a jump asked while the transcript is not on screen shows the item once it 
   await screen.rerender(app(server))
 
   await expect.poll(rowAtTop).toContain("answer 5")
+})
+
+test("a jump to the cut part of another session's message unfolds it", async () => {
+  const server = makeFakeServer()
+  const sender = { _tag: "session" as const, sessionId: "s2", title: "Orders" }
+  server.seedItems("s1", [
+    {
+      id: "m0",
+      sessionId: "s1",
+      position: 0,
+      at: 0,
+      type: "message",
+      role: "user",
+      text: REPORT.join("\n\n"),
+      images: [],
+      steer: false,
+      sender,
+    },
+    ...turns.slice(1),
+  ])
+  await render(app(server))
+  await expect.element(inTranscript("answer 119")).toBeVisible()
+
+  await page.getByRole("button", { name: "cut part" }).click()
+
+  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
+  await expect.element(inTranscript(CUT)).toBeInViewport()
 })
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))

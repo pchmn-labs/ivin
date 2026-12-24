@@ -639,6 +639,8 @@ export interface MessageItem extends ItemFields {
   readonly images: ReadonlyArray<ImageRef>
   readonly steer: boolean
   readonly sender?: MessageSender | undefined
+  // The message a parent session created this one with.
+  readonly opensChild?: boolean | undefined
 }
 
 export interface ThinkingItem extends ItemFields {

@@ -113,7 +113,9 @@ test("an allowed child runs on the harness and options asked for, its tab after 
           text: "done",
         })
         const tabs = yield* client["tab.list"]({ projectPath: project })
-        return { parent, other, asked, child, tabs, asks: yield* approvalsOf(client, child.id) }
+        const [task] = (yield* itemsOf(client, child.id)).filter(({ type }) => type === "message")
+        const asks = yield* approvalsOf(client, child.id)
+        return { parent, other, asked, child, tabs, task, asks }
       }),
     { db, harnesses: harnesses(sent, starts) },
   )
@@ -131,6 +133,7 @@ test("an allowed child runs on the harness and options asked for, its tab after 
   expect(first.tabs.tabs.map(tabKey)).toEqual([parent.id, child.id, other.id])
   expect(first.tabs.selectedSessionId).toBe(other.id)
   expect(first.asks).toEqual([])
+  expect(first.task).toMatchObject({ text: "review the work", opensChild: true })
 
   const second = await withServer(
     (client) =>

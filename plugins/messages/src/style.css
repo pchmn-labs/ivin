@@ -12,3 +12,83 @@
   text-decoration-line: underline;
   text-underline-offset: 2px;
 }
+
+.session-message {
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 0;
+  max-width: 75%;
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px solid var(--iv-border);
+  /* One declaration: a corner set apart loses the other three when ivin scopes this file. */
+  border-radius: var(--iv-radius-lg) var(--iv-radius-lg) var(--iv-radius-lg) var(--iv-radius-sm);
+  color: var(--iv-text-muted);
+  font-size: var(--iv-text-sm);
+  line-height: var(--iv-text-sm-lh);
+}
+
+.session-message__head {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  color: var(--iv-text-faint);
+}
+
+.session-message__head time {
+  flex: none;
+  margin-left: var(--iv-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-message__text {
+  margin-top: var(--iv-space-1);
+}
+
+.session-message__text[data-folded] > :first-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Folded, the message's blocks run on as one paragraph. */
+.session-message__text[data-folded]
+  > :first-child
+  :is(div, p, ul, ol, li, h1, h2, h3, h4, blockquote, pre, table, thead, tbody, tr, th, td) {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
+
+.session-message__text[data-folded] > :first-child :is(p, li, h1, h2, h3, h4, pre, th, td)::after {
+  content: " ";
+}
+
+.session-message__text[data-folded] > :first-child :is(hr, img, div:has(> pre) button) {
+  display: none;
+}
+
+.session-message__toggle {
+  display: block;
+  margin-top: var(--iv-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iv-text-faint);
+  font: inherit;
+  cursor: pointer;
+}
+
+.session-message__toggle:hover {
+  color: var(--iv-text);
+}
+
+/* Read while a turn runs: the frame needs more room than a bubble above the agent's next sentence. */
+.iv-turn__steer .session-message {
+  margin-bottom: var(--iv-space-1);
+}

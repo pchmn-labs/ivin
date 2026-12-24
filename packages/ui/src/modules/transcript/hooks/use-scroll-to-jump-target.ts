@@ -51,7 +51,7 @@ export function useScrollToJumpTarget({
     if (target.light === undefined) return
     // A frame later the row is drawn, so what lights can be measured and brought to the middle;
     // not cancelled, since clearing the target runs this effect again.
-    requestAnimationFrame(() => {
+    const light = () => {
       const lit = litRect(view, target)
       if (lit !== null) {
         const box = view.getBoundingClientRect()
@@ -60,14 +60,34 @@ export function useScrollToJumpTarget({
         pin(findRow)
       }
       setLight({ ...target })
+    }
+    requestAnimationFrame(() => {
+      if (unfoldCutText(view, target)) requestAnimationFrame(light)
+      else light()
     })
   }, [rows, rowsBeforeFilters, target, headerItemId, scroller, following, pin, setTarget, setLight])
 }
 
 const LIT_MARGIN = 24
 
+const messageElement = (view: HTMLElement, itemId: string) =>
+  view.querySelector(`[data-message-text][data-item-id="${CSS.escape(itemId)}"]`)
+
+// Answers true when the text to light was cut, and its message has been asked to unfold.
+const unfoldCutText = (view: HTMLElement, target: JumpTarget): boolean => {
+  if (target.light === "message") return false
+  const element = messageElement(view, target.itemId)
+  const clip = element?.querySelector("[data-text-clip]")
+  const lit = litRect(view, target)
+  if (!element || !clip || lit === null) return false
+  if ((lit.top + lit.bottom) / 2 <= clip.getBoundingClientRect().bottom) return false
+  const toggle = element.querySelector<HTMLElement>("[data-text-unfold]")
+  toggle?.click()
+  return toggle !== null
+}
+
 const litRect = (view: HTMLElement, { itemId, light }: JumpTarget): DOMRect | null => {
-  const element = view.querySelector(`[data-message-text][data-item-id="${CSS.escape(itemId)}"]`)
+  const element = messageElement(view, itemId)
   if (element === null) return null
   if (light === "message" || light === undefined) return element.getBoundingClientRect()
   const at = locateRange(drawnText(element), light)

@@ -88,6 +88,8 @@ const UserMessageBody = Schema.Struct({
   // Absent on messages stored before images existed.
   images: Schema.optional(Schema.Array(ImageRef)),
   steer: Schema.optional(Schema.Boolean),
+  // The message a parent session created this one with.
+  opensChild: Schema.optional(Schema.Boolean),
   ...SentBy,
 })
 // A step of a background subagent names the tool call that started it, and joins that task's run.
@@ -477,6 +479,7 @@ export const MessageItem = Schema.Struct({
   images: Schema.Array(ImageRef),
   steer: Schema.Boolean,
   sender: Schema.optional(MessageSender),
+  opensChild: Schema.optional(Schema.Boolean),
 })
 export const ThinkingItem = Schema.Struct({
   ...itemFields,

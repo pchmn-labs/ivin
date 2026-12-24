@@ -136,6 +136,7 @@ export const applyEvent = (
         images: event.images ?? [],
         steer: event.steer ?? false,
         ...(event.sender === undefined ? {} : { sender: event.sender }),
+        ...(event.opensChild === undefined ? {} : { opensChild: event.opensChild }),
       }
       return {
         state: {

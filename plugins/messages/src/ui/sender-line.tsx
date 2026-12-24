@@ -4,7 +4,7 @@ import type { MessageSender } from "@ivin/plugin-api/ui"
 const iconOf = { session: "robot", plugin: "puzzle-piece", miniApp: "app-window" } as const
 const kindOf = { session: "session", plugin: "plugin", miniApp: "mini-app" } as const
 
-function SessionLink({ sessionId, title }: { sessionId: string; title: string }) {
+export function SessionLink({ sessionId, title }: { sessionId: string; title: string }) {
   const openTab = useOpenTab()
   // The stored title is the one the session had when it sent; a renamed or deleted one keeps it.
   const live = useSessions().find((session) => session.id === sessionId)

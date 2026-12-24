@@ -5,6 +5,15 @@ import { type Scenario, type Shot, desktopDir, newSession, openProject } from ".
 
 const cli = join(desktopDir, "../cli/dist/ivin.js")
 
+const report = `The order list now renders an empty state, see \`src/orders/empty.tsx\`.
+
+The user should decide:
+
+1. The text of the empty state. I wrote "No orders yet".
+2. Whether it links to the import page. It does not for now.
+
+The page was checked with no orders and with one.`
+
 const run = async (shot: Shot) => {
   const { app, window, repo, sidebar, shoot } = shot
   await openProject(shot)
@@ -33,13 +42,7 @@ const run = async (shot: Shot) => {
   const sent = new Promise((resolve) =>
     execFile(
       "node",
-      [
-        cli,
-        "session",
-        "send",
-        to,
-        "The order list now renders an empty state, see src/orders/empty.tsx.",
-      ],
+      [cli, "session", "send", to, report],
       { env: { ...env, IVIN_SESSION_ID: from } },
       resolve,
     ),
@@ -51,8 +54,13 @@ const run = async (shot: Shot) => {
   await window.keyboard.press("Enter")
   await sent
   await sidebar.getByText("Fix the empty order page").first().click()
-  await window.getByTestId("message-sender").waitFor()
-  await shoot("sender")
+  // The agent's questions take most of the window, so the message is scrolled up by them.
+  await window
+    .getByTestId("message-sender")
+    .evaluate((head) => head.scrollIntoView({ block: "center" }))
+  await shoot("excerpt")
+  await window.getByRole("button", { name: "Show more" }).click()
+  await shoot("unfolded")
 }
 
 export const sessionMessages: Scenario = { name: "session-messages", run }

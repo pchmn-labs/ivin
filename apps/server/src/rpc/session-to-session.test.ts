@@ -94,9 +94,9 @@ test("an agent's message waits for the user's approval in its session, then reac
     { text: "hello", sender },
     { text: "hello again", sender },
   ])
-  expect(sent.find((s) => s.text.endsWith("hello"))?.text).toBe(
-    `[Message from the ivin session "work" (id ${outcome.from.id}). Answer it, if at all, with the send_to_session tool.]\n\nhello`,
-  )
+  const read = sent.find((s) => s.text.endsWith("]\n\nhello"))?.text
+  expect(read).toContain(`[Message from the ivin session "work" (id ${outcome.from.id}).`)
+  expect(read).toMatch(/has not answered a question you asked them, ask it again/)
 })
 
 test("a denied message is not sent, and Always allow stops asking toward every session", async () => {
