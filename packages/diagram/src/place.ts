@@ -116,11 +116,10 @@ const fitWidths = (
 
 const arrange = (
   { cards, links }: Diagram,
-  columns: ReadonlyArray<ReadonlyArray<string>>,
+  { columns, order, slots, paths }: Ordering,
   width: number,
 ): (Placement & { readonly score: number }) | null => {
   const card = new Map(cards.map((one) => [one.id, one]))
-  const { order, slots, paths } = orderSlots(columns, links)
   const last = order.length - 1
   const position = new Map(
     order.flatMap((column, c) => column.map((key, i) => [key, { c, i }] as const)),
@@ -549,25 +548,34 @@ const arrange = (
   }
 }
 
-const place = (diagram: Diagram, width: number): Placement => {
+type Ordering = ReturnType<typeof orderSlots>
+
+// Finding the orders is most of the work and does not depend on the width, so a resize reuses them.
+const known = new WeakMap<Diagram, Map<number, ReadonlyArray<Ordering>>>()
+
+const orderingsOf = (diagram: Diagram, count: number): ReadonlyArray<Ordering> => {
+  const byCount = known.get(diagram) ?? new Map<number, ReadonlyArray<Ordering>>()
+  known.set(diagram, byCount)
+  const found = byCount.get(count)
+  if (found !== undefined) return found
   const heights = new Map(diagram.cards.map((card) => [card.id, layContent(card, 200).height]))
-  const choices = (count: number) =>
-    columnChoices(diagram, count, (id) => heights.get(id)!).flatMap((columns) => {
-      const placed = arrange(diagram, columns, width)
-      return placed === null ? [] : [placed]
-    })
-  const wide = width < MIN_COLUMNS_WIDTH ? [] : [2, 3, MAX_COLUMNS].flatMap(choices)
-  const all = wide.length > 0 ? wide : choices(1)
-  return all.reduce((best, one) => (one.score < best.score ? one : best))
+  const orderings = columnChoices(diagram, count, (id) => heights.get(id)!).map((columns) =>
+    orderSlots(columns, diagram.links),
+  )
+  byCount.set(count, orderings)
+  return orderings
 }
 
-// A big diagram takes some 40 ms to place, and is drawn again when its theme changes or its session is shown again.
 const lastPlaced = new WeakMap<Diagram, Placement>()
 
 export const placeDiagram = (diagram: Diagram, width: number): Placement => {
   const last = lastPlaced.get(diagram)
   if (last?.width === width) return last
-  const placed = place(diagram, width)
+  const choices = (count: number) =>
+    orderingsOf(diagram, count).flatMap((ordering) => arrange(diagram, ordering, width) ?? [])
+  const wide = width < MIN_COLUMNS_WIDTH ? [] : [2, 3, MAX_COLUMNS].flatMap(choices)
+  const all = wide.length > 0 ? wide : choices(1)
+  const placed = all.reduce((best, one) => (one.score < best.score ? one : best))
   lastPlaced.set(diagram, placed)
   return placed
 }

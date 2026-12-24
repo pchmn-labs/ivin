@@ -97,37 +97,46 @@ export const slotKey = (slot: Slot) =>
 const columnOf = (columns: ReadonlyArray<ReadonlyArray<string>>, id: string) =>
   columns.findIndex((column) => column.includes(id))
 
+type Hop = readonly [from: number, to: number]
+
+// Runs thousands of times for one diagram, so slots are numbers and nothing is copied.
 const costOf = (
-  order: ReadonlyArray<ReadonlyArray<string>>,
-  hops: ReadonlyArray<readonly [string, string]>,
-  given: ReadonlyMap<string, number>,
+  order: ReadonlyArray<ReadonlyArray<number>>,
+  hops: ReadonlyArray<Hop>,
+  cards: number,
 ) => {
-  const at = new Map(
-    order.flatMap((column, c) =>
-      column.map((key, i) => [key, { c, i, y: (i + 0.5) / column.length }]),
-    ),
-  )
+  const columnAt: number[] = []
+  const indexAt: number[] = []
   let cost = 0
-  hops.forEach(([a, b], n) => {
-    const [from, to] = [at.get(a)!, at.get(b)!]
-    if (from.c === to.c) {
-      cost += 3 * (Math.abs(from.i - to.i) - 1) + (from.i > to.i ? 3.5 - from.c * 0.1 : 0)
-      return
+  for (const [c, column] of order.entries())
+    for (let i = 0; i < column.length; i += 1) {
+      const slot = column[i]!
+      columnAt[slot] = c
+      indexAt[slot] = i
+      // Cards are numbered first, in the order given.
+      if (slot < cards)
+        for (let j = i + 1; j < column.length; j += 1) if (slot > column[j]!) cost += 0.05
     }
-    cost += 0.6 * Math.abs(from.y - to.y)
-    for (const [c, d] of hops.slice(n + 1)) {
-      const [other, end] = [at.get(c)!, at.get(d)!]
-      const [left, right] = from.c < to.c ? [from, to] : [to, from]
-      const [otherLeft, otherRight] = other.c < end.c ? [other, end] : [end, other]
-      if (left.c !== otherLeft.c || right.c !== otherRight.c) continue
-      if ((left.i - otherLeft.i) * (right.i - otherRight.i) < 0) cost += 4
+  const placeOf = (slot: number) => (indexAt[slot]! + 0.5) / order[columnAt[slot]!]!.length
+  for (let n = 0; n < hops.length; n += 1) {
+    const [a, b] = hops[n]!
+    const [from, to] = [columnAt[a]!, columnAt[b]!]
+    if (from === to) {
+      const down = indexAt[b]! - indexAt[a]!
+      cost += 3 * (Math.abs(down) - 1) + (down < 0 ? 3.5 - from * 0.1 : 0)
+      continue
     }
-  })
-  for (const column of order)
-    column.forEach((key, i) => {
-      for (const later of column.slice(i + 1))
-        if ((given.get(key) ?? 0) > (given.get(later) ?? Infinity)) cost += 0.05
-    })
+    cost += 0.6 * Math.abs(placeOf(a) - placeOf(b))
+    const [left, right] = from < to ? [a, b] : [b, a]
+    for (let m = n + 1; m < hops.length; m += 1) {
+      const [c, d] = hops[m]!
+      const [otherLeft, otherRight] = columnAt[c]! < columnAt[d]! ? [c, d] : [d, c]
+      if (columnAt[left] !== columnAt[otherLeft] || columnAt[right] !== columnAt[otherRight])
+        continue
+      if ((indexAt[left]! - indexAt[otherLeft]!) * (indexAt[right]! - indexAt[otherRight]!) < 0)
+        cost += 4
+    }
+  }
   return cost
 }
 
@@ -141,22 +150,27 @@ export const orderSlots = (
     slots.set(slotKey(slot), slot)
     return slotKey(slot)
   }
-  let order = columns.map((column) => column.map((id) => add({ kind: "card", id })))
-  const given = new Map(order.flat().map((key, i) => [key, i]))
+  const keys = columns.map((column) => column.map((id) => add({ kind: "card", id })))
+  const cards = keys.flat()
   const paths = links.map(({ from, to }, link) => {
     const [a, b] = [columnOf(columns, from), columnOf(columns, to)]
     const step = Math.sign(b - a)
     const path = [`card ${from}`]
     for (let c = a + step; step !== 0 && c !== b; c += step) {
-      const key = `${add({ kind: "pass", link })} ${c}`
+      const key = `pass ${link} ${c}`
       slots.set(key, { kind: "pass", link })
-      order[c]!.push(key)
+      keys[c]!.push(key)
       path.push(key)
     }
     return [...path, `card ${to}`]
   })
-  const hops = paths.flatMap((path) => path.slice(1).map((key, i) => [path[i]!, key] as const))
-  let cost = costOf(order, hops, given)
+  const names = [...cards, ...[...slots.keys()].filter((key) => !cards.includes(key))]
+  const numbers = new Map(names.map((key, n) => [key, n]))
+  const hops = paths.flatMap((path) =>
+    path.slice(1).map((key, i): Hop => [numbers.get(path[i]!)!, numbers.get(key)!]),
+  )
+  let order = keys.map((column) => column.map((key) => numbers.get(key)!))
+  let cost = costOf(order, hops, cards.length)
   for (let better = true; better;) {
     better = false
     for (let c = 0; c < order.length; c += 1)
@@ -166,7 +180,7 @@ export const orderSlots = (
           const column = [...order[c]!]
           column.splice(to, 0, ...column.splice(from, 1))
           const tried = order.with(c, column)
-          const triedCost = costOf(tried, hops, given)
+          const triedCost = costOf(tried, hops, cards.length)
           if (triedCost < cost - 1e-6) {
             order = tried
             cost = triedCost
@@ -174,5 +188,5 @@ export const orderSlots = (
           }
         }
   }
-  return { order, slots, paths }
+  return { columns, order: order.map((column) => column.map((n) => names[n]!)), slots, paths }
 }

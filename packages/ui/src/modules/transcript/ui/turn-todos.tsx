@@ -1,7 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Todo } from "@ivin/contracts/transcript"
 import { Icon } from "@ivin/kit"
-import { Fragment, useRef, type ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { useGlide } from "../hooks/use-glide.ts"
@@ -200,7 +200,9 @@ export function TurnTodos({
 
   return (
     <div ref={box} className="iv-turn__steps" data-todos>
-      {!onlyCurrent && (
+      {onlyCurrent ? (
+        <StepDiagrams steps={outline.before} sessionId={sessionId} />
+      ) : (
         <>
           <FoldedSteps
             sessionId={sessionId}
@@ -211,9 +213,10 @@ export function TurnTodos({
           <MoreTodos count={from} which="earlier" open={earlier.open} onToggle={earlier.toggle} />
         </>
       )}
-      {drawn.map((group) => (
-        <Fragment key={group.todos[0]!.id}>
+      {groups.map((group) =>
+        drawn.includes(group) ? (
           <TodoSection
+            key={group.todos[0]!.id}
             sessionId={sessionId}
             rowId={rowId}
             group={group}
@@ -222,8 +225,10 @@ export function TurnTodos({
             live={live}
             stepView={stepView}
           />
-        </Fragment>
-      ))}
+        ) : (
+          <StepDiagrams key={group.todos[0]!.id} steps={group.steps} sessionId={sessionId} />
+        ),
+      )}
       {!onlyCurrent && (
         <MoreTodos count={todos.length - to} which="more" open={more.open} onToggle={more.toggle} />
       )}

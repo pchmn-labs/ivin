@@ -34,6 +34,16 @@ const call = (id: string): TranscriptItem => ({
   status: "done",
   output: "",
 })
+const todos = (id: string, doing: number): TranscriptItem =>
+  ({
+    ...call(id),
+    kind: "todo",
+    todos: Array.from({ length: 9 }, (_, i) => ({
+      id: `${i}`,
+      text: `To-do ${i}`,
+      status: i < doing ? "completed" : i === doing ? "in_progress" : "pending",
+    })),
+  }) as TranscriptItem
 const diagram = (): TranscriptItem => ({
   ...base("d1"),
   type: "diagram",
@@ -94,6 +104,25 @@ test("a running turn shows its diagram once when the step that drew it is no lon
   await expect.element(page.getByText("four", { exact: true })).toBeVisible()
   await expect.element(page.getByText("drawing", { exact: true })).not.toBeInTheDocument()
   await vi.waitFor(() => expect(page.getByTestId("diagram").elements()).toHaveLength(1))
+})
+
+test("a diagram drawn for a to-do that a long list no longer shows stays in the running turn", async () => {
+  await mount(
+    [
+      message("go", "user"),
+      todos("list", 0),
+      message("drawing", "assistant"),
+      call("show"),
+      diagram(),
+      todos("later", 7),
+      message("now", "assistant"),
+      call("next"),
+    ],
+    true,
+  )
+  await expect.element(page.getByText("To-do 7")).toBeVisible()
+  await expect.element(page.getByText("To-do 0")).not.toBeInTheDocument()
+  expect(page.getByTestId("diagram").elements()).toHaveLength(1)
 })
 
 test("the export button saves the diagram as a web page named after it", async () => {
