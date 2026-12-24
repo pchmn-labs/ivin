@@ -1,4 +1,4 @@
-import { type BUILTIN_THEME_IDS, type ThemeFile } from "./theme.ts"
+import { BUILTIN_THEME_IDS, type ThemeFile, type UserTheme } from "./theme.ts"
 
 export type BuiltinThemeId = (typeof BUILTIN_THEME_IDS)[number]
 
@@ -408,4 +408,14 @@ export const builtinThemes: Record<BuiltinThemeId, ThemeFile> = {
       },
     },
   },
+}
+
+const isBuiltin = (id: string): id is BuiltinThemeId =>
+  (BUILTIN_THEME_IDS as ReadonlyArray<string>).includes(id)
+
+// Undefined when no theme has this id, or its file is invalid.
+export const findTheme = (id: string, user: ReadonlyArray<UserTheme>): ThemeFile | undefined => {
+  if (isBuiltin(id)) return builtinThemes[id]
+  const found = user.find((theme) => theme.id === id)
+  return found?._tag === "valid" ? found.theme : undefined
 }

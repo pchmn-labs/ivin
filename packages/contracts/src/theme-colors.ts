@@ -7,7 +7,7 @@ const rgbOf = (hex: string): Rgb => {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
 }
 
-const mix = (over: string, base: string, share: number): string => {
+export const mix = (over: string, base: string, share: number): string => {
   const [a, b] = [rgbOf(over), rgbOf(base)]
   const mixed = a.map((channel, i) => Math.round(channel * share + b[i]! * (1 - share)))
   return `#${mixed.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`

@@ -782,6 +782,49 @@ export interface TaskStopItem extends ItemFields {
   readonly description: string
 }
 
+export interface DiagramLine {
+  readonly text: string
+  readonly category?: string
+}
+
+export interface DiagramCard {
+  readonly id: string
+  readonly title: string
+  readonly icon?:
+    | "database"
+    | "archive"
+    | "table"
+    | "browser"
+    | "app"
+    | "service"
+    | "model"
+    | "file"
+    | "person"
+  readonly text?: string
+  readonly lines?: ReadonlyArray<DiagramLine>
+  readonly main?: boolean
+  readonly steps?: ReadonlyArray<string>
+}
+
+export interface DiagramLink {
+  readonly from: string
+  readonly to: string
+  readonly label?: string
+  readonly dashed?: boolean
+}
+
+// Cards and links an agent described, which ivin places and draws.
+export interface Diagram {
+  readonly title: string
+  readonly cards: ReadonlyArray<DiagramCard>
+  readonly links: ReadonlyArray<DiagramLink>
+}
+
+export interface DiagramItem extends ItemFields {
+  readonly type: "diagram"
+  readonly diagram: Diagram
+}
+
 export type TranscriptItem =
   | MessageItem
   | ThinkingItem
@@ -794,6 +837,7 @@ export type TranscriptItem =
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem
+  | DiagramItem
 
 // A piece of a message's drawn text: offsets in the text the row shows, the row of actions left out.
 export type TextRange = {

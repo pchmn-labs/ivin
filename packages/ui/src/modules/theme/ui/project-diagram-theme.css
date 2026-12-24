@@ -1,0 +1,7 @@
+.iv-project-diagram-theme {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--iv-space-2);
+}

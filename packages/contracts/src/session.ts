@@ -11,6 +11,7 @@ import {
   TranscriptEvent,
   TranscriptItem,
 } from "./transcript.ts"
+import { DiagramRefused, DrawnDiagram } from "./diagram.ts"
 import { Harness } from "./harness.ts"
 import { ProjectNotTrusted } from "./project.ts"
 
@@ -395,6 +396,13 @@ export const SessionRpcs = RpcGroup.make(
     },
     success: Session,
     error: Schema.Union([SessionNotFound, SessionTitleChosenByUser]),
+  }),
+  // Draws the diagram an agent describes; `show` adds it to the transcript, in place of the one
+  // with the same title in the running turn.
+  Rpc.make("session.drawDiagram", {
+    payload: { sessionId: Schema.String, diagram: Schema.Unknown, show: Schema.Boolean },
+    success: DrawnDiagram,
+    error: Schema.Union([SessionNotFound, DiagramRefused]),
   }),
   // For an agent debugging a past session; `read` adds its events or items, of `type` alone when given.
   Rpc.make("session.inspect", {

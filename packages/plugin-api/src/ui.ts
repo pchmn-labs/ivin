@@ -39,6 +39,8 @@ import type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  Diagram,
+  DiagramItem,
   MiniApp,
   MiniAppAccent,
   MiniAppDisplay,
@@ -153,6 +155,8 @@ export type {
   RunOptionItem,
   TaskItem,
   TaskStopItem,
+  Diagram,
+  DiagramItem,
   MiniApp,
   MiniAppAccent,
   MiniAppDisplay,
@@ -210,6 +214,7 @@ export type MessageSlotItem =
   | WorkingFolderItem
   | RunOptionItem
   | TaskStopItem
+  | DiagramItem
 
 export interface SlotProps {
   "transcript.message": { readonly item: MessageSlotItem; readonly sessionId: string }

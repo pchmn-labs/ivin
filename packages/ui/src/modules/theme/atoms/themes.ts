@@ -11,7 +11,7 @@ const watchedThemesAtom = serverRuntime
 
 const noThemes: ReadonlyArray<UserTheme> = []
 
-const userThemesAtom = Atom.readable((get) => {
+export const userThemesAtom = Atom.readable((get) => {
   const result = get(watchedThemesAtom)
   return AsyncResult.isSuccess(result) ? result.value : noThemes
 })
@@ -22,7 +22,11 @@ const loadedAtom = Atom.readable(
 
 export const themeChoicesAtom = Atom.readable((get) => {
   const user = get(userThemesAtom)
-  return { dark: themeChoices("dark", user), light: themeChoices("light", user) }
+  return {
+    dark: themeChoices("dark", user),
+    light: themeChoices("light", user),
+    any: themeChoices(null, user),
+  }
 })
 
 export const themeMessagesAtom = Atom.readable((get) =>

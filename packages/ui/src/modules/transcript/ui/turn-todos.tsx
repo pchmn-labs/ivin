@@ -8,6 +8,7 @@ import { useGlide } from "../hooks/use-glide.ts"
 import { shownTodos, type TodoGroup as Group, type TodoOutline } from "../rules/todo-outline.ts"
 import { beforeLastSteps, type Step } from "../rules/turns.ts"
 import { EarlierStepsLine } from "./earlier-steps-line.tsx"
+import { StepDiagrams } from "./turn-work.tsx"
 import { TodoMark } from "./todo-mark.tsx"
 import "./turn-todos.css"
 
@@ -31,7 +32,7 @@ function FoldedSteps({
   return (
     <>
       <EarlierStepsLine steps={steps} open={open} onToggle={toggle} />
-      {open && steps.map(stepView)}
+      {open ? steps.map(stepView) : <StepDiagrams steps={steps} sessionId={sessionId} />}
     </>
   )
 }
@@ -119,6 +120,7 @@ function TodoSection({
   return (
     <>
       <Heading todos={shown} live={live} open={open} onToggle={hasSteps ? toggle : undefined} />
+      {!open && <StepDiagrams steps={group.steps} sessionId={sessionId} />}
       {open && hasSteps && (
         <LastSteps
           sessionId={sessionId}

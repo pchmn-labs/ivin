@@ -73,6 +73,8 @@ export const foldedRowSummary = (item: TranscriptItem): string => {
       return "Working folder"
     case "run_option":
       return `Changed ${item.option}`
+    case "diagram":
+      return item.diagram.title
     case "task_stop":
       return "Stopped task"
     default:

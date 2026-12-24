@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@ivin/contracts": "workspace:*",
+    "@ivin/diagram": "workspace:*",
     "@ivin/harness": "workspace:*",
     "@ivin/server": "workspace:*",
     "@ivin/ui": "workspace:*",

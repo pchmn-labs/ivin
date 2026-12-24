@@ -1,4 +1,5 @@
 import type { builtInAgentTools } from "@ivin/contracts/agent-tool"
+import { DIAGRAM_LIMITS, DiagramIcon } from "@ivin/contracts/diagram"
 import { Effect } from "effect"
 import { CommandFailed, UsageError } from "./command.ts"
 import type { Server } from "./connection.ts"
@@ -7,6 +8,7 @@ import { createArgumentsOf, createChild, createdLine } from "./session-create.ts
 import { harnessLines, listHarnesses } from "./session-harnesses.ts"
 import type { McpContent, McpTool } from "./mcp-tools.ts"
 import { listOtherSessions, sessionLines } from "./session-list.ts"
+import { drawDiagram } from "./diagram.ts"
 import { limitOf, messageLines, readMessages } from "./session-read.ts"
 import { renameSessionTo, titleOf } from "./session-rename.ts"
 import { sendArgumentsOf, sendToSession } from "./session-send.ts"
@@ -22,8 +24,11 @@ const textOf = (value: unknown) => (typeof value === "string" ? value : null)
 
 // The agent reads the same message `ivin link` or `ivin session rename` prints.
 const resultOf = <E, R>(effect: Effect.Effect<string, E | UsageError | CommandFailed, R>) =>
+  answerOf(effect.pipe(Effect.map((text): McpContent[] => [{ type: "text", text }])))
+
+const answerOf = <E, R>(effect: Effect.Effect<McpContent[], E | UsageError | CommandFailed, R>) =>
   effect.pipe(
-    Effect.map((text): ToolResult => ({ content: [{ type: "text", text }] })),
+    Effect.map((content): ToolResult => ({ content })),
     Effect.catchIf(
       (error) => error instanceof UsageError || error instanceof CommandFailed,
       (error) =>
@@ -225,6 +230,101 @@ const createSessionTool = {
   },
 }
 
+const showVisual = {
+  tool: {
+    name: "show_visual",
+    description:
+      "Draws a diagram of cards and links in this session's transcript, where the user sees it. Use it when the user asks for a diagram, or when a picture explains better than text how parts work together: where data goes, which service calls which, what the steps are. Describe the cards and the links; ivin places them from left to right along the links and draws them in the user's theme, so give no coordinates, colours, HTML or SVG. It returns a picture of the result: look at it, and call the tool again with the same title to correct the diagram. Keep texts short, and do not repeat the diagram as text or ASCII art in your answer.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: {
+          type: "string",
+          description: `What the diagram shows, up to ${DIAGRAM_LIMITS.title} characters. Screen readers read it and it names the exported file; it is not drawn.`,
+        },
+        cards: {
+          type: "array",
+          maxItems: DIAGRAM_LIMITS.cards,
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "A short name the links use" },
+              title: { type: "string", description: "One to three words" },
+              icon: {
+                type: "string",
+                enum: DiagramIcon.literals,
+                description: "Required, except on the main card, which shows none",
+              },
+              text: {
+                type: "string",
+                description: `One short sentence, up to ${DIAGRAM_LIMITS.text} characters. Not with lines.`,
+              },
+              lines: {
+                type: "array",
+                maxItems: DIAGRAM_LIMITS.lines,
+                description: "A list in place of the text, such as the collections of a database",
+                items: {
+                  type: "object",
+                  properties: {
+                    text: { type: "string" },
+                    category: {
+                      type: "string",
+                      description:
+                        "Shows as a coloured dot, the same colour in every card, to follow one thing from card to card",
+                    },
+                  },
+                  required: ["text"],
+                },
+              },
+              main: {
+                type: "boolean",
+                description: "The card the diagram is about, filled with colour. One at most.",
+              },
+              steps: {
+                type: "array",
+                maxItems: DIAGRAM_LIMITS.steps,
+                items: { type: "string" },
+                description: "What the main card does, in order; numbered. Only on the main card.",
+              },
+            },
+            required: ["id", "title"],
+          },
+        },
+        links: {
+          type: "array",
+          maxItems: DIAGRAM_LIMITS.links,
+          items: {
+            type: "object",
+            properties: {
+              from: { type: "string", description: "The id of a card" },
+              to: { type: "string", description: "The id of another card" },
+              label: { type: "string", description: "One to four words" },
+              dashed: {
+                type: "boolean",
+                description: "For a link that is occasional or of another kind",
+              },
+            },
+            required: ["from", "to"],
+          },
+        },
+        export: {
+          type: "boolean",
+          description:
+            "Writes the diagram to an HTML file instead of the transcript, to put it in a web page you publish. The answer gives the file's path.",
+        },
+      },
+      required: ["title", "cards"],
+    },
+    annotations: readOnly,
+  },
+  run: (sessionId: string, { export: exported, ...diagram }: Arguments) =>
+    answerOf(
+      exported === undefined || typeof exported === "boolean"
+        ? drawDiagram(sessionId, diagram, exported === true)
+        : Effect.fail(new UsageError({ message: "export must be true or false." })),
+    ),
+}
+
 export interface BuiltInTool {
   readonly tool: McpTool
   // Waits on the user's answer to an approval, so the call has no time limit.
@@ -243,4 +343,5 @@ export const builtInTools: ReadonlyMap<string, BuiltInTool> = new Map<
   ["send_to_session", sendToSessionTool],
   ["list_harnesses", listHarnessesTool],
   ["create_session", createSessionTool],
+  ["show_visual", showVisual],
 ] as const)

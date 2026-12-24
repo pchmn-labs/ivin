@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@ivin/contracts": "workspace:*",
+    "@ivin/diagram": "workspace:*",
     "@ivin/harness": "workspace:*",
     "@ivin/plugin-api": "workspace:*",
     "@ivin/state": "workspace:*",

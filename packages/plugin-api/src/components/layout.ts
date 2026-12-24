@@ -1,6 +1,6 @@
 import type { MouseEvent, PointerEvent, ReactNode } from "react"
 import { hostComponent } from "./define-component.ts"
-import type { Tab, TabGroup } from "../types.ts"
+import type { Diagram, Tab, TabGroup } from "../types.ts"
 import type { MenuItem } from "./controls.ts"
 import type { UsageReport } from "../usage-report.ts"
 import type { TabGroupReorder } from "./frame.ts"
@@ -154,6 +154,11 @@ export interface UsageReportCardProps {
   readonly "data-testid"?: string
 }
 
+export interface DiagramViewProps {
+  readonly diagram: Diagram
+  readonly sessionId: string
+}
+
 export interface EmptyMessageProps {
   readonly "data-testid"?: string
   readonly children: ReactNode
@@ -233,6 +238,7 @@ export const CodeBlock = hostComponent((c) => c.CodeBlock)
 export const SetupCheck = hostComponent((c) => c.SetupCheck)
 export const MeterCard = hostComponent((c) => c.MeterCard)
 export const UsageReportCard = hostComponent((c) => c.UsageReportCard)
+export const DiagramView = hostComponent((c) => c.DiagramView)
 export const EmptyMessage = hostComponent((c) => c.EmptyMessage)
 export const ErrorMessage = hostComponent((c) => c.ErrorMessage)
 export const WindowViewLayout = hostComponent((c) => c.WindowViewLayout)
