@@ -17,6 +17,7 @@ import type {
   QuestionItem,
   RunOptions,
   Session,
+  SessionMessage,
   SessionUsage,
   Settings,
   Tab,
@@ -535,6 +536,16 @@ export interface UiHost {
     sessionId: string,
     itemIds: ReadonlyArray<string>,
   ) => ReadonlyArray<TranscriptItem> | undefined
+  // Every message the session exchanged with the session `peerId`, whole and oldest first, whether
+  // the transcript has loaded them or not; undefined while they are read.
+  readonly useSessionConversation: (
+    sessionId: string,
+    peerId: string,
+  ) => {
+    readonly messages: ReadonlyArray<SessionMessage> | undefined
+    readonly failure: ActionFailure | null
+    readonly retry: () => void
+  }
   // A command task's output so far, read again every second while it runs.
   readonly useTaskOutput: (sessionId: string, taskId: string) => string
   // The user's ~/.ivin/settings.json over the defaults, kept up to date with the file.

@@ -343,7 +343,7 @@ function TurnLine({
             )}
           </span>
         ) : (
-          `${verb} ${duration(work.endAt - work.startAt)}`
+          `${verb} ${duration(work.elapsed)}`
         )}
         {!live && (
           <>

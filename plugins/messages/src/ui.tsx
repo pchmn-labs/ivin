@@ -21,10 +21,17 @@ import type {
 } from "@ivin/plugin-api/ui"
 
 import { SenderLine } from "./ui/sender-line.tsx"
-import { SessionMessage } from "./ui/session-message.tsx"
+import { SessionExchange } from "./ui/session-exchange.tsx"
+import { peerTitleOf } from "./ui/conversation-focus.ts"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
+)
+
+const SessionConversationView = lazy(() =>
+  import("./ui/session-conversation-view.tsx").then((m) => ({
+    default: m.SessionConversationView,
+  })),
 )
 
 const unignoredWorktrees =
@@ -184,8 +191,6 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     )
   }
   if (item.type === "drawing") return <DrawingView drawing={item.drawing} />
-  if (item.sender?._tag === "session" && !item.opensChild)
-    return <SessionMessage item={item} sender={item.sender} sessionId={sessionId} />
   if (item.role === "user") {
     const bubble = (
       <Block tone="bubble">
@@ -209,5 +214,10 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
 
 export const activate = defineUi((ctx) => {
   ctx.slots.add("transcript.message", Message, { name: "default" })
+  ctx.slots.add("transcript.sessionExchange", SessionExchange, { name: "exchange" })
   ctx.views.register("pasted-text", { component: PastedTextView })
+  ctx.views.register("session-conversation", {
+    component: SessionConversationView,
+    title: ({ peerId }) => peerTitleOf(typeof peerId === "string" ? peerId : ""),
+  })
 })
