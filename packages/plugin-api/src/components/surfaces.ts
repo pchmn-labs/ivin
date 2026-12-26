@@ -23,6 +23,11 @@ export interface WebPageState {
   readonly failed: boolean
 }
 
+export interface WebPageAgent {
+  // What it does, until a moment after a call; null between two calls.
+  readonly action: string | null
+}
+
 export interface WebPageHandle {
   // Loads an http or https address; any other is ignored.
   readonly navigate: (url: string) => void

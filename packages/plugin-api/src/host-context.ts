@@ -45,6 +45,7 @@ import type {
 import type { HarnessChoice } from "./components/composer.ts"
 import type { MessageQuote } from "./message-quote.ts"
 import type { IconName } from "./components/marks.ts"
+import type { WebPageAgent } from "./components/surfaces.ts"
 import type { MethodFailure, MethodParameters, MethodResult } from "./methods.ts"
 
 export type EntryKind = "file" | "folder"
@@ -618,8 +619,8 @@ export interface UiHost {
   ) => void
   // Keeps the page of the `WebPage` with this `pageKey` while the calling component is mounted, shown or not.
   readonly useKeepWebPage: (pageKey: string) => void
-  // What the agent does on the page with this `pageKey`, until a moment after its last call; null otherwise.
-  readonly useWebPageAgent: (pageKey: string) => string | null
+  // The agent on the page with this `pageKey`, from its first call there until its turn ends; null otherwise.
+  readonly useWebPageAgent: (pageKey: string) => WebPageAgent | null
   // The slot's contributions that show, in order, after `replaces`; none while the plugin that
   // declares the slot is missing, off or failed.
   readonly useContributions: (slot: string) => ReadonlyArray<ContributionInfo>

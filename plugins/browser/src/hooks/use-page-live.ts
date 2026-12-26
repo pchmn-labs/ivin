@@ -9,6 +9,8 @@ export function usePageLive({ sessionId, params }: Pick<ViewProps, "sessionId" |
   const { key, url } = pageKeyOfParams(sessionId, params)
   useKeepWebPage(key)
   const agent = useWebPageAgent(key)
+  const activity =
+    agent === null ? null : agent.action === null ? "Agent" : `Agent: ${agent.action}`
   const record = usePageRecord(key)
   const address = record?.address ?? url
   const title = record?.title || hostTitle(address)
@@ -16,8 +18,8 @@ export function usePageLive({ sessionId, params }: Pick<ViewProps, "sessionId" |
     () => ({
       title,
       url: address,
-      ...(agent !== null && { activity: { icon: "robot", label: `Agent: ${agent}` } }),
+      ...(activity !== null && { activity: { icon: "robot", label: activity } }),
     }),
-    [title, address, agent],
+    [title, address, activity],
   )
 }

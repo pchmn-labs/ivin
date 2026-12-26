@@ -202,3 +202,35 @@ test("Changes in the sub-view row's + menu opens the all changes view", async ()
     .poll(() => server.subViews.get("s1")?.subViews.map((view) => view.view))
     .toContain("changes/all")
 })
+
+test("the page shows the agent from its call until the turn ends, and not in a later turn", async () => {
+  const { server, desktop } = await setup("ivin")
+  const pageKey = await openLink(server)
+  await expect.poll(() => desktop.webPages.open.mock.calls.length).toBeGreaterThan(0)
+  const setTurn = (turn: number, status: "working" | "waiting" | "idle") => {
+    server.sessions.set("s1", { ...server.sessions.get("s1")!, turn })
+    server.setStatus("s1", status)
+  }
+  const agentTurn = { sessionId: "s1", turn: 1 }
+  const agent = bar().getByRole("status").getByText("Agent", { exact: true })
+  const address = bar().getByRole("button", { name: /^Address:/ })
+
+  setTurn(1, "working")
+  desktop.report(pageKey, { agent: "Reading the page", agentTurn })
+  await expect.element(bar().getByText("Reading the page")).toBeVisible()
+  desktop.report(pageKey, { agent: null, agentTurn })
+  await expect.element(bar().getByText("Reading the page")).not.toBeInTheDocument()
+  await expect.element(agent).toBeVisible()
+  setTurn(1, "waiting")
+  await expect.element(agent).toBeVisible()
+
+  setTurn(1, "idle")
+  await expect.element(address).toBeVisible()
+  await expect.element(agent).not.toBeInTheDocument()
+  setTurn(2, "working")
+  // Shown for a call of turn 2, so the window has the new turn when the older call is reported.
+  desktop.report(pageKey, { agent: null, agentTurn: { sessionId: "s1", turn: 2 } })
+  await expect.element(agent).toBeVisible()
+  desktop.report(pageKey, { agent: null, agentTurn })
+  await expect.element(agent).not.toBeInTheDocument()
+})

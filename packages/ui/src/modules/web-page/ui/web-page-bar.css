@@ -1,4 +1,5 @@
 .iv-web-page-bar {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -76,4 +77,43 @@
   color: var(--iv-text);
   animation: iv-cut-fade-end linear both;
   animation-timeline: scroll(self inline);
+}
+
+.iv-web-page-bar[data-agent] {
+  overflow: hidden;
+}
+
+.iv-web-page-bar[data-agent]::before,
+.iv-web-page-bar[data-agent]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: color-mix(in srgb, var(--iv-accent) 25%, transparent);
+  pointer-events: none;
+}
+
+.iv-web-page-bar[data-agent]::after {
+  width: 30%;
+  background: var(--iv-accent);
+  animation: iv-web-page-bar-agent 1300ms var(--iv-ease-in-out) infinite;
+}
+
+@keyframes iv-web-page-bar-agent {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-web-page-bar[data-agent]::after {
+    width: 100%;
+    animation: none;
+  }
 }

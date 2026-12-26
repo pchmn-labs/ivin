@@ -56,5 +56,13 @@ export const allowedHostsFor = (state: BrowserState, sessionId: string): string[
   return [...combined]
 }
 
+export const driveOptionsFor = async (state: BrowserState, sessionId: string) => {
+  const session = await state.ctx.sessions.get(sessionId)
+  return {
+    allowedHosts: allowedHostsFor(state, sessionId),
+    ...(session !== undefined && { agentTurn: { sessionId, turn: session.turn } }),
+  }
+}
+
 export const isAllowedHost = (state: BrowserState, sessionId: string, host: string) =>
   state.alwaysAllowed.has(host) || state.sessionAllowed.get(sessionId)?.has(host) === true
