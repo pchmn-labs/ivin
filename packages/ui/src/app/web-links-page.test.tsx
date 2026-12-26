@@ -222,6 +222,9 @@ test("the page shows the agent from its call until the turn ends, and not once i
   await expect.element(bar().getByText("Reading the page")).not.toBeInTheDocument()
   await expect.element(agent).toBeVisible()
 
+  // The turn ends while its last action still lingers.
+  callOf(1, "Taking a screenshot")
+  await expect.element(bar().getByText("Taking a screenshot")).toBeVisible()
   setTurn(1, false, "idle")
   await expect.element(bar().getByRole("button", { name: /^Address:/ })).toBeVisible()
   await expect.element(agent).not.toBeInTheDocument()

@@ -186,7 +186,7 @@ const run = async (shot: Shot) => {
     await window.getByText("Approval needed").waitFor()
     await mcp.call("browser_snapshot", { pageId: sent.pageId })
     await bar.getByText("Reading the page").waitFor({ state: "detached" })
-    await window.waitForTimeout(1000)
+    await bar.getByText("Agent", { exact: true }).waitFor()
     await composite(shot, "between-calls")
     await window.getByRole("radio", { name: "Allow", exact: true }).focus()
     await window.keyboard.press("Enter")
