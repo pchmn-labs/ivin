@@ -51,7 +51,7 @@ export const followRedirects = async (
     current = await state.ctx.webPages.navigate(
       key,
       target,
-      await driveOptionsFor(state, sessionId),
+      await driveOptionsFor(state, sessionId, signal),
     )
   }
   if (current.redirectedTo !== undefined) {
@@ -72,7 +72,7 @@ export const finishNavigationIfBlocked = async (
   const nav = await state.ctx.webPages.navigate(
     key,
     navigatedTo,
-    await driveOptionsFor(state, sessionId),
+    await driveOptionsFor(state, sessionId, signal),
   )
   return followRedirects(state, sessionId, key, nav, signal)
 }

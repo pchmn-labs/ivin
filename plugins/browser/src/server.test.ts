@@ -329,3 +329,21 @@ test("concurrent Always allow approvals keep both hosts when setting.changed com
 
   expect(fake.settings.get("allowedSites")).toEqual([{ host: "a.example" }, { host: "b.example" }])
 })
+
+test("a click cancelled while its session is read never reaches the page", async () => {
+  const fake = makeFakeContext()
+  await activate(fake.ctx)
+  await fake.callTool("new_page", { url: "https://a.test/" }, "s1")
+  const cancel = new AbortController()
+  vi.spyOn(fake.ctx.sessions, "get").mockImplementation(async () => {
+    cancel.abort()
+    return undefined
+  })
+
+  const clicking = fake.methods
+    .get("click")!
+    .handler({ ref: "e1" }, { caller: { kind: "agent", sessionId: "s1" }, signal: cancel.signal })
+
+  await expect(clicking).rejects.toThrow()
+  expect(fake.webPages.click).not.toHaveBeenCalled()
+})
