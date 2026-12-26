@@ -14,7 +14,6 @@ const toSite =
   ({ url }, succeeded) =>
     `${succeeded ? done : running} ${(typeof url === "string" && hostOf(url)) || "a page"}`
 
-// The present forms are those the page's address bar shows during the call.
 const LABELS: Readonly<Record<ToolName, Label>> = {
   list_pages: either("Listing the open pages", "Listed the open pages"),
   new_page: toSite("Opening", "Opened"),

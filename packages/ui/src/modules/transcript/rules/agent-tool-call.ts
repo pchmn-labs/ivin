@@ -6,7 +6,7 @@ export interface AgentToolContribution {
   // The name `ivin mcp` gives the tool.
   readonly tool: string
   readonly words: Omit<AgentToolWords, "label"> & {
-    // Null once the plugin's function threw.
+    // Null once the plugin's function threw or returned no text.
     readonly label: (...args: Parameters<AgentToolWords["label"]>) => string | null
   }
 }

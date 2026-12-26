@@ -2,7 +2,7 @@ import type { Atom, AtomRegistry } from "effect/reactivity"
 import { agentToolName } from "@ivin/contracts/agent-tool"
 import type { ViewDeclaration } from "@ivin/contracts/plugin"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
-import type { UiContext, UiPlugin } from "@ivin/plugin-api/ui"
+import { isIconName, type UiContext, type UiPlugin } from "@ivin/plugin-api/ui"
 import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
 import { declaredViewsAtom, registeredViewsAtom } from "../../view/atoms/registered-views.ts"
 import { runOpenOutsideSession, runOpenView } from "../../view/atoms/open-view.ts"
@@ -221,14 +221,25 @@ export const activatePlugin = (
     agentTools: {
       describe: (name, words) => {
         if (!active) return
+        const { icon, summary } = words
+        const isText = (value: unknown) => typeof value === "string" && value !== ""
+        if (!isIconName(icon) || !isText(summary?.running) || !isText(summary?.done)) {
+          reportFailure(
+            "agent tool description is invalid",
+            `${name} needs a known icon and both forms of its summary`,
+          )
+          return
+        }
         let broken = false
         const label = (...args: Parameters<typeof words.label>) => {
           if (broken) return null
           try {
-            return words.label(...args)
+            const text: unknown = words.label(...args)
+            if (typeof text !== "string") throw new Error("It returned no text")
+            return text
           } catch (error) {
             broken = true
-            reportFailure("agent tool label threw", error)
+            reportFailure("agent tool label failed", error)
             return null
           }
         }
