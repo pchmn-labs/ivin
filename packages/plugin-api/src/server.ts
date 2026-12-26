@@ -128,6 +128,12 @@ export interface WebPageConsoleMessage {
   readonly line: number
 }
 
+export interface WebPageDriveOptions {
+  readonly allowedHosts: ReadonlyArray<string>
+  // The session's `turn` the call belongs to: the page shows "Agent" until that turn ends, else only while the call runs.
+  readonly agentTurn?: { readonly sessionId: string; readonly turn: number }
+}
+
 export interface WebPageNavigationResult {
   readonly url: string
   readonly title: string
@@ -297,54 +303,41 @@ export interface ServerContext {
     readonly open: (
       key: string,
       url: string,
-      options?: { readonly project?: string; readonly allowedHosts: ReadonlyArray<string> },
+      options?: WebPageDriveOptions & { readonly project?: string },
     ) => Promise<WebPageNavigationResult>
     readonly navigate: (
       key: string,
       url: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
+      options: WebPageDriveOptions,
     ) => Promise<WebPageNavigationResult>
     readonly close: (key: string) => Promise<void>
-    readonly snapshot: (
-      key: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
-    ) => Promise<WebPageSnapshotResult>
-    readonly readText: (
-      key: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
-    ) => Promise<WebPageTextResult>
+    readonly snapshot: (key: string, options: WebPageDriveOptions) => Promise<WebPageSnapshotResult>
+    readonly readText: (key: string, options: WebPageDriveOptions) => Promise<WebPageTextResult>
     readonly screenshot: (
       key: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
+      options: WebPageDriveOptions,
     ) => Promise<WebPageScreenshotResult>
-    readonly console: (
-      key: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
-    ) => Promise<WebPageConsoleResult>
+    readonly console: (key: string, options: WebPageDriveOptions) => Promise<WebPageConsoleResult>
     readonly click: (
       key: string,
       ref: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
+      options: WebPageDriveOptions,
     ) => Promise<WebPageActionResult>
     readonly type: (
       key: string,
       ref: string,
       text: string,
-      options: {
-        readonly clear?: boolean
-        readonly submit?: boolean
-        readonly allowedHosts: ReadonlyArray<string>
-      },
+      options: WebPageDriveOptions & { readonly clear?: boolean; readonly submit?: boolean },
     ) => Promise<WebPageActionResult>
     readonly press: (
       key: string,
       keyName: string,
-      options: { readonly ref?: string; readonly allowedHosts: ReadonlyArray<string> },
+      options: WebPageDriveOptions & { readonly ref?: string },
     ) => Promise<WebPageActionResult>
     readonly evaluate: (
       key: string,
       expression: string,
-      options: { readonly allowedHosts: ReadonlyArray<string> },
+      options: WebPageDriveOptions,
     ) => Promise<WebPageEvaluateResult>
   }
   // Rejects with a message that starts with `Working folder not found:` when `cwd` does not exist.

@@ -10,7 +10,7 @@ import { runCommand } from "../../modules/command/atoms/run-command.ts"
 import { useKeyHint } from "../../modules/keybinding/hooks/use-key-hint.ts"
 import { settingsWithPluginsAtom } from "../../modules/setting/atoms/settings.ts"
 import { useKeepWebPage } from "../../modules/web-page/hooks/use-keep-web-page.ts"
-import { useWebPageState } from "../../modules/web-page/hooks/use-web-page-state.ts"
+import { useWebPageAgent } from "../../modules/web-page/hooks/use-web-page-agent.ts"
 
 // Top-level named hooks so React Compiler infers and memoizes their return values.
 const useProjects: UiHost["useProjects"] = () => useAtomValue(projectsAtom.value)
@@ -35,8 +35,6 @@ const useRunCommand: UiHost["useRunCommand"] = () => {
 }
 
 const useSettings: UiHost["useSettings"] = () => useAtomValue(settingsWithPluginsAtom)
-const useWebPageAgent: UiHost["useWebPageAgent"] = (pageKey) =>
-  useWebPageState(pageKey)?.agent ?? null
 
 export const appHost = {
   useProjects,

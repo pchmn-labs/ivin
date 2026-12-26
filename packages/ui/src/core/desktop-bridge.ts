@@ -23,6 +23,8 @@ export interface DesktopWebPageState {
   readonly waking: boolean
   // What the agent does on the page, until a moment after its last call; null when it does nothing.
   readonly agent: string | null
+  // The turn of the agent's last call on the page.
+  readonly agentTurn: { readonly sessionId: string; readonly turn: number } | null
 }
 
 export interface DesktopWebPageBounds {

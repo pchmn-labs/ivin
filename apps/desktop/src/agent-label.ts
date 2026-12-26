@@ -1,13 +1,13 @@
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 
-type PageRequest = Exclude<WebPageDriverRequest, { kind: "list" } | { kind: "close" }>
+export type AgentRequest = Exclude<WebPageDriverRequest, { kind: "list" } | { kind: "close" }>
 
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname : url)
 
 const quoted = (name: string | undefined) => (name ? ` “${name}”` : "")
 
 // What the page's address bar says while the agent's call runs.
-export const agentLabel = (request: PageRequest, elementName?: string): string => {
+export const agentLabel = (request: AgentRequest, elementName?: string): string => {
   switch (request.kind) {
     case "open":
     case "navigate":
@@ -34,7 +34,7 @@ export const agentLabel = (request: PageRequest, elementName?: string): string =
 
 // The word beside the agent's cursor.
 export const cursorLabel = (
-  request: Extract<PageRequest, { kind: "click" | "type" | "press" }>,
+  request: Extract<AgentRequest, { kind: "click" | "type" | "press" }>,
 ): string => {
   if (request.kind === "click") return "Clicking"
   if (request.kind === "type") return "Typing"

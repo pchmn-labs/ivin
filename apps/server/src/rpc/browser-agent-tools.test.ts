@@ -162,7 +162,7 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
         yield* untilBrowserTools(client, false)
         yield* startTurn(client)
 
-        return { firstApproval, opened, subViews, allowedSetting, deniedRead }
+        return { s1, firstApproval, opened, subViews, allowedSetting, deniedRead }
       }),
     {
       scripted: { starts },
@@ -182,6 +182,11 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
       params: { url: "https://example.com/app", pageId: outcome.opened.pageId },
     },
   ])
+  // The window shows the agent on the page until the session leaves this turn.
+  expect(fake.requests.find((request) => request.kind === "open")).toMatchObject({
+    allowedHosts: ["example.com"],
+    agentTurn: { sessionId: outcome.s1, turn: 1 },
+  })
   expect(outcome.allowedSetting).toEqual([{ host: "example.com" }])
   expect(outcome.deniedRead._tag).toBe("CallFailed")
   expect(starts[1]?.mcpServers?.[0]?.tools.filter((t) => t.startsWith("browser_"))).toEqual([])

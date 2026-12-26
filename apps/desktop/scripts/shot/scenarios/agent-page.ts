@@ -170,7 +170,9 @@ const run = async (shot: Shot) => {
     await window.waitForTimeout(3000)
     await composite(shot, "after")
     // A second page takes the screen: the first one's tab carries the mark while the agent reads it.
-    await mcp.call("browser_new_page", { url: `http://127.0.0.1:${port}/sent` })
+    const sent = JSON.parse(
+      await mcp.call("browser_new_page", { url: `http://127.0.0.1:${port}/sent` }),
+    ) as { pageId: string }
     await window.waitForTimeout(800)
     const reading = mcp.call("browser_snapshot", { pageId })
     await window.getByRole("tab", { name: /Agent: Reading the page/ }).waitFor()
@@ -178,6 +180,18 @@ const run = async (shot: Shot) => {
     await window.locator(".iv-sub-view-card__scroll").evaluate((row) => row.scrollTo({ left: 0 }))
     await shot.shoot("hidden-page-tab")
     await reading
+    // The approval keeps the turn open: the page shows the agent long after its call, until the turn ends.
+    const bar = window.getByTestId("web-page").getByRole("status")
+    await sendMessage(window, "Does the orders folder type check?")
+    await window.getByText("Approval needed").waitFor()
+    await mcp.call("browser_snapshot", { pageId: sent.pageId })
+    await bar.getByText("Reading the page").waitFor({ state: "detached" })
+    await bar.getByText("Agent", { exact: true }).waitFor()
+    await composite(shot, "between-calls")
+    await window.getByRole("radio", { name: "Allow", exact: true }).focus()
+    await window.keyboard.press("Enter")
+    await bar.getByText("Agent", { exact: true }).waitFor({ state: "detached" })
+    await composite(shot, "turn-ended")
   } finally {
     mcp.close()
     site.close()

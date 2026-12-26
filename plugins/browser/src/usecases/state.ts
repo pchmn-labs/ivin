@@ -56,5 +56,19 @@ export const allowedHostsFor = (state: BrowserState, sessionId: string): string[
   return [...combined]
 }
 
+export const driveOptionsFor = async (
+  state: BrowserState,
+  sessionId: string,
+  signal: AbortSignal,
+) => {
+  const session = await state.ctx.sessions.get(sessionId)
+  // The call may be cancelled during the read, and its action must then not reach the page.
+  signal.throwIfAborted()
+  return {
+    allowedHosts: allowedHostsFor(state, sessionId),
+    ...(session?.turnRunning && { agentTurn: { sessionId, turn: session.turn } }),
+  }
+}
+
 export const isAllowedHost = (state: BrowserState, sessionId: string, host: string) =>
   state.alwaysAllowed.has(host) || state.sessionAllowed.get(sessionId)?.has(host) === true

@@ -54,6 +54,7 @@ export const createSession = (projectPath: string, child?: ChildOf) =>
       archivedAt: null,
       lastImageNumber: 0,
       turn: 0,
+      turnRunning: false,
     }
     yield* store.insert(session)
     yield* (yield* PluginBridge).publishLife({ kind: "session.created", session })

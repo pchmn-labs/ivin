@@ -21,8 +21,6 @@ const RIPPLE_MS = 700
 const CSS = `
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 body { font-family: var(--iv-font-sans, system-ui, sans-serif); -webkit-font-smoothing: antialiased; cursor: default; user-select: none; }
-.strip { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; background: color-mix(in srgb, var(--iv-accent) 25%, transparent); transition: opacity var(--iv-duration-slow) var(--iv-ease-out); }
-.strip::after { content: ""; position: absolute; inset: 0; width: 30%; background: var(--iv-accent); animation: strip 1300ms var(--iv-ease-in-out) infinite; }
 .ripple { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: color-mix(in srgb, var(--iv-agent-cursor) 35%, transparent); border: 1.5px solid var(--iv-agent-cursor); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); animation: ripple ${RIPPLE_MS}ms var(--move) var(--iv-ease-out) both; }
 .cursor { position: absolute; top: 0; left: 0; display: flex; align-items: flex-start; transition: transform var(--move) var(--iv-ease-in-out), opacity var(--iv-duration-slow) var(--iv-ease-out); }
 .cursor svg { flex: none; overflow: visible; margin: -2.5px 0 0 -2.5px; stroke-linejoin: round; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45)); }
@@ -33,16 +31,13 @@ body { font-family: var(--iv-font-sans, system-ui, sans-serif); -webkit-font-smo
 .cursor[data-flip] .label { right: 4px; left: auto; transform-origin: top right; }
 .shot { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-md); background: var(--iv-bg-raised); box-shadow: var(--iv-shadow-overlay); color: var(--iv-text); font-size: var(--iv-text-sm); transform-origin: bottom right; animation: shot 1600ms var(--iv-ease-out) forwards; }
 .shot svg { width: 14px; height: 14px; fill: currentColor; }
-body[data-ending] .strip, body[data-ending] .cursor { opacity: 0; }
-@keyframes strip { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+body[data-ending] .cursor { opacity: 0; }
 @keyframes ripple { 0% { opacity: 0; transform: scale(0.15); } 10% { opacity: 1; } 45% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1); } }
 @keyframes pop { from { opacity: 0; transform: scale(0.9); } }
 @keyframes shot { 0% { opacity: 0; transform: scale(2.4); } 20% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes hold { 0% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .strip { background: var(--iv-accent); }
-  .strip::after { display: none; }
-  .cursor, .strip { transition: none; }
+  .cursor { transition: none; }
   .label { animation: none; }
   .ripple { animation: hold ${RIPPLE_MS}ms steps(1, end) forwards; }
   .shot { animation: hold 1600ms steps(1, end) forwards; }
@@ -69,10 +64,7 @@ const make = (className, parent = document.body) => {
 let cursor = null;
 window.agent = {
   look(css) { document.getElementById("look").textContent = css; },
-  begin() {
-    delete document.body.dataset.ending;
-    if (document.querySelector(".strip") === null) make("strip");
-  },
+  begin() { delete document.body.dataset.ending; },
   mark(target) {
     const { x, y } = target;
     document.body.style.setProperty("--move", target.moveMs + "ms");

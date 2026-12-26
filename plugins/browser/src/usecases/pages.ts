@@ -1,7 +1,7 @@
 import type { WebPageInfo, WebPageNavigationResult } from "@ivin/plugin-api/server"
 import { pageIdOfKey, sessionPrefix } from "../rules/site.ts"
 import { ensureSiteAllowed } from "./allow-site.ts"
-import { allowedHostsFor, type BrowserState } from "./state.ts"
+import { driveOptionsFor, type BrowserState } from "./state.ts"
 
 const MAX_REDIRECTS = 10
 
@@ -48,9 +48,11 @@ export const followRedirects = async (
   for (let hop = 0; hop < MAX_REDIRECTS && current.redirectedTo !== undefined; hop += 1) {
     const target = current.redirectedTo
     await ensureSiteAllowed(state, sessionId, target, signal)
-    current = await state.ctx.webPages.navigate(key, target, {
-      allowedHosts: allowedHostsFor(state, sessionId),
-    })
+    current = await state.ctx.webPages.navigate(
+      key,
+      target,
+      await driveOptionsFor(state, sessionId, signal),
+    )
   }
   if (current.redirectedTo !== undefined) {
     throw new Error("Too many redirects across sites.")
@@ -67,8 +69,10 @@ export const finishNavigationIfBlocked = async (
 ): Promise<{ readonly url: string; readonly title: string } | null> => {
   if (navigatedTo === undefined) return null
   await ensureSiteAllowed(state, sessionId, navigatedTo, signal)
-  const nav = await state.ctx.webPages.navigate(key, navigatedTo, {
-    allowedHosts: allowedHostsFor(state, sessionId),
-  })
+  const nav = await state.ctx.webPages.navigate(
+    key,
+    navigatedTo,
+    await driveOptionsFor(state, sessionId, signal),
+  )
   return followRedirects(state, sessionId, key, nav, signal)
 }

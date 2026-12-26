@@ -8,6 +8,7 @@ import {
   type ServerContext,
   type SpawnPatch,
   type TranscriptEvent,
+  type WebPageDriveOptions,
 } from "@ivin/plugin-api/server"
 import type { PluginFetchResponse } from "@ivin/contracts/plugin-fetch"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
@@ -20,6 +21,11 @@ import { handlerError } from "../rules/method-failure.ts"
 const EXEC_TIMEOUT = 30_000
 
 export type CallServer = (method: string, args: Json) => Promise<Json>
+
+const driveOptions = (options: WebPageDriveOptions | undefined) => ({
+  allowedHosts: [...(options?.allowedHosts ?? [])],
+  ...(options?.agentTurn === undefined ? {} : { agentTurn: { ...options.agentTurn } }),
+})
 
 interface Method {
   // What the handler gets when the caller gave no arguments.
@@ -230,46 +236,46 @@ export const makePluginContext = (
           key,
           url,
           ...(options?.project === undefined ? {} : { project: options.project }),
-          allowedHosts: [...(options?.allowedHosts ?? [])],
+          ...driveOptions(options),
         }) as Promise<never>,
       navigate: (key, url, options) =>
         callServer("webPages.drive", {
           kind: "navigate",
           key,
           url,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       close: async (key) => void (await callServer("webPages.drive", { kind: "close", key })),
       snapshot: (key, options) =>
         callServer("webPages.drive", {
           kind: "snapshot",
           key,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       readText: (key, options) =>
         callServer("webPages.drive", {
           kind: "read_text",
           key,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       screenshot: (key, options) =>
         callServer("webPages.drive", {
           kind: "screenshot",
           key,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       console: (key, options) =>
         callServer("webPages.drive", {
           kind: "console",
           key,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       click: (key, ref, options) =>
         callServer("webPages.drive", {
           kind: "click",
           key,
           ref,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       type: (key, ref, text, options) =>
         callServer("webPages.drive", {
@@ -279,7 +285,7 @@ export const makePluginContext = (
           text,
           ...(options.clear === undefined ? {} : { clear: options.clear }),
           ...(options.submit === undefined ? {} : { submit: options.submit }),
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       press: (key, keyName, options) =>
         callServer("webPages.drive", {
@@ -287,14 +293,14 @@ export const makePluginContext = (
           key,
           keyName,
           ...(options.ref === undefined ? {} : { ref: options.ref }),
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
       evaluate: (key, expression, options) =>
         callServer("webPages.drive", {
           kind: "evaluate",
           key,
           expression,
-          allowedHosts: [...options.allowedHosts],
+          ...driveOptions(options),
         }) as Promise<never>,
     },
     exec: async (program, args, options = {}) => {

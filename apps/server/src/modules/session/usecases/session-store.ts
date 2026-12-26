@@ -35,6 +35,7 @@ export class SessionStore extends Context.Service<
     ) => Effect.Effect<void>
     readonly droppedTurn: (id: string) => Effect.Effect<string | null>
     readonly setDroppedTurn: (id: string, messageId: string | null) => Effect.Effect<void>
+    // The turn runs until the status is `idle`, `in_background` or `failed`.
     readonly setTurn: (id: string, turn: number) => Effect.Effect<void>
     readonly setRunOptions: (id: string, options: RunOptions) => Effect.Effect<void>
     // Forgets the agent conversation and the confirmed run options, which belong to the old harness.

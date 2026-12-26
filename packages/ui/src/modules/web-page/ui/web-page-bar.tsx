@@ -1,3 +1,4 @@
+import type { WebPageAgent } from "@ivin/plugin-api/ui"
 import { useEffect, useRef, useState } from "react"
 import { IconButton, Icon, TextField } from "@ivin/kit"
 import { addressOf, addressParts } from "../rules/web-address.ts"
@@ -5,8 +6,8 @@ import "./web-page-bar.css"
 
 export interface WebPageBarProps {
   readonly url: string
-  // What the agent does on the page, shown in place of the address.
-  readonly agent: string | null
+  // Shown in place of the address.
+  readonly agent: WebPageAgent | null
   readonly loading: boolean
   readonly canGoBack: boolean
   readonly canGoForward: boolean
@@ -68,7 +69,7 @@ export function WebPageBar(props: WebPageBarProps) {
   const [editing, setEditing] = useState(blank)
   const { host, rest } = addressParts(url)
   return (
-    <div className="iv-web-page-bar">
+    <div className="iv-web-page-bar" data-agent={props.agent !== null || undefined}>
       <IconButton
         icon="arrow-left"
         label="Back"
@@ -107,7 +108,9 @@ export function WebPageBar(props: WebPageBarProps) {
         <span className="iv-web-page-bar__address iv-web-page-bar__agent" role="status" title={url}>
           <Icon name="robot" size={14} />
           <span>Agent</span>
-          <span className="iv-web-page-bar__agent-action">{props.agent}</span>
+          {props.agent.action !== null && (
+            <span className="iv-web-page-bar__agent-action">{props.agent.action}</span>
+          )}
         </span>
       ) : (
         <button

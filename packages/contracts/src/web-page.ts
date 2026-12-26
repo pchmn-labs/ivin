@@ -12,6 +12,12 @@ export interface WebPageConsoleMessage {
   readonly line: number
 }
 
+// The turn of a session in which its agent acts on a page: `turn` is the session's own count.
+export interface WebPageAgentTurn {
+  readonly sessionId: string
+  readonly turn: number
+}
+
 export type WebPageDriverRequest =
   | { readonly kind: "list"; readonly prefix: string }
   | {
@@ -20,35 +26,46 @@ export type WebPageDriverRequest =
       readonly url: string
       readonly project?: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | {
       readonly kind: "navigate"
       readonly key: string
       readonly url: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | { readonly kind: "close"; readonly key: string }
   | {
       readonly kind: "snapshot"
       readonly key: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | {
       readonly kind: "read_text"
       readonly key: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | {
       readonly kind: "screenshot"
       readonly key: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
-  | { readonly kind: "console"; readonly key: string; readonly allowedHosts: ReadonlyArray<string> }
+  | {
+      readonly kind: "console"
+      readonly key: string
+      readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
+    }
   | {
       readonly kind: "click"
       readonly key: string
       readonly ref: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | {
       readonly kind: "type"
@@ -58,6 +75,7 @@ export type WebPageDriverRequest =
       readonly clear?: boolean
       readonly submit?: boolean
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | {
       readonly kind: "press"
@@ -65,12 +83,14 @@ export type WebPageDriverRequest =
       readonly ref?: string
       readonly keyName: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
   | {
       readonly kind: "evaluate"
       readonly key: string
       readonly expression: string
       readonly allowedHosts: ReadonlyArray<string>
+      readonly agentTurn?: WebPageAgentTurn
     }
 
 export interface WebPageNavigationResult {

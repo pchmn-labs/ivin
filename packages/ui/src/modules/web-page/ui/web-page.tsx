@@ -5,6 +5,7 @@ import { notify } from "../../../core/components/notification/notification-manag
 import { openInDefaultBrowser } from "../adapters/open-external.ts"
 import { holdWebPage, webPagesBridge } from "../adapters/web-pages.ts"
 import { useLastLook } from "../hooks/use-last-look.ts"
+import { useWebPageAgent } from "../hooks/use-web-page-agent.ts"
 import { useWebPageFrame } from "../hooks/use-web-page-frame.ts"
 import { useWebPageState } from "../hooks/use-web-page-state.ts"
 import { pageFailureMessage } from "../rules/page-failure.ts"
@@ -18,6 +19,7 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
   const bridge = webPagesBridge()
   const element = useRef<HTMLDivElement>(null)
   const state = useWebPageState(key)
+  const agent = useWebPageAgent(key)
   const failure = state?.failure ?? null
   const waking = state?.waking === true
   const lastLook = useLastLook(key, waking)
@@ -62,7 +64,13 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
   })
   useEffect(() => {
     if (state === undefined) return
-    const { failure: failed, waking: _waking, agent: _agent, ...rest } = state
+    const {
+      failure: failed,
+      waking: _waking,
+      agent: _agent,
+      agentTurn: _agentTurn,
+      ...rest
+    } = state
     reportState.current?.({ ...rest, failed: failed !== null })
   }, [state])
 
@@ -76,7 +84,7 @@ export function WebPage({ url, pageKey, project, bar, onStateChange, ref }: WebP
       {bar && bridge !== null && (
         <WebPageBar
           url={shownUrl}
-          agent={state?.agent ?? null}
+          agent={agent}
           loading={state?.loading ?? !blank}
           canGoBack={state?.canGoBack ?? false}
           canGoForward={state?.canGoForward ?? false}

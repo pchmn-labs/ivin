@@ -9,7 +9,7 @@ import {
   listSessionPages,
   resolveSessionPage,
 } from "./pages.ts"
-import { allowedHostsFor, type BrowserState } from "./state.ts"
+import { driveOptionsFor, type BrowserState } from "./state.ts"
 
 const sessionOf = (caller: MethodCaller): string => {
   const sessionId = caller.kind === "agent" || caller.kind === "cli" ? caller.sessionId : null
@@ -73,7 +73,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       try {
         const opened = await ctx.webPages.open(key, url, {
           ...(project === undefined ? {} : { project }),
-          allowedHosts: allowedHostsFor(state, sessionId),
+          ...(await driveOptionsFor(state, sessionId, signal)),
         })
         landed = await followRedirects(state, sessionId, key, opened, signal)
       } catch (error) {
@@ -100,9 +100,11 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       const { url } = args
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, url, signal)
-      const nav = await ctx.webPages.navigate(page.key, url, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const nav = await ctx.webPages.navigate(
+        page.key,
+        url,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       const landed = await followRedirects(state, sessionId, page.key, nav, signal)
       return { pageId: pageIdOfKey(sessionId, page.key), url: landed.url, title: landed.title }
     },
@@ -120,9 +122,10 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
     async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
-      const result = await ctx.webPages.snapshot(page.key, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const result = await ctx.webPages.snapshot(
+        page.key,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: result.url,
@@ -144,9 +147,10 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
     async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
-      const result = await ctx.webPages.readText(page.key, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const result = await ctx.webPages.readText(
+        page.key,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: result.url,
@@ -168,9 +172,10 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
     async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
-      const image = await ctx.webPages.screenshot(page.key, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const image = await ctx.webPages.screenshot(
+        page.key,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       return {
         content: [{ type: "image", data: image.data, mimeType: image.mimeType }],
       }
@@ -189,9 +194,10 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
     async (args, sessionId, signal) => {
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
-      const result = await ctx.webPages.console(page.key, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const result = await ctx.webPages.console(
+        page.key,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       return {
         pageId: pageIdOfKey(sessionId, page.key),
         url: result.url,
@@ -224,9 +230,11 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       const { ref } = args
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
-      const result = await ctx.webPages.click(page.key, ref, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const result = await ctx.webPages.click(
+        page.key,
+        ref,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       const landed = await finishNavigationIfBlocked(
         state,
         sessionId,
@@ -267,7 +275,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       const result = await ctx.webPages.type(page.key, ref, text, {
         ...(args.clear ? { clear: true } : {}),
         ...(args.submit ? { submit: true } : {}),
-        allowedHosts: allowedHostsFor(state, sessionId),
+        ...(await driveOptionsFor(state, sessionId, signal)),
       })
       const landed = await finishNavigationIfBlocked(
         state,
@@ -306,7 +314,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       await ensureSiteAllowed(state, sessionId, page.url, signal)
       const result = await ctx.webPages.press(page.key, keyName, {
         ...(args.ref ? { ref: args.ref } : {}),
-        allowedHosts: allowedHostsFor(state, sessionId),
+        ...(await driveOptionsFor(state, sessionId, signal)),
       })
       const landed = await finishNavigationIfBlocked(
         state,
@@ -342,9 +350,11 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
       const { expression } = args
       const page = await resolveSessionPage(state, sessionId, args.pageId || undefined)
       await ensureSiteAllowed(state, sessionId, page.url, signal)
-      const result = await ctx.webPages.evaluate(page.key, expression, {
-        allowedHosts: allowedHostsFor(state, sessionId),
-      })
+      const result = await ctx.webPages.evaluate(
+        page.key,
+        expression,
+        await driveOptionsFor(state, sessionId, signal),
+      )
       const landed = await finishNavigationIfBlocked(
         state,
         sessionId,
