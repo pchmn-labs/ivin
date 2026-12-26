@@ -10,6 +10,7 @@ import { agentUpdates } from "./shot/scenarios/agent-updates.ts"
 import { approvals } from "./shot/scenarios/approvals.ts"
 import { background } from "./shot/scenarios/background.ts"
 import { browser } from "./shot/scenarios/browser.ts"
+import { browserTools } from "./shot/scenarios/browser-tools.ts"
 import { changes } from "./shot/scenarios/changes.ts"
 import { childSession } from "./shot/scenarios/child-session.ts"
 import { composer } from "./shot/scenarios/composer.ts"
@@ -70,6 +71,7 @@ const scenarios: readonly Scenario[] = [
   workspace,
   terminal,
   browser,
+  browserTools,
   agentPage,
   miniApps,
   editor,

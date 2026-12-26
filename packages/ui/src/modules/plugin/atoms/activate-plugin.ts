@@ -1,7 +1,8 @@
 import type { Atom, AtomRegistry } from "effect/reactivity"
+import { agentToolName } from "@ivin/contracts/agent-tool"
 import type { ViewDeclaration } from "@ivin/contracts/plugin"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
-import type { UiContext, UiPlugin } from "@ivin/plugin-api/ui"
+import { isIconName, type UiContext, type UiPlugin } from "@ivin/plugin-api/ui"
 import { viewLaunchersAtom } from "../../view/atoms/view-launchers.ts"
 import { declaredViewsAtom, registeredViewsAtom } from "../../view/atoms/registered-views.ts"
 import { runOpenOutsideSession, runOpenView } from "../../view/atoms/open-view.ts"
@@ -12,6 +13,7 @@ import { addCommandHandler } from "../../command/atoms/run-command.ts"
 import { defaultKeybindingsAtom } from "../../keybinding/atoms/keybindings.ts"
 import { pluginFileUrl } from "../rules/plugin-file-url.ts"
 import {
+  agentToolsAtom,
   completionContributionsAtom,
   contributionsAtom,
   declaredSlotsAtom,
@@ -77,6 +79,7 @@ export const activatePlugin = (
     removeFrom(textReferencesAtom)
     removeFrom(transcriptActionsAtom)
     removeFrom(transcriptFiltersAtom)
+    removeFrom(agentToolsAtom)
     removeFrom(sessionActionsAtom)
     removeFrom(transcriptMarksAtom)
     removeFrom(messageMarksAtom)
@@ -212,6 +215,37 @@ export const activatePlugin = (
         registry.set(transcriptActionsAtom, [
           ...registry.get(transcriptActionsAtom),
           { pluginId, action },
+        ])
+      },
+    },
+    agentTools: {
+      describe: (name, words) => {
+        if (!active) return
+        const { icon, summary } = words
+        const isText = (value: unknown) => typeof value === "string" && value !== ""
+        if (!isIconName(icon) || !isText(summary?.running) || !isText(summary?.done)) {
+          reportFailure(
+            "agent tool description is invalid",
+            `${name} needs a known icon and both forms of its summary`,
+          )
+          return
+        }
+        let broken = false
+        const label = (...args: Parameters<typeof words.label>) => {
+          if (broken) return null
+          try {
+            const text: unknown = words.label(...args)
+            if (typeof text !== "string") throw new Error("It returned no text")
+            return text
+          } catch (error) {
+            broken = true
+            reportFailure("agent tool label failed", error)
+            return null
+          }
+        }
+        registry.set(agentToolsAtom, [
+          ...registry.get(agentToolsAtom),
+          { pluginId, tool: agentToolName(`${pluginId}.${name}`), words: { ...words, label } },
         ])
       },
     },

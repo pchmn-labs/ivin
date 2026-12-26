@@ -1,12 +1,7 @@
-import type {
-  Json,
-  MethodArgs,
-  MethodCaller,
-  MethodResult,
-  PluginMethods,
-} from "@ivin/plugin-api/server"
+import type { Json, MethodArgs, MethodCaller, MethodResult } from "@ivin/plugin-api/server"
 import { pageKeyOfParams } from "../rules/page-key.ts"
 import { pageIdOfKey } from "../rules/site.ts"
+import type { ToolName } from "../rules/tool-name.ts"
 import { ensureSiteAllowed } from "./allow-site.ts"
 import {
   finishNavigationIfBlocked,
@@ -15,9 +10,6 @@ import {
   resolveSessionPage,
 } from "./pages.ts"
 import { allowedHostsFor, type BrowserState } from "./state.ts"
-
-type BrowserMethod = Extract<keyof PluginMethods, `browser.${string}`>
-type ShortName = BrowserMethod extends `browser.${infer Name}` ? Name : never
 
 const sessionOf = (caller: MethodCaller): string => {
   const sessionId = caller.kind === "agent" || caller.kind === "cli" ? caller.sessionId : null
@@ -29,7 +21,7 @@ export const registerBrowserTools = (state: BrowserState): (() => void) => {
   const { ctx } = state
   const disposers: Array<() => void> = []
 
-  const add = <N extends ShortName>(
+  const add = <N extends ToolName>(
     name: N,
     description: string,
     schema: { readonly [key: string]: Json },

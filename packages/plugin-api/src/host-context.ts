@@ -524,6 +524,10 @@ export interface UiHost {
   // A background task of the session, running or ended, or a subagent the turn waits for, whose
   // taskId is its call's toolCallId; undefined once the session no longer knows it.
   readonly useTask: (sessionId: string, taskId: string) => TaskItem | undefined
+  // What to show for a call to an agent tool a plugin described with `ctx.agentTools.describe`; null for any other call.
+  readonly useAgentToolLabel: (
+    item: ToolCallItem,
+  ) => { readonly icon: IconName; readonly label: string } | null
   // The session's items with these ids, read from the server when the transcript has not loaded
   // them; undefined while they are read, and an item the session no longer has is left out.
   readonly useTranscriptItems: (

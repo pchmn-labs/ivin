@@ -432,6 +432,16 @@ export interface Highlights {
   readonly useRanges: (sessionId: string, itemId: string) => ReadonlyArray<HighlightedRange>
 }
 
+// What the transcript says of the calls to one of the plugin's agent tools, in place of the name the agent gives it.
+export interface AgentToolWords {
+  readonly icon: IconName
+  // A row's text: "Read the page" once the call succeeded; "Reading the page" while it runs or when it failed, before the word "failed".
+  // `input` is what the agent wrote, so any field may be missing or of another type.
+  readonly label: (input: Readonly<Record<string, unknown>>, succeeded: boolean) => string
+  // The step's summary says it once for all the calls that share it: "using the browser", "used the browser".
+  readonly summary: { readonly running: string; readonly done: string }
+}
+
 // Null leaves the row to the next `fileIcons` contribution, then to the `Tree`'s own icon.
 export type FileIcon = (row: FileIconRow) => ReactNode | null
 
@@ -548,6 +558,10 @@ export interface UiContext {
   // A row of the menu the app opens under text the user selected in the transcript (`on: "selection"`), or a button of the row under a message (`on: "message"`), after those added before it.
   readonly transcriptActions: {
     add: (action: TranscriptAction) => void
+  }
+  readonly agentTools: {
+    // `name` is the one the plugin's server half registers the method with. The words stay on past calls when the method is no longer registered.
+    describe: (name: string, words: AgentToolWords) => void
   }
   readonly transcript: {
     // Pure, synchronous filter applied before rendering each transcript item; "hide" omits it, "fold" shows it behind the host's one-line fold.
@@ -758,6 +772,7 @@ export const useChanges = <K extends ChangeKind>(sessionId: string, kind: K) =>
 export const useOpenDiff = () => useHost().useOpenDiff()
 export const useDiffOnScreen = (sessionId: string) => useHost().useDiffOnScreen(sessionId)
 export const useTask = (sessionId: string, taskId: string) => useHost().useTask(sessionId, taskId)
+export const useAgentToolLabel = (item: ToolCallItem) => useHost().useAgentToolLabel(item)
 export const useTranscriptItems = (sessionId: string, itemIds: ReadonlyArray<string>) =>
   useHost().useTranscriptItems(sessionId, itemIds)
 export const useTaskOutput = (sessionId: string, taskId: string) =>

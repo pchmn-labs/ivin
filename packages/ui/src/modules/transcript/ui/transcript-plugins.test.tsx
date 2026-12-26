@@ -78,7 +78,7 @@ const items = (origin = Date.now()) => {
       images: [],
       steer: false,
     }),
-    call: (id: string, status: "running" | "done" = "done"): TranscriptItem => ({
+    call: (id: string, status: "running" | "done" | "error" = "done"): TranscriptItem => ({
       ...base(id),
       type: "tool_call",
       toolCallId: id,
@@ -144,6 +144,33 @@ test("a plugin's filter hides thinking rows and folds tool calls, and turning it
   await expect.element(page.getByTestId("thinking")).toBeVisible()
   expect(foldedRows()).toHaveLength(0)
   await expect.element(page.getByText("tool-c2").first()).toBeVisible()
+})
+
+test("a step's browser calls say what they did, in its summary and in its rows", async () => {
+  const { user, call } = items()
+  const server = makeFakeServer()
+  const named = (item: TranscriptItem, name: string, input: unknown): TranscriptItem =>
+    item.type === "tool_call" ? { ...item, name, input, kind: "other" } : item
+  server.seedItems("s1", [
+    user("u1"),
+    named(call("c1"), "mcp__ivin__browser_new_page", { url: "https://github.com/acme" }),
+    named(call("c2"), "mcp__ivin__browser_snapshot", {}),
+    named(call("c3", "error"), "mcp__ivin__browser_click", { ref: "e12" }),
+    named(call("c4"), "mcp__other__browser_click", { ref: "e12" }),
+  ])
+  await render(view(server, [], { live: true }))
+
+  await expect.element(page.getByText("Opened github.com")).toBeVisible()
+  await expect.element(page.getByText("Read the page")).toBeVisible()
+  await expect.element(page.getByText("mcp__other__browser_click")).toBeVisible()
+  await expect
+    .element(page.getByTestId("step-summary"))
+    .toHaveTextContent("Using the browser · using a tool · 1 failed")
+  expect(page.getByText(/mcp__ivin__/).query()).toBeNull()
+
+  await expect.element(page.getByTestId("tool-status")).toHaveTextContent("failed")
+  await page.getByText("Clicking").click()
+  await expect.element(page.getByText("output c3")).toBeVisible()
 })
 
 test("turning a filter on and off keeps the first row in view where it was", async () => {

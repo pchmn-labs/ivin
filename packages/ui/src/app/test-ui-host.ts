@@ -78,6 +78,7 @@ export const testUiHost: UiHost = {
     failure: { text: "The tool call could not be loaded. Try again.", retryable: true },
   }),
   useTask: () => undefined,
+  useAgentToolLabel: () => null,
   useTranscriptItems: () => [],
   useTaskOutput: () => "",
   useChanges: () => ({ listing: { kind: "loading" }, retry: () => {} }),

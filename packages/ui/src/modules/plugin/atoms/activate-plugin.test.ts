@@ -6,7 +6,12 @@ import { activatePlugin, type UiPluginEntry } from "./activate-plugin.ts"
 import { commandsAtom } from "../../command/atoms/commands.ts"
 import { runCommand } from "../../command/atoms/run-command.ts"
 import { defaultKeybindingsAtom } from "../../keybinding/atoms/keybindings.ts"
-import { contributionsAtom, editorExtensionsAtom, fileIconsAtom } from "./contributions.ts"
+import {
+  agentToolsAtom,
+  contributionsAtom,
+  editorExtensionsAtom,
+  fileIconsAtom,
+} from "./contributions.ts"
 import { composeFakeServer } from "../../../core/fake-server/core.ts"
 import { fakePluginSlice } from "../../../core/fake-server/plugin.ts"
 import { makeTestRegistry } from "../../../core/test-registry.ts"
@@ -173,4 +178,34 @@ test("a file icon function that throws is turned off, reported once, and the oth
   expect(draw()).toEqual([null, "fallback"])
   await vi.waitFor(() => expect(server.pluginFailures).toHaveLength(1))
   expect(server.pluginFailures[0]?.id).toBe("icons")
+})
+
+test("words for an agent tool the transcript could not draw are refused or turned off, and reported", async () => {
+  const { registry, server } = makeTestRegistry(composeFakeServer(fakePluginSlice()))
+  const words = {
+    icon: "globe",
+    label: () => "Read",
+    summary: { running: "reading", done: "read" },
+  }
+  activatePlugin(
+    registry,
+    {
+      manifest: { id: "tools" },
+      activate: defineUi((ctx) => {
+        const describe = ctx.agentTools.describe as (name: string, words: unknown) => void
+        describe("icon", { ...words, icon: "globe-2" })
+        describe("summary", { ...words, summary: { running: "reading" } })
+        describe("label", { ...words, label: () => ({ text: "Read" }) })
+        describe("good", words)
+      }),
+    },
+    () => undefined,
+  )
+  const labels = () =>
+    registry.get(agentToolsAtom).map(({ tool, words }) => [tool, words.label({}, true)])
+  expect(labels()).toEqual([
+    ["tools_label", null],
+    ["tools_good", "Read"],
+  ])
+  await vi.waitFor(() => expect(server.pluginFailures).toHaveLength(3))
 })
