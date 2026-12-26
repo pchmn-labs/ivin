@@ -355,15 +355,28 @@ const PHRASES: Record<ToolKind, (count: number) => string> = {
   other: (n) => (n === 1 ? "used a tool" : `used ${n} tools`),
 }
 
-// "Ran 4 commands", "read 1 file": one phrase per kind, in the order the kinds first appear.
-export const callPhrases = (
-  calls: ReadonlyArray<{ readonly kind: ToolKind }>,
+// "Ran 4 commands", "used the browser", "read 1 file": one phrase per kind or per plugin's summary, in the order they first appear.
+export const callPhrases = <Call extends { readonly kind: ToolKind }>(
+  calls: ReadonlyArray<Call>,
   live = false,
+  summaryOf: (call: Call) => { readonly running: string; readonly done: string } | null = () =>
+    null,
 ): string[] => {
-  const counts = new Map<ToolKind, number>()
-  for (const call of calls) counts.set(call.kind, (counts.get(call.kind) ?? 0) + 1)
-  return [...counts].map(([kind, count], index) => {
-    const phrase = (live ? LIVE_PHRASES : PHRASES)[kind](count)
+  const kinds = new Map<ToolKind, number>()
+  const phrases = new Map<string, () => string>()
+  for (const call of calls) {
+    const summary = summaryOf(call)
+    if (summary !== null) {
+      const phrase = live ? summary.running : summary.done
+      phrases.set(`summary:${phrase}`, () => phrase)
+      continue
+    }
+    const { kind } = call
+    kinds.set(kind, (kinds.get(kind) ?? 0) + 1)
+    phrases.set(kind, () => (live ? LIVE_PHRASES : PHRASES)[kind](kinds.get(kind)!))
+  }
+  return [...phrases.values()].map((phraseOf, index) => {
+    const phrase = phraseOf()
     return index === 0 ? phrase[0]!.toUpperCase() + phrase.slice(1) : phrase
   })
 }

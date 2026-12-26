@@ -1,4 +1,5 @@
 import type { Atom, AtomRegistry } from "effect/reactivity"
+import { agentToolName } from "@ivin/contracts/agent-tool"
 import type { ViewDeclaration } from "@ivin/contracts/plugin"
 import { decodeFetchResponse, encodeFetchRequest } from "@ivin/state/plugin-fetch-wire"
 import type { UiContext, UiPlugin } from "@ivin/plugin-api/ui"
@@ -12,6 +13,7 @@ import { addCommandHandler } from "../../command/atoms/run-command.ts"
 import { defaultKeybindingsAtom } from "../../keybinding/atoms/keybindings.ts"
 import { pluginFileUrl } from "../rules/plugin-file-url.ts"
 import {
+  agentToolsAtom,
   completionContributionsAtom,
   contributionsAtom,
   declaredSlotsAtom,
@@ -77,6 +79,7 @@ export const activatePlugin = (
     removeFrom(textReferencesAtom)
     removeFrom(transcriptActionsAtom)
     removeFrom(transcriptFiltersAtom)
+    removeFrom(agentToolsAtom)
     removeFrom(sessionActionsAtom)
     removeFrom(transcriptMarksAtom)
     removeFrom(messageMarksAtom)
@@ -212,6 +215,26 @@ export const activatePlugin = (
         registry.set(transcriptActionsAtom, [
           ...registry.get(transcriptActionsAtom),
           { pluginId, action },
+        ])
+      },
+    },
+    agentTools: {
+      describe: (name, words) => {
+        if (!active) return
+        let broken = false
+        const label = (...args: Parameters<typeof words.label>) => {
+          if (broken) return null
+          try {
+            return words.label(...args)
+          } catch (error) {
+            broken = true
+            reportFailure("agent tool label threw", error)
+            return null
+          }
+        }
+        registry.set(agentToolsAtom, [
+          ...registry.get(agentToolsAtom),
+          { pluginId, tool: agentToolName(`${pluginId}.${name}`), words: { ...words, label } },
         ])
       },
     },

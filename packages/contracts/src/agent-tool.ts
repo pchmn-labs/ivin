@@ -15,7 +15,8 @@ export const builtInAgentTools = [
 ] as const
 
 // MCP tool names allow letters, digits, `_` and `-`, up to 64 characters; a method id has a dot.
-const baseName = (method: string) => method.replaceAll(/[^A-Za-z0-9_-]/g, "_").slice(0, MAX_NAME)
+export const agentToolName = (method: string) =>
+  method.replaceAll(/[^A-Za-z0-9_-]/g, "_").slice(0, MAX_NAME)
 
 // The agent tools by the MCP name `ivin mcp` gives them; a name two methods share gets a number, in method order.
 export const agentToolNames = (methods: ReadonlyArray<PluginMethod>) => {
@@ -25,7 +26,7 @@ export const agentToolNames = (methods: ReadonlyArray<PluginMethod>) => {
     .filter(({ agentTool }) => agentTool)
     .toSorted((a, b) => (a.method < b.method ? -1 : a.method > b.method ? 1 : 0))
   for (const tool of tools) {
-    const base = baseName(tool.method)
+    const base = agentToolName(tool.method)
     let name = base
     for (let n = 2; taken(name); n += 1) name = `${base.slice(0, MAX_NAME - `_${n}`.length)}_${n}`
     byName.set(name, tool)

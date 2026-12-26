@@ -12,6 +12,7 @@ import {
   TaskRun,
   Text,
   defineUi,
+  useAgentToolLabel,
   useOpenView,
   useReadToolCall,
   useTask,
@@ -41,6 +42,7 @@ function ToolHeader({
   change?: FileChange | null
 }) {
   const path = filePathArgument(item.name, item.input)
+  const described = useAgentToolLabel(item)
   const readToolCall = useReadToolCall()
   const readRef = useRef(readToolCall)
   readRef.current = readToolCall
@@ -60,25 +62,31 @@ function ToolHeader({
   )
   return (
     <Stack as="span" direction="row" gap={2} align="center" grow>
-      <Icon name={toolIcon(item.kind)} size={12} />
-      <Text tone="faint">{item.name}</Text>
+      <Icon name={described?.icon ?? toolIcon(item.kind)} size={12} />
+      {described === null && <Text tone="faint">{item.name}</Text>}
       <Stack as="span" grow>
-        <Text size="sm" tone="faint" mono truncate>
-          {path === null ? (
-            (main ?? "")
-          ) : change === null ? (
-            <FilePath sessionId={sessionId} path={path} />
-          ) : (
-            <ChangeChip
-              sessionId={sessionId}
-              path={path}
-              added={change.added}
-              removed={change.removed}
-              hunks={hunks ?? []}
-              created={change.created}
-            />
-          )}
-        </Text>
+        {described !== null ? (
+          <Text tone="faint" truncate>
+            {described.label}
+          </Text>
+        ) : (
+          <Text size="sm" tone="faint" mono truncate>
+            {path === null ? (
+              (main ?? "")
+            ) : change === null ? (
+              <FilePath sessionId={sessionId} path={path} />
+            ) : (
+              <ChangeChip
+                sessionId={sessionId}
+                path={path}
+                added={change.added}
+                removed={change.removed}
+                hunks={hunks ?? []}
+                created={change.created}
+              />
+            )}
+          </Text>
+        )}
       </Stack>
       {action}
       {item.status === "error" && (

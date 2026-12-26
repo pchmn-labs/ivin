@@ -7,7 +7,8 @@ import { Icon, type IconName } from "@ivin/kit"
 import { Disclosure } from "../../../core/components/disclosure/disclosure.tsx"
 import { Text } from "../../../core/components/text/text.tsx"
 import { SessionMarkdown } from "../../file/ui/session-markdown.tsx"
-import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
+import { shownAgentToolsAtom, transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
+import { agentToolSummary } from "../rules/agent-tool-call.ts"
 import { filterDecision } from "../rules/filter-rows.ts"
 import { EarlierStepsLine, Failed } from "./earlier-steps-line.tsx"
 import { FoldedRow } from "./folded-row.tsx"
@@ -176,6 +177,7 @@ export const StepView = memo(function StepView({
 }) {
   const open = useAtomValue(foldOf(sessionId)(foldKey)) ?? openByDefault
   const filters = useAtomValue(transcriptFilterListAtom)
+  const agentTools = useAtomValue(shownAgentToolsAtom)
   const setFold = useAtomSet(setFoldAtom)
   const onToggle = () => setFold({ sessionId, key: foldKey, open: !open })
   const shown = useMemo(
@@ -251,7 +253,9 @@ export const StepView = memo(function StepView({
           </span>
           <span className="iv-turn__phrases">
             <span className={current ? "iv-shimmer" : undefined}>
-              {callPhrases(step.calls, current).join(" · ")}
+              {callPhrases(step.calls, current, (call) => agentToolSummary(call, agentTools)).join(
+                " · ",
+              )}
             </span>
             <Failed count={step.failed} />
           </span>

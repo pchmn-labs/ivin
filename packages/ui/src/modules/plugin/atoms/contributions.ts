@@ -12,6 +12,7 @@ import type {
   TranscriptMarks,
   TranscriptRowFilter,
 } from "@ivin/plugin-api/ui"
+import type { AgentToolContribution } from "../../transcript/rules/agent-tool-call.ts"
 import { shownInSelectedProject } from "./plugins-only-in.ts"
 
 export interface Contribution {
@@ -98,6 +99,10 @@ export const transcriptFiltersAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly filter: TranscriptRowFilter }>
 >([]).pipe(Atom.keepAlive)
 
+export const agentToolsAtom = Atom.make<ReadonlyArray<AgentToolContribution>>([]).pipe(
+  Atom.keepAlive,
+)
+
 export const messageMarksAtom = Atom.make<
   ReadonlyArray<{ readonly pluginId: string; readonly marks: MessageMarks }>
 >([]).pipe(Atom.keepAlive)
@@ -125,5 +130,6 @@ export const shownTranscriptFiltersAtom = shownInSelectedProject(transcriptFilte
 export const transcriptFilterListAtom = Atom.readable((get): ReadonlyArray<TranscriptRowFilter> =>
   get(shownTranscriptFiltersAtom).map((entry) => entry.filter),
 ).pipe(Atom.keepAlive)
+export const shownAgentToolsAtom = shownInSelectedProject(agentToolsAtom)
 export const shownMessageMarksAtom = shownInSelectedProject(messageMarksAtom)
 export const shownHighlightsAtom = shownInSelectedProject(highlightsAtom)

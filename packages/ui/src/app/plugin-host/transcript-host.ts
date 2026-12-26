@@ -6,6 +6,8 @@ import type { UiHost } from "@ivin/plugin-api/ui"
 import { removeAnnotationAtom } from "../../modules/annotation/atoms/remove-annotation.ts"
 import { removeAnnotationFailure } from "../../modules/annotation/rules/failure-message.ts"
 import { sessionAnnotationsOf } from "../../modules/annotation/atoms/list-annotations.ts"
+import { shownAgentToolsAtom } from "../../modules/plugin/atoms/contributions.ts"
+import { agentToolLabel } from "../../modules/transcript/rules/agent-tool-call.ts"
 import { transcriptItemsOf } from "../../modules/transcript/atoms/get-items-by-id.ts"
 import { useJumpToItem } from "../../modules/transcript/hooks/use-jump-to-item.ts"
 import { taskOf } from "../../modules/transcript/atoms/background-tasks.ts"
@@ -53,6 +55,11 @@ const useReadToolCall: UiHost["useReadToolCall"] = () => {
 
 const useTask: UiHost["useTask"] = (sessionId, taskId) => useAtomValue(taskOf(sessionId)(taskId))
 
+const useAgentToolLabel: UiHost["useAgentToolLabel"] = (item) => {
+  const tools = useAtomValue(shownAgentToolsAtom)
+  return useMemo(() => agentToolLabel(item, tools), [item, tools])
+}
+
 const useTranscriptItems: UiHost["useTranscriptItems"] = (sessionId, itemIds) =>
   useAtomValue(transcriptItemsOf(sessionId, itemIds))
 
@@ -62,6 +69,7 @@ export const transcriptHost = {
   useJumpToItem: useHostJumpToItem,
   useReadToolCall,
   useTask,
+  useAgentToolLabel,
   useTranscriptItems,
   useTaskOutput,
 } satisfies Partial<UiHost>

@@ -575,6 +575,28 @@ const demoAntigravityUsageTurn: readonly HarnessOutput[] = [
   { type: "status", status: "idle", raw: null },
 ]
 
+const scriptedAddress = { url: "https://github.com/acme/checkout-kit/issues/49" }
+
+// Calls ivin's browser tools under the names of Claude Code, OpenCode and Antigravity.
+const demoBrowserTurn: readonly HarnessOutput[] = [
+  { type: "status", status: "running", raw: null },
+  { type: "assistant_text", text: "I'll read the issue first.", raw: null },
+  ...call("demo-page-1", "mcp__ivin__browser_new_page", scriptedAddress, "{}"),
+  ...call("demo-page-2", "ivin_browser_snapshot", {}, "{}"),
+  ...call("demo-page-3", "mcp__ivin__browser_click", { ref: "e12" }, "No element e12.", true),
+  ...call(
+    "demo-page-4",
+    "call_mcp_tool",
+    { ServerName: "ivin", ToolName: "browser_screenshot", Arguments: {} },
+    "[Image]",
+  ),
+  ...call("demo-page-5", "Read", { file_path: "src/orders/list.tsx" }, "export {}"),
+  ...call("demo-page-6", "mcp__tracker__list_tickets", { state: "open" }, "[]"),
+  { type: "assistant_text", text: "Issue #49 reports a crash on an empty page.", raw: null },
+  { type: "usage", ...demoUsage, raw: null },
+  { type: "status", status: "idle", raw: null },
+]
+
 export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTurn,
   demoWorkTurn,
@@ -589,6 +611,7 @@ export const demoShotScript: readonly (readonly ScriptedElement[])[] = [
   demoTodoRunningTurn,
   demoTodoLeftTurn,
   demoAntigravityUsageTurn,
+  demoBrowserTurn,
 ]
 
 // The shot scenarios start each turn in a fresh session, by the message that asks for it.
@@ -605,6 +628,7 @@ const demoShotTurns: ReadonlyArray<readonly [RegExp, readonly ScriptedElement[]]
   [/^Think with titles/, demoThoughtHeadingsTurn],
   [/^Work through the to-dos/, demoTodoRunningTurn],
   [/^Leave two to-dos/, demoTodoLeftTurn],
+  [/^Read the issue in the browser/, demoBrowserTurn],
   [/^\/usage\s*$/, demoAntigravityUsageTurn],
 ]
 
