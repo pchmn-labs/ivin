@@ -9,10 +9,7 @@ export function useWebPageAgent(key: string): WebPageAgent | null {
   const action = state?.agent ?? null
   const agentTurn = state?.agentTurn ?? null
   const session = useAtomValue(openSessionOf(agentTurn?.sessionId ?? ""))
-  const inTurn =
-    session !== undefined &&
-    session.turn === agentTurn?.turn &&
-    (session.status === "working" || session.status === "waiting")
+  const inTurn = session?.turnRunning === true && session.turn === agentTurn?.turn
   const shown = action !== null || inTurn
   return useMemo(() => (shown ? { action } : null), [shown, action])
 }

@@ -321,6 +321,8 @@ export const Session = Schema.Struct({
   lastImageNumber: Schema.Int,
   // The turns the agent has started, 0 before the first; a Stop names the one it saw.
   turn: Schema.Int,
+  // False once that turn has ended, even while a background task's request makes the session `waiting`.
+  turnRunning: Schema.Boolean,
 })
 export type Session = typeof Session.Type
 

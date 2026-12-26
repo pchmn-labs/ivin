@@ -471,6 +471,8 @@ export interface Session {
   readonly lastImageNumber: number
   // The turns the agent has started, 0 before the first.
   readonly turn: number
+  // False once that turn has ended, even while a background task's request makes the session `waiting`.
+  readonly turnRunning: boolean
 }
 
 // Null until the session has any usage.

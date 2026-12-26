@@ -33,6 +33,7 @@ export const makeTestSession = (
   archivedAt: null,
   lastImageNumber: 0,
   turn: 0,
+  turnRunning: false,
   waitingFor: null,
   ...session,
 })

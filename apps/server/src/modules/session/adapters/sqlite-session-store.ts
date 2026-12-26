@@ -87,7 +87,7 @@ const firstMessageFailureOf = (row: SessionRow, report: Report) => {
   return parsed === undefined ? null : (decodeFirstMessageFailure(parsed, row.id, report) ?? null)
 }
 
-const toSession = (row: SessionRow, report: Report): Session => ({
+const toSession = (row: SessionRow, turnRunning: boolean, report: Report): Session => ({
   id: row.id,
   parentSessionId: row.parent_session_id,
   projectPath: row.project_path,
@@ -118,6 +118,7 @@ const toSession = (row: SessionRow, report: Report): Session => ({
   archivedAt: row.archived_at === null ? null : DateTime.makeUnsafe(row.archived_at),
   lastImageNumber: row.last_image_number,
   turn: row.turn,
+  turnRunning,
 })
 
 const columns = `id, parent_session_id, project_path, working_folder, in_worktree, working_folder_deleted, branch, title, harness, provider_session_id, model,
@@ -139,6 +140,8 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
   Effect.gen(function* () {
     const db = yield* Database
     const decoding = makeRowDecoding()
+    // The sessions whose turn runs, not stored: no turn survives the server.
+    const runningTurns = new Set<string>()
     const pendingOf = (id: string, report: Report): readonly PendingMessage[] => {
       const row = db.prepare("SELECT pending_messages FROM sessions WHERE id = ?").get(id) as
         | { pending_messages: string }
@@ -175,7 +178,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
           const row = db.prepare(`SELECT ${columns} FROM sessions WHERE id = ?`).get(id) as
             | SessionRow
             | undefined
-          return row ? toSession(row, report) : null
+          return row ? toSession(row, runningTurns.has(id), report) : null
         }),
       listByProject: (projectPath) =>
         decoding((report) =>
@@ -186,7 +189,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
                  ORDER BY last_activity_at DESC, created_at DESC`,
               )
               .all(projectPath) as unknown as SessionRow[]
-          ).map((row) => toSession(row, report)),
+          ).map((row) => toSession(row, runningTurns.has(row.id), report)),
         ),
       listAll: decoding((report) =>
         (
@@ -195,7 +198,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
               `SELECT ${columns} FROM sessions ORDER BY last_activity_at DESC, created_at DESC`,
             )
             .all() as unknown as SessionRow[]
-        ).map((row) => toSession(row, report)),
+        ).map((row) => toSession(row, runningTurns.has(row.id), report)),
       ),
       rename: (id, title, by) =>
         Effect.sync(
@@ -249,6 +252,7 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         }),
       setTurn: (id, turn) =>
         Effect.sync(() => {
+          runningTurns.add(id)
           db.prepare("UPDATE sessions SET turn = ? WHERE id = ?").run(turn, id)
         }),
       setRunOptions: (id, { model, effort, permissionMode }) =>
@@ -374,6 +378,8 @@ export const layerSqliteSessionStore = Layer.effect(SessionStore)(
         ),
       setStatus: (id, status, at, waitingFor = null) =>
         Effect.sync(() => {
+          if (status === "idle" || status === "in_background" || status === "failed")
+            runningTurns.delete(id)
           const waiting = status === "waiting" ? waitingFor : null
           // A worktree being prepared runs no turn, so its end leaves the session as seen as it was.
           db.prepare(

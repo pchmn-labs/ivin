@@ -100,6 +100,40 @@ test("a turn that ends while a task runs leaves the session in background, listi
   ])
 })
 
+test("a background task's approval makes the session waiting, and its ended turn stays ended", async () => {
+  const ends = gate()
+  const later = gate()
+  const asks: HarnessOutput = {
+    type: "approval_request",
+    requestId: "r1",
+    toolCallId: null,
+    name: "Bash",
+    input: "ls",
+    raw: null,
+  }
+  const seen = await withServer(
+    newDatabase(),
+    [[running, started(), scriptedLater(ends, [idle]), scriptedLater(later, [asks])]],
+    {},
+    (client) =>
+      Effect.gen(function* () {
+        const { id } = yield* client["session.create"]({ projectPath: "/p" })
+        yield* send(client, id)
+        const inTurn = yield* untilSession(client, id, (s) => s.turnRunning)
+        yield* Deferred.succeed(ends, undefined)
+        const background = yield* untilSession(client, id, (s) => s.status === "in_background")
+        yield* Deferred.succeed(later, undefined)
+        const waiting = yield* untilSession(client, id, (s) => s.status === "waiting")
+        return [inTurn, background, waiting].map((s) => [s.turn, s.turnRunning])
+      }),
+  )
+  expect(seen).toEqual([
+    [1, true],
+    [1, false],
+    [1, false],
+  ])
+})
+
 test("the turn the agent starts after a task ends makes the session working again, then idle", async () => {
   const db = newDatabase()
   const first = gate()

@@ -60,7 +60,7 @@ export const driveOptionsFor = async (state: BrowserState, sessionId: string) =>
   const session = await state.ctx.sessions.get(sessionId)
   return {
     allowedHosts: allowedHostsFor(state, sessionId),
-    ...(session !== undefined && { agentTurn: { sessionId, turn: session.turn } }),
+    ...(session?.turnRunning && { agentTurn: { sessionId, turn: session.turn } }),
   }
 }
 
