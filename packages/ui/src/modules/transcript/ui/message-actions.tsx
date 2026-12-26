@@ -152,6 +152,7 @@ function MessageActionsRow({
       role="toolbar"
       aria-label="Message actions"
       data-role={item.role}
+      data-from-session={(item.sender?._tag === "session" && !item.opensChild) || undefined}
       data-testid="message-actions"
       data-text-skip=""
       onKeyDown={onKeyDown}

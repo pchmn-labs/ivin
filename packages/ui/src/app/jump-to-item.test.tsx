@@ -24,6 +24,12 @@ function KeptTranscript() {
   return null
 }
 
+const CUT = "The last paragraph of the report."
+const REPORT = [...Array.from({ length: 12 }, (_, i) => `Paragraph ${i} of the report.`), CUT]
+const CUT_PART = { start: 0, end: CUT.length, text: CUT }
+const LONG = Array.from({ length: 60 }, (_, i) => `Sentence ${i} of the report.`).join(" ")
+const PARTLY_CUT = { start: 0, end: LONG.length, text: LONG }
+
 function JumpPlugin() {
   const jump = useJumpToItem()
   const [failure, setFailure] = useState<string>()
@@ -37,6 +43,8 @@ function JumpPlugin() {
       {button("m73")}
       {button("m4")}
       {button("nowhere")}
+      <button onClick={() => void jump("s1", "report", { light: CUT_PART })}>cut part</button>
+      <button onClick={() => void jump("s1", "long", { light: PARTLY_CUT })}>partly cut</button>
       {failure && <p>{failure}</p>}
     </>
   )
@@ -103,6 +111,45 @@ test("a jump asked while the transcript is not on screen shows the item once it 
   await screen.rerender(app(server))
 
   await expect.poll(rowAtTop).toContain("answer 5")
+})
+
+// Each test its own id: a message unfolded once stays so.
+const openedOnReport = async (id: string, text: string) => {
+  const server = makeFakeServer()
+  server.seedItems("s1", [
+    {
+      id,
+      sessionId: "s1",
+      position: 0,
+      at: 0,
+      type: "message",
+      role: "user",
+      text,
+      images: [],
+      steer: false,
+      sender: { _tag: "session", sessionId: "s2", title: "Orders" },
+    },
+    ...turns.slice(1),
+  ])
+  await render(app(server))
+  await expect.element(inTranscript("answer 119")).toBeVisible()
+}
+
+test("a jump to the cut part of another session's message unfolds it", async () => {
+  await openedOnReport("report", REPORT.join("\n\n"))
+
+  await page.getByRole("button", { name: "cut part" }).click()
+
+  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
+  await expect.element(inTranscript(CUT)).toBeInViewport()
+})
+
+test("a jump to a part that starts in the lines shown and ends in the cut ones unfolds the message", async () => {
+  await openedOnReport("long", LONG)
+
+  await page.getByRole("button", { name: "partly cut" }).click()
+
+  await expect.element(page.getByRole("button", { name: "Show less" })).toBeInTheDocument()
 })
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))

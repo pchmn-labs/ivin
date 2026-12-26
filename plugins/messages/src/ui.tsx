@@ -21,6 +21,7 @@ import type {
 } from "@ivin/plugin-api/ui"
 
 import { SenderLine } from "./ui/sender-line.tsx"
+import { SessionMessage } from "./ui/session-message.tsx"
 
 const PastedTextView = lazy(() =>
   import("./ui/pasted-text-view.tsx").then((m) => ({ default: m.PastedTextView })),
@@ -183,6 +184,8 @@ function Message({ item, sessionId }: SlotProps["transcript.message"]) {
     )
   }
   if (item.type === "drawing") return <DrawingView drawing={item.drawing} />
+  if (item.sender?._tag === "session" && !item.opensChild)
+    return <SessionMessage item={item} sender={item.sender} sessionId={sessionId} />
   if (item.role === "user") {
     const bubble = (
       <Block tone="bubble">

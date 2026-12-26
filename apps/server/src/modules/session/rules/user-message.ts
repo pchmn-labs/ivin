@@ -34,6 +34,7 @@ export const userMessageEvent = (
   images: unsent(message).images,
   // Left out of turn-starting messages, so they are stored as before steers existed.
   steer: steer || undefined,
+  opensChild: ("opensChild" in message && message.opensChild) || undefined,
   ...sentByOf(message),
   raw: null,
 })
@@ -43,6 +44,10 @@ const named = (sessionId: string, title: string) => `the ivin session "${title}"
 // The plan mode is named because an agent in it may not call a tool it takes for a change.
 const TELL_PARENT =
   "When your work is done, or when you are blocked, tell it with the send_to_session tool, with what it needs to know: nothing else comes back to it. Do so in a read-only or plan mode too, since the message changes no file."
+
+// The message starts a turn whose answer pushes the agent's last one, and its questions, out of the user's sight.
+const ASK_AGAIN =
+  "If the user has not answered a question you asked them, ask it again: with your tool for asking the user when you have one, else at the end of your answer."
 
 // The agent reads which session wrote to it, and how to answer; the transcript keeps the text alone.
 export const agentTextOf = (message: UserMessage | PendingMessage) => {
@@ -57,5 +62,5 @@ export const agentTextOf = (message: UserMessage | PendingMessage) => {
   const from = named(sender.sessionId, sender.title)
   return "opensChild" in message && message.opensChild === true
     ? `[You are a child session of ${from}, which sent this message. ${TELL_PARENT}]\n\n${text}`
-    : `[Message from ${from}. Answer it, if at all, with the send_to_session tool.]\n\n${text}`
+    : `[Message from ${from}. Answer it, if at all, with the send_to_session tool. ${ASK_AGAIN}]\n\n${text}`
 }
