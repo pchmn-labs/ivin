@@ -1,4 +1,5 @@
 import { RegistryProvider, useAtomMount } from "@effect/atom-react"
+import type { TranscriptItem } from "@ivin/contracts/transcript"
 import { useJumpToItem } from "@ivin/plugin-api/ui"
 import { useState } from "react"
 import { expect, test } from "vitest"
@@ -24,12 +25,6 @@ function KeptTranscript() {
   return null
 }
 
-const CUT = "The last paragraph of the report."
-const REPORT = [...Array.from({ length: 12 }, (_, i) => `Paragraph ${i} of the report.`), CUT]
-const CUT_PART = { start: 0, end: CUT.length, text: CUT }
-const LONG = Array.from({ length: 60 }, (_, i) => `Sentence ${i} of the report.`).join(" ")
-const PARTLY_CUT = { start: 0, end: LONG.length, text: LONG }
-
 function JumpPlugin() {
   const jump = useJumpToItem()
   const [failure, setFailure] = useState<string>()
@@ -43,8 +38,8 @@ function JumpPlugin() {
       {button("m73")}
       {button("m4")}
       {button("nowhere")}
-      <button onClick={() => void jump("s1", "report", { light: CUT_PART })}>cut part</button>
-      <button onClick={() => void jump("s1", "long", { light: PARTLY_CUT })}>partly cut</button>
+      <button onClick={() => void jump("s1", "report", { light: "message" })}>report</button>
+      <button onClick={() => void jump("s1", "m71", { light: "message" })}>m71</button>
       {failure && <p>{failure}</p>}
     </>
   )
@@ -113,43 +108,90 @@ test("a jump asked while the transcript is not on screen shows the item once it 
   await expect.poll(rowAtTop).toContain("answer 5")
 })
 
-// Each test its own id: a message unfolded once stays so.
-const openedOnReport = async (id: string, text: string) => {
+test("a jump to another session's message unfolds its exchange and shows the message", async () => {
   const server = makeFakeServer()
-  server.seedItems("s1", [
-    {
-      id,
-      sessionId: "s1",
-      position: 0,
-      at: 0,
-      type: "message",
-      role: "user",
-      text,
-      images: [],
-      steer: false,
-      sender: { _tag: "session", sessionId: "s2", title: "Orders" },
-    },
-    ...turns.slice(1),
-  ])
+  const report: TranscriptItem = {
+    ...userMessage(0),
+    id: "report",
+    type: "message",
+    role: "user",
+    text: "The export is done.",
+    images: [],
+    steer: false,
+    sender: { _tag: "session", sessionId: "s2", title: "Orders" },
+  }
+  server.seedItems("s1", [report, ...turns.slice(1)])
   await render(app(server))
   await expect.element(inTranscript("answer 119")).toBeVisible()
-}
 
-test("a jump to the cut part of another session's message unfolds it", async () => {
-  await openedOnReport("report", REPORT.join("\n\n"))
+  await page.getByRole("button", { name: "report" }).click()
 
-  await page.getByRole("button", { name: "cut part" }).click()
-
-  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
-  await expect.element(inTranscript(CUT)).toBeInViewport()
+  await expect.element(inTranscript("The export is done.")).toBeInViewport()
 })
 
-test("a jump to a part that starts in the lines shown and ends in the cut ones unfolds the message", async () => {
-  await openedOnReport("long", LONG)
+const sessionMessage = (index: number): TranscriptItem => ({
+  ...userMessage(index),
+  type: "message",
+  role: "user",
+  text: `report ${index}`,
+  images: [],
+  steer: false,
+  sender: { _tag: "session", sessionId: "s2", title: "Orders" },
+})
 
-  await page.getByRole("button", { name: "partly cut" }).click()
+// Every turn is one another session opened, so they are one exchange and one work row.
+const exchanged = turns.map((item, index) => (index % 3 === 0 ? sessionMessage(index) : item))
 
-  await expect.element(page.getByRole("button", { name: "Show less" })).toBeInTheDocument()
+test("a jump to an answer folded with the work of a later turn unfolds that work", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", exchanged)
+  await render(app(server))
+  await expect.element(inTranscript("answer 119")).toBeVisible()
+  expect(inTranscript("answer 71").query()).toBeNull()
+
+  await page.getByRole("button", { name: "m71" }).click()
+
+  await expect.element(inTranscript("answer 71")).toBeInViewport()
+})
+
+// Its answer is taller than the view, so the older pages load only once the user scrolls up.
+const openedAtTallAnswer = async () => {
+  const server = makeFakeServer()
+  const lines = Array.from({ length: 80 }, (_, line) => `line ${line}`)
+  server.seedItems("s1", [...exchanged, message(120, lines.join("\n\n"))])
+  await render(app(server))
+  await expect.element(inTranscript("line 79")).toBeVisible()
+  await settledScrollTop()
+  expect(server.callsOf("transcript.getItems")).toBe(0)
+  return server
+}
+
+const wheelToTop = () => {
+  scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }))
+  scroller().scrollTop = 0
+}
+
+test("the older pages of an exchange leave the transcript where the user scrolled", async () => {
+  const server = await openedAtTallAnswer()
+
+  wheelToTop()
+
+  await expect.poll(() => server.callsOf("transcript.getItems")).toBeGreaterThan(0)
+  await settledScrollTop()
+  expect(scroller().scrollTop).toBeLessThan(500)
+})
+
+test("the older pages of an unfolded exchange leave it unfolded", async () => {
+  await openedAtTallAnswer()
+
+  // Clicked in place: a click by the browser would scroll to the line first and load the pages.
+  const line = page.getByRole("button", { name: /^Message from Orders/ }).element()
+  if (line instanceof HTMLElement) line.click()
+  await expect.element(inTranscript("report 117")).toBeInTheDocument()
+  expect(inTranscript("report 69").query()).toBeNull()
+  wheelToTop()
+
+  await expect.element(inTranscript("report 69")).toBeInTheDocument()
 })
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))

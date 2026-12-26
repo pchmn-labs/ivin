@@ -1,12 +1,11 @@
 import { expect, test } from "vitest"
 import { page } from "vitest/browser"
-import { cleanup, render } from "vitest-browser-react"
+import { render } from "vitest-browser-react"
 import { activatePlugin, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { SlotProps } from "@ivin/plugin-api/ui"
 import { activate } from "./ui.tsx"
-// Folding is done in CSS, which the test host does not load.
-import "./style.css"
+import { SessionConversationView } from "./ui/session-conversation-view.tsx"
 
 const mount = async (
   item: SlotProps["transcript.message"]["item"],
@@ -53,61 +52,103 @@ test("a user message shows its images as thumbnails, and each marker in its text
   expect(document.body.textContent).not.toContain("[Image #2]")
 })
 
-test("a message another session sent names that session by its current title, which opens it", async () => {
-  const opened: string[] = []
-  await mount(
-    {
-      ...base,
-      type: "message",
-      role: "user",
-      text: "the tab bar is done",
-      images: [],
-      sender: { _tag: "session", sessionId: "s2", title: "Tab bar" },
-    },
-    {
-      useSessions: () => [{ id: "s2", title: "Refactor the tab bar" }] as never,
-      useOpenTab: () => (sessionId: string) => void opened.push(sessionId),
-    },
+const exchanged = (overrides: Partial<SlotProps["transcript.sessionExchange"]> = {}) => ({
+  sessionId: "s1",
+  peer: { sessionId: "s2", title: "Tab bar" },
+  messages: [
+    { id: "m1", at: 0, direction: "sent" as const, text: "Is it done?", line: "Is it done?" },
+    { id: "m2", at: 1, direction: "received" as const, text: "**Yes**, it is", line: "Yes, it is" },
+  ],
+  continues: false,
+  litId: null,
+  open: false,
+  onOpenChange: () => {},
+  ...overrides,
+})
+
+const mountExchange = async (
+  props: SlotProps["transcript.sessionExchange"],
+  overrides: Partial<typeof testUiHost> = {},
+) => {
+  const Exchange = activatePlugin(activate, "messages")("transcript.sessionExchange")
+  await render(
+    <UiHostProvider host={{ ...testUiHost, ...overrides }}>
+      <Exchange {...props} />
+    </UiHostProvider>,
   )
-  await page.getByRole("button", { name: "Refactor the tab bar" }).click()
-  expect(opened).toEqual(["s2"])
-})
+}
 
-test("a long message from another session unfolds, and stays unfolded when it is drawn again", async () => {
-  const item = {
-    ...base,
-    id: "long",
-    type: "message" as const,
-    role: "user" as const,
-    text: Array.from({ length: 12 }, (_, i) => `Paragraph ${i} of what the session did.`).join(
-      "\n\n",
-    ),
-    images: [],
-    sender: { _tag: "session" as const, sessionId: "s2", title: "Tab bar" },
-  }
-  await mount(item)
-  await page.getByRole("button", { name: "Show more" }).click()
-  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
-  await cleanup()
-  await mount(item)
-  await expect.element(page.getByRole("button", { name: "Show less" })).toBeVisible()
-})
-
-test("a file block another session passed on shows as the file's marker, and its tile once unfolded", async () => {
-  await mount({
-    ...base,
-    id: "file",
-    type: "message",
-    role: "user",
-    text: 'See <attached-file bytes="12">/tmp/a/report.pdf</attached-file> first',
-    images: [],
-    sender: { _tag: "session", sessionId: "s2", title: "Tab bar" },
+test("an exchange names the other session by its current title, and Details opens the conversation without unfolding it", async () => {
+  const opened: unknown[] = []
+  const toggled: boolean[] = []
+  await mountExchange(exchanged({ onOpenChange: (open) => void toggled.push(open) }), {
+    useSessions: () => [{ id: "s2", title: "Refactor the tab bar" }] as never,
+    useOpenView: () => async (_sessionId, view, params) => void opened.push({ view, params }),
   })
-  const file = page.getByRole("button", { name: "Open report.pdf" })
-  await expect.element(file).toBeVisible()
+
+  await page.getByRole("button", { name: "Details" }).click()
+  expect(opened).toEqual([{ view: "messages/session-conversation", params: { peerId: "s2" } }])
+  expect(toggled).toEqual([])
+
+  await page.getByRole("button", { name: /Refactor the tab bar/ }).click()
+  expect(toggled).toEqual([true])
+})
+
+test("a conversation that could not open says so under the exchange", async () => {
+  await mountExchange(exchanged({ open: true }), {
+    useOpenView: () => async () => ({ text: "This session no longer exists.", retryable: false }),
+  })
+  await page.getByRole("button", { name: "Yes, it is" }).click()
+  await expect.element(page.getByText("This session no longer exists.")).toBeVisible()
+})
+
+const mountConversation = (overrides: Partial<typeof testUiHost>) =>
+  render(
+    <UiHostProvider host={{ ...testUiHost, ...overrides }}>
+      <SessionConversationView
+        sessionId="s1"
+        params={{ peerId: "s2" }}
+        placement="subView"
+        close={() => {}}
+      />
+    </UiHostProvider>,
+  )
+
+test("the conversation shows whole messages, a passed-on file as its tile, and a time brings the transcript to its message", async () => {
+  const jumps: unknown[] = []
+  const text = 'See <attached-file bytes="12">/tmp/a/report.pdf</attached-file> first'
+  await mountConversation({
+    useSessionConversation: () => ({
+      messages: [
+        ...exchanged().messages,
+        { id: "m3", at: 2, direction: "received", text, line: "See report.pdf first" },
+      ],
+      failure: null,
+      retry: () => {},
+    }),
+    useJumpToItem: () => async (sessionId, id) => void jumps.push([sessionId, id]),
+  })
+  await expect.element(page.getByText("Yes", { exact: true })).toBeVisible()
   expect(document.body.textContent).not.toContain("<attached-file")
-  await page.getByRole("button", { name: "Show more" }).click()
-  await expect.poll(() => file.elements()).toHaveLength(2)
+
+  await page
+    .getByRole("button", { name: /^\d+:\d+/ })
+    .nth(1)
+    .click()
+  expect(jumps).toEqual([["s1", "m2"]])
+})
+
+test("a conversation that fails to load offers to try again", async () => {
+  let retries = 0
+  await mountConversation({
+    useSessionConversation: () => ({
+      messages: undefined,
+      failure: { text: "The conversation could not be loaded. Try again.", retryable: true },
+      retry: () => void retries++,
+    }),
+  })
+  await page.getByRole("button", { name: "Retry" }).click()
+  expect(retries).toBe(1)
 })
 
 const worktree = {

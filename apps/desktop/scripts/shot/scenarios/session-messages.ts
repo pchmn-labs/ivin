@@ -54,13 +54,15 @@ const run = async (shot: Shot) => {
   await window.keyboard.press("Enter")
   await sent
   await sidebar.getByText("Fix the empty order page").first().click()
+  const head = window.getByRole("button", { name: "Message from Start the dev server" })
   // The agent's questions take most of the window, so the message is scrolled up by them.
-  await window
-    .getByTestId("message-sender")
-    .evaluate((head) => head.scrollIntoView({ block: "center" }))
-  await shoot("excerpt")
-  await window.getByRole("button", { name: "Show more" }).click()
+  await head.evaluate((element) => element.scrollIntoView({ block: "center" }))
+  await shoot("exchange")
+  await head.click()
   await shoot("unfolded")
+  await window.getByRole("button", { name: "Details" }).click()
+  await window.getByText("The page was checked with no orders and with one.").waitFor()
+  await shoot("details")
 }
 
 export const sessionMessages: Scenario = { name: "session-messages", run }

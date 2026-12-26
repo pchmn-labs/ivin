@@ -23,11 +23,6 @@
   margin-top: var(--iv-space-2);
 }
 
-/* Another session's message sits on the left, off the user's side. */
-.iv-message-actions[data-from-session] {
-  justify-content: flex-start;
-}
-
 .iv-transcript__item:hover > .iv-message-actions,
 .iv-transcript__item:focus-within > .iv-message-actions,
 .iv-message-actions:focus-within,
@@ -69,12 +64,6 @@
   .iv-message-actions[data-role="user"] {
     right: var(--iv-space-3);
     bottom: 0;
-  }
-
-  .iv-message-actions[data-from-session] {
-    right: auto;
-    /* Past the frame's "Show more", which it would cover. */
-    left: calc(2 * var(--iv-space-10) + var(--iv-space-6));
   }
 
   /* Hangs from the fill, its square corner joining the line in the margin. */

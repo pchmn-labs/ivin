@@ -1,4 +1,6 @@
 import type { Todo, ToolKind, TranscriptItem } from "@ivin/contracts/transcript"
+import { sessionMessageOf } from "@ivin/contracts/session-message"
+import { concernsTheUser, exchangesOf, type SessionExchange } from "./session-exchanges.ts"
 import { isTodoCall, todoOutline, type TodoOutline, type TodoVersion } from "./todo-outline.ts"
 
 type MessageItem = Extract<TranscriptItem, { type: "message" }>
@@ -8,6 +10,7 @@ type ThinkingItem = Extract<TranscriptItem, { type: "thinking" }>
 
 export type TranscriptRow =
   | { readonly type: "item"; readonly id: string; readonly opensTurn?: true }
+  | (SessionExchange & { readonly type: "exchange"; readonly opensTurn?: true })
   | {
       readonly type: "work"
       readonly id: string
@@ -20,6 +23,8 @@ export type TranscriptRow =
       readonly lastAnswerMessageId?: string
       // The main agent's to-do list is as this turn left it.
       readonly holdsTodos?: true
+      // The messages this turn exchanged with other sessions, when none of theirs opened a turn since.
+      readonly exchanges?: ReadonlyArray<SessionExchange>
     }
 
 // A subagent's steps show in its task's sheet; the server's page leaves them out too.
@@ -74,12 +79,19 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
     else turns.at(-1)!.push(item)
   }
   const list = items.findLast((item) => isTodoCall(item) && item.todos !== undefined)
-  turns.forEach((turn) => {
+  // `before`: turns another session opened, whose work and answers join the last one's work.
+  const pushTurn = (
+    before: ReadonlyArray<ReadonlyArray<TranscriptItem>>,
+    turn: ReadonlyArray<TranscriptItem>,
+    exchanges: ReadonlyArray<SessionExchange>,
+  ) => {
     const user = isUserMessage(turn[0]!) ? turn[0]! : null
     const rest = user ? turn.slice(1) : turn
-    if (user) rows.push({ type: "item", id: user.id, opensTurn: true })
     const lastWork = workEnd(rest)
-    const worked = rest.slice(0, lastWork + 1)
+    const worked = [
+      ...before.flatMap((earlier) => earlier.filter((item) => !isUserMessage(item))),
+      ...rest.slice(0, lastWork + 1),
+    ].filter((item) => !isSteer(item) || sessionMessageOf(item) === null)
     const ending = rest.slice(lastWork + 1)
     // The user reads a drawing as part of the answer, so it does not fold with the work.
     const answer = [
@@ -87,7 +99,8 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
       ...ending.filter((item) => item.type !== "usage" && !isTodoCall(item)),
     ]
     const lastAnswerMessageId = answer.findLast(isAssistantText)?.id
-    if (rest.some(isWork) || (user && !isCompactCommand(user))) {
+    const all = [...before.flat(), ...turn]
+    if (before.length > 0 || rest.some(isWork) || (user && !isCompactCommand(user))) {
       rows.push({
         type: "work",
         id: `work:${turn[0]!.id}`,
@@ -96,32 +109,80 @@ export const transcriptRows = (all: ReadonlyArray<TranscriptItem>): TranscriptRo
             (item) => item.type !== "usage" && (item.type !== "thinking" || isShownThinking(item)),
           )
           .map((item) => item.id),
-        turnIds: turn.map((item) => item.id),
+        turnIds: all.map((item) => item.id),
         answerIds: answer.map((item) => item.id),
         ...(lastAnswerMessageId !== undefined && { lastAnswerMessageId }),
-        ...(list !== undefined && turn.includes(list) && { holdsTodos: true as const }),
+        ...(list !== undefined && all.includes(list) && { holdsTodos: true as const }),
+        ...(exchanges.length > 0 && { exchanges }),
       })
     } else {
       for (const item of answer) rows.push({ type: "item", id: item.id })
     }
-  })
+  }
+  const met = new Set<string>()
+  for (const segment of segmentsOf(turns)) {
+    const exchanges = exchangesOf(segment.flat(), met)
+    for (const { peerId } of exchanges) met.add(peerId)
+    const [opening] = segment
+    const between = isOpenedBySession(opening!) ? segment : segment.slice(1)
+    if (between.length < segment.length) {
+      const user = opening![0]!
+      if (isUserMessage(user)) rows.push({ type: "item", id: user.id, opensTurn: true })
+      pushTurn([], opening!, between.length === 0 ? exchanges : [])
+    }
+    if (between.length === 0) continue
+    for (const exchange of exchanges)
+      rows.push({
+        type: "exchange",
+        ...exchange,
+        ...(exchange.openingId !== undefined && { opensTurn: true as const }),
+      })
+    pushTurn(between.slice(0, -1), between.at(-1)!, [])
+  }
   return rows
+}
+
+const isOpenedBySession = (turn: ReadonlyArray<TranscriptItem>) =>
+  isUserMessage(turn[0]!) && sessionMessageOf(turn[0]!) !== null
+
+// A turn and those other sessions opened after it, cut where the user has something to read or answer.
+const segmentsOf = (turns: ReadonlyArray<ReadonlyArray<TranscriptItem>>) => {
+  const segments: Array<Array<ReadonlyArray<TranscriptItem>>> = []
+  for (const turn of turns) {
+    const segment = segments.at(-1)
+    if (segment === undefined || !isOpenedBySession(turn) || concernsTheUser(segment.at(-1)!))
+      segments.push([turn])
+    else segment.push(turn)
+  }
+  return segments
 }
 
 // None while the last turn is a `/compact`, which has no work row.
 export const lastTurnRowId = (rows: ReadonlyArray<TranscriptRow>): string | undefined => {
-  const opening = rows.findLastIndex((row) => row.type === "item" && row.opensTurn === true)
+  const opening = rows.findLastIndex((row) => row.type !== "work" && row.opensTurn === true)
   const row = rows[opening + 1]
   return row?.type === "work" ? row.id : undefined
 }
 
-// A turn's work and answer are drawn in its work row.
-export const rowHolding = (rows: ReadonlyArray<TranscriptRow>, itemId: string) =>
-  rows.findIndex(
+const exchangesIn = (row: TranscriptRow): ReadonlyArray<SessionExchange> =>
+  row.type === "exchange" ? [row] : row.type === "work" ? (row.exchanges ?? []) : []
+
+export const exchangeHolding = (rows: ReadonlyArray<TranscriptRow>, itemId: string) =>
+  rows.flatMap(exchangesIn).find((exchange) => exchange.itemIds.includes(itemId))
+
+// A turn's work and answer are drawn in its work row. A sent message is also a tool call in the
+// turn's work; the exchange that shows its text comes first.
+export const rowHolding = (rows: ReadonlyArray<TranscriptRow>, itemId: string) => {
+  const exchanged = rows.findIndex((row) =>
+    exchangesIn(row).some((exchange) => exchange.itemIds.includes(itemId)),
+  )
+  if (exchanged !== -1) return exchanged
+  return rows.findIndex(
     (row) =>
       row.id === itemId ||
       (row.type === "work" && (row.itemIds.includes(itemId) || row.answerIds.includes(itemId))),
   )
+}
 
 // The running turn's work row; a `/compact` turn has none, so an earlier turn's row is not it.
 export const liveWorkRow = (rows: ReadonlyArray<TranscriptRow>) => {
@@ -145,11 +206,21 @@ const runningTurnRows = (rows: ReadonlyArray<TranscriptRow>): ReadonlyArray<Tran
 export const shownRows = (rows: ReadonlyArray<TranscriptRow>, live: boolean) =>
   live
     ? runningTurnRows(rows)
-    : rows.filter((row) => row.type === "item" || row.itemIds.length + row.answerIds.length > 0)
+    : rows.filter(
+        (row) =>
+          row.type !== "work" ||
+          row.itemIds.length + row.answerIds.length > 0 ||
+          row.exchanges !== undefined,
+      )
 
 // Only the first turn can be cut by paging and lack a message row.
-export const lastTurnMessageId = (rows: ReadonlyArray<TranscriptRow>): string | undefined =>
-  rows.findLast((row) => row.type === "item" && row.opensTurn === true)?.id
+export const lastTurnMessageId = (rows: ReadonlyArray<TranscriptRow>): string | undefined => {
+  const row = rows.findLast(
+    (candidate) => candidate.type !== "work" && candidate.opensTurn === true,
+  )
+  // An exchange's own id changes when an older page brings its first messages.
+  return row?.type === "exchange" ? row.openingId : row?.id
+}
 
 export interface Step {
   readonly id: string
@@ -177,8 +248,11 @@ export interface TurnWork {
   readonly calls: number
   readonly toolCalls: ReadonlyArray<ToolCallItem>
   readonly failed: number
+  // When the message that opened the turn came; the last one, when other sessions opened several.
   readonly startAt: number
   readonly endAt: number
+  // Without the waits between turns drawn as one.
+  readonly elapsed: number
   readonly outcome: Outcome
   readonly outline: TodoOutline | null
   // The agent's to-do list as the turn left it.
@@ -256,13 +330,21 @@ export const turnWork = (
       : turn.some((item) => item.type === "error")
         ? "failed"
         : "silent"
+  const openings = turn.flatMap((item, index) =>
+    index === 0 || isUserMessage(item) ? [index] : [],
+  )
+  const spans = openings.map((from, index) => {
+    const ats = turn.slice(from, openings[index + 1]).map((item) => item.at)
+    return { startAt: ats[0]!, endAt: Math.max(...ats) }
+  })
   return {
     steps: built,
     calls: calls.length,
     toolCalls: calls,
     failed: built.reduce((sum, step) => sum + step.failed, 0),
-    startAt: turn[0]?.at ?? 0,
+    startAt: spans.at(-1)?.startAt ?? 0,
     endAt: Math.max(0, ...turn.map((item) => item.at)),
+    elapsed: spans.reduce((sum, span) => sum + span.endAt - span.startAt, 0),
     outcome,
     outline: todoOutline(built, versions),
     todoList,

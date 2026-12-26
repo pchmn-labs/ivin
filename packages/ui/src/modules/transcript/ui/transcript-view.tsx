@@ -13,12 +13,14 @@ import { Slot } from "../../../app/slot-renderer.tsx"
 import { transcriptFilterListAtom } from "../../plugin/atoms/contributions.ts"
 import { settingsAtom } from "../../setting/atoms/settings.ts"
 import { liveWorkRow, shownRows, type TranscriptRow as RowData } from "../rules/turns.ts"
+import type { SessionExchange as ExchangeData } from "../rules/session-exchanges.ts"
 import { useLoadBefore } from "../hooks/use-load-before.ts"
 import { useReadingPlace, useRestoredPlace } from "../hooks/use-transcript-place.ts"
 import { useFollowTranscript } from "../hooks/use-follow-transcript.ts"
 import { useShownRangeStore, useWatchShownRange } from "../hooks/use-shown-range.ts"
 import { useDrawAhead } from "../hooks/use-draw-ahead.ts"
 import { useScrollToJumpTarget } from "../hooks/use-scroll-to-jump-target.ts"
+import { SessionExchange } from "./session-exchange.tsx"
 import { TranscriptRow } from "./transcript-row.tsx"
 import { BlankSessionActions } from "./session-actions.tsx"
 import { TranscriptLaneContext } from "./transcript-lane-context.ts"
@@ -85,7 +87,9 @@ export function TranscriptView({
     return shown.filter((row) => {
       if (row.type === "item") return decisions.get(row.id) !== "hide"
       if (row.id === liveId) return true
+      if (row.type === "exchange") return isExchangeShown(row, decisions)
       return (
+        row.exchanges?.some((exchange) => isExchangeShown(exchange, decisions)) ||
         row.itemIds.some((id) => decisions.get(id) !== "hide") ||
         row.answerIds.some((id) => decisions.get(id) !== "hide")
       )
@@ -123,7 +127,11 @@ export function TranscriptView({
     [scrollerRef, readingRef, watchShownRange, drawAhead],
   )
   const container = useRef<HTMLDivElement>(null)
-  const rowIds = useMemo(() => visible.map((row) => row.id), [visible])
+  // An exchange stands for the message that opened its last turn.
+  const rowIds = useMemo(
+    () => visible.map((row) => (row.type === "exchange" ? (row.openingId ?? row.id) : row.id)),
+    [visible],
+  )
   const lane = useMemo(
     () => ({ sideActions, marks: { rowIds, range: shownRange, firstIndex } }),
     [sideActions, rowIds, shownRange, firstIndex],
@@ -218,6 +226,11 @@ export function TranscriptView({
   )
 }
 
+const isExchangeShown = (
+  { itemIds }: ExchangeData,
+  decisions: ReadonlyMap<string, TranscriptRowDecision>,
+) => decisions.size === 0 || itemIds.some((id) => decisions.get(id) !== "hide")
+
 function RowContent({
   sessionId,
   row,
@@ -234,6 +247,8 @@ function RowContent({
       <TranscriptRow sessionId={sessionId} id={row.id} folded={decisions.get(row.id) === "fold"} />
     )
   }
+  if (row.type === "exchange")
+    return <SessionExchange sessionId={sessionId} exchange={row} decisions={decisions} />
   const hasWork =
     live ||
     (decisions.size === 0
@@ -257,6 +272,16 @@ function RowContent({
           </div>
         </div>
       )}
+      {row.exchanges
+        ?.filter((exchange) => isExchangeShown(exchange, decisions))
+        .map((exchange) => (
+          <SessionExchange
+            key={exchange.id}
+            sessionId={sessionId}
+            exchange={exchange}
+            decisions={decisions}
+          />
+        ))}
       {answerIds.map((id) => (
         <TranscriptRow
           key={id}
