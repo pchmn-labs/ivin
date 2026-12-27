@@ -13,89 +13,284 @@
   text-underline-offset: 2px;
 }
 
-.session-message {
-  box-sizing: border-box;
-  width: fit-content;
-  min-width: 0;
-  max-width: 75%;
-  padding: var(--iv-space-2) var(--iv-space-3);
+.session-exchange {
   border: 1px solid var(--iv-border);
-  /* One declaration: a corner set apart loses the other three when ivin scopes this file. */
-  border-radius: var(--iv-radius-lg) var(--iv-radius-lg) var(--iv-radius-lg) var(--iv-radius-sm);
-  color: var(--iv-text-muted);
+  border-radius: var(--iv-radius-lg);
+  color: var(--iv-text-faint);
   font-size: var(--iv-text-sm);
   line-height: var(--iv-text-sm-lh);
+  container-type: inline-size;
 }
 
-.session-message__head {
+.session-exchange__head {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--iv-space-1);
-  color: var(--iv-text-faint);
+  gap: var(--iv-space-2);
+  min-height: 34px;
+  padding: 0 var(--iv-space-3);
+  border-radius: var(--iv-radius-lg);
 }
 
-.session-message__head time {
-  flex: none;
-  margin-left: var(--iv-space-1);
-  font-variant-numeric: tabular-nums;
+.session-exchange__head:hover {
+  background: var(--iv-bg-hover);
 }
 
-.session-message__text {
-  margin-top: var(--iv-space-1);
+.session-exchange__head[data-open] {
+  border-bottom: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg) var(--iv-radius-lg) 0 0;
 }
 
-.session-message__text[data-folded] > :first-child {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* Folded, the message's blocks run on as one paragraph. */
-.session-message__text[data-folded]
-  > :first-child
-  :is(div, p, ul, ol, li, h1, h2, h3, h4, blockquote, pre, table, thead, tbody, tr, th, td) {
-  display: inline;
-  margin: 0;
+.session-exchange__toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--iv-space-2);
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
-  font-size: inherit;
-  line-height: inherit;
-  white-space: normal;
-}
-
-.session-message__text[data-folded] > :first-child :is(p, li, h1, h2, h3, h4, pre, th, td)::after {
-  content: " ";
-}
-
-.session-message__text[data-folded]
-  > :first-child:not(.session-message__plain)
-  :is(hr, img, div:has(> pre) button) {
-  display: none;
-}
-
-/* The markers in the text already name these pasted texts and files. */
-.session-message__text[data-folded] > .session-message__plain > div {
-  display: none;
-}
-
-.session-message__toggle {
-  display: block;
-  margin-top: var(--iv-space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--iv-text-faint);
+  color: inherit;
   font: inherit;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.session-message__toggle:hover {
+/* The whole line folds and unfolds, but for its Details button. */
+.session-exchange__toggle::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.session-exchange__toggle:focus-visible {
+  outline: none;
+}
+
+.session-exchange__toggle:focus-visible::after {
+  outline: 2px solid var(--iv-accent);
+  outline-offset: 1px;
+}
+
+.session-exchange__peer {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--iv-text);
+  text-overflow: ellipsis;
+}
+
+.session-exchange__meta {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-exchange__details {
+  position: relative;
+  flex: none;
+}
+
+.session-exchange__messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  margin: 0;
+  padding: var(--iv-space-3);
+  list-style: none;
+}
+
+.session-exchange__messages > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: var(--iv-space-1);
+  min-width: 0;
+  max-width: 75%;
+}
+
+.session-exchange__messages > li[data-direction="sent"] {
+  align-items: flex-end;
+  align-self: flex-end;
+}
+
+.session-exchange__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-exchange__line {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--iv-space-1) var(--iv-space-3);
+  overflow: hidden;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+  background: none;
+  color: var(--iv-text-muted);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+li[data-direction="sent"] > .session-exchange__line {
+  border-color: transparent;
+  background: var(--iv-bg-active);
+}
+
+.session-exchange__line:hover {
   color: var(--iv-text);
 }
 
-/* Read while a turn runs: the frame needs more room than a bubble above the agent's next sentence. */
-.iv-turn__steer .session-message {
+.session-exchange__line:focus-visible {
+  outline: 2px solid var(--iv-accent);
+  outline-offset: 1px;
+}
+
+.session-exchange__line[data-lit] {
+  animation: session-exchange-lit 1100ms var(--iv-ease-out);
+}
+
+@keyframes session-exchange-lit {
+  18%,
+  58% {
+    border-color: var(--iv-accent);
+    color: var(--iv-text);
+  }
+}
+
+@container (max-width: 420px) {
+  .session-exchange__head {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: var(--iv-space-1);
+  }
+
+  .session-exchange__toggle {
+    flex-basis: 100%;
+  }
+
+  /* Under the name, past the icon. */
+  .session-exchange__meta {
+    flex: 1;
+    min-width: 0;
+    margin-left: calc(14px + var(--iv-space-2));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .session-exchange__details {
+    margin-inline: calc(-1 * var(--iv-space-2));
+  }
+
+  .session-exchange__messages > li {
+    max-width: 88%;
+  }
+}
+
+.session-conversation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--iv-space-4);
+  color: var(--iv-text-prose);
+  font-size: var(--iv-text-md);
+  list-style: none;
+}
+
+.session-conversation > li {
+  box-sizing: border-box;
+  align-self: flex-start;
+  min-width: 0;
+  max-width: 88%;
+}
+
+.session-conversation > li[data-direction="sent"] {
+  align-self: flex-end;
+}
+
+.session-conversation > li[data-follows] {
+  margin-top: calc(-1 * var(--iv-space-2));
+}
+
+.session-conversation > .session-conversation__new {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--iv-space-3);
+  max-width: none;
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+}
+
+.session-conversation__new::before,
+.session-conversation__new::after {
+  flex: 1;
+  height: 1px;
+  background: var(--iv-border);
+  content: "";
+}
+
+.session-conversation__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--iv-space-2);
   margin-bottom: var(--iv-space-1);
+  color: var(--iv-text-faint);
+  font-size: var(--iv-text-sm);
+}
+
+li[data-direction="sent"] > .session-conversation__head {
+  justify-content: flex-end;
+}
+
+.session-conversation__peer {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-conversation__time {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.session-conversation__time:hover {
+  color: var(--iv-text);
+}
+
+.session-conversation__text {
+  padding: var(--iv-space-2) var(--iv-space-3);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-lg);
+  overflow-wrap: anywhere;
+}
+
+li[data-direction="sent"] > .session-conversation__text {
+  border-color: transparent;
+  background: var(--iv-bg-active);
+}
+
+li[data-target] > .session-conversation__text {
+  border-color: var(--iv-accent);
+}
+
+.session-conversation__note {
+  padding: var(--iv-space-4);
 }

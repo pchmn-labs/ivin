@@ -1,3 +1,4 @@
+import { sessionMessageOf } from "@ivin/contracts/session-message"
 import { Effect, PubSub, Stream } from "effect"
 import {
   AttachedFileRefused,
@@ -167,6 +168,18 @@ export const fakeTranscriptSlice = (options: FakeTranscriptOptions = {}) => {
       ),
     "transcript.listUserMessages": ({ sessionId }: { sessionId: string }) =>
       Effect.sync(() => messageMarks([], itemsOf(sessionId))),
+    "transcript.listSessionMessages": ({
+      sessionId,
+      peerId,
+    }: {
+      sessionId: string
+      peerId: string
+    }) =>
+      Effect.sync(() =>
+        itemsOf(sessionId)
+          .flatMap((item) => sessionMessageOf(item) ?? [])
+          .filter((message) => message.peerId === peerId),
+      ),
     "transcript.listSentMessages": ({ projectPath }: { projectPath: string }) =>
       Effect.sync(() => {
         const sessions =

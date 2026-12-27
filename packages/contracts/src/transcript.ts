@@ -651,6 +651,19 @@ export const UserMessageEntry = Schema.Struct({
 })
 export type UserMessageEntry = typeof UserMessageEntry.Type
 
+// A message this session exchanged with another one, the peer.
+export const SessionMessage = Schema.Struct({
+  id: Schema.String,
+  position: Schema.Int,
+  at: Schema.Number,
+  peerId: Schema.String,
+  // The peer's title when it wrote; null on a message sent to it.
+  peerTitle: Schema.NullOr(Schema.String),
+  direction: Schema.Literals(["sent", "received"]),
+  text: Schema.String,
+})
+export type SessionMessage = typeof SessionMessage.Type
+
 export const SentMessage = Schema.Struct({
   id: Schema.String,
   sessionId: Schema.String,
@@ -759,6 +772,11 @@ export const TranscriptRpcs = RpcGroup.make(
   Rpc.make("transcript.listUserMessages", {
     payload: { sessionId: Schema.String },
     success: Schema.Array(UserMessageEntry),
+  }),
+  // Every message the session exchanged with another one, whole and in transcript order.
+  Rpc.make("transcript.listSessionMessages", {
+    payload: { sessionId: Schema.String, peerId: Schema.String },
+    success: Schema.Array(SessionMessage),
   }),
   // The user's last messages in every session of the project, steers included, newest first.
   Rpc.make("transcript.listSentMessages", {

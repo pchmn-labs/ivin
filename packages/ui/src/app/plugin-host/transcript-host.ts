@@ -13,6 +13,7 @@ import { useJumpToItem } from "../../modules/transcript/hooks/use-jump-to-item.t
 import { taskOf } from "../../modules/transcript/atoms/background-tasks.ts"
 import { readToolCallOf } from "../../modules/transcript/atoms/read-tool-call.ts"
 import { toolCallFailure } from "../../modules/transcript/rules/tool-call-failure.ts"
+import { useSessionConversation } from "../../modules/transcript/hooks/use-session-conversation.ts"
 import { useTaskOutput } from "../../modules/transcript/hooks/use-task-output.ts"
 
 const useAnnotations: UiHost["useAnnotations"] = (sessionId, kind) => {
@@ -71,5 +72,6 @@ export const transcriptHost = {
   useTask,
   useAgentToolLabel,
   useTranscriptItems,
+  useSessionConversation,
   useTaskOutput,
 } satisfies Partial<UiHost>

@@ -58,6 +58,7 @@ import type {
   Session,
   SessionStatus,
   SessionUsage,
+  SessionMessage,
   PageTab,
   SessionTab,
   Settings,
@@ -174,6 +175,7 @@ export type {
   Session,
   SessionStatus,
   SessionUsage,
+  SessionMessage,
   PageTab,
   SessionTab,
   TabGroupColor,
@@ -218,6 +220,19 @@ export type MessageSlotItem =
 
 export interface SlotProps {
   "transcript.message": { readonly item: MessageSlotItem; readonly sessionId: string }
+  // The messages exchanged with another session since the user last wrote or was asked something, as one row.
+  // The app keeps whether it is open. The element of each message carries `data-exchange-item` with its id: a jump opens the row, brings that element into view and gives its id as `litId` until an animation ends in it.
+  "transcript.sessionExchange": {
+    readonly sessionId: string
+    // `title` is the one it had when it last wrote in this exchange; null when it did not.
+    readonly peer: { readonly sessionId: string; readonly title: string | null }
+    readonly messages: ReadonlyArray<SessionMessage>
+    // The two sessions exchanged messages before these.
+    readonly continues: boolean
+    readonly litId: string | null
+    readonly open: boolean
+    readonly onOpenChange: (open: boolean) => void
+  }
   "transcript.toolCall": { readonly item: ToolCallItem; readonly sessionId: string }
   // Under the answer of a turn that ended with tool calls. `turnId` is its user message's id, as `TranscriptTurn.id`, or its first loaded item's while paging cuts the turn.
   // `isLast` is false once another turn starts, a `/compact` included.
@@ -775,6 +790,8 @@ export const useTask = (sessionId: string, taskId: string) => useHost().useTask(
 export const useAgentToolLabel = (item: ToolCallItem) => useHost().useAgentToolLabel(item)
 export const useTranscriptItems = (sessionId: string, itemIds: ReadonlyArray<string>) =>
   useHost().useTranscriptItems(sessionId, itemIds)
+export const useSessionConversation = (sessionId: string, peerId: string) =>
+  useHost().useSessionConversation(sessionId, peerId)
 export const useTaskOutput = (sessionId: string, taskId: string) =>
   useHost().useTaskOutput(sessionId, taskId)
 export const useReadToolCall = () => useHost().useReadToolCall()

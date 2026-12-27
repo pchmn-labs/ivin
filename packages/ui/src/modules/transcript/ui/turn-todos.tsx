@@ -6,7 +6,16 @@ import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
 import { foldOf, setFoldAtom } from "../atoms/folds.ts"
 import { useGlide } from "../hooks/use-glide.ts"
 import { shownTodos, type TodoGroup as Group, type TodoOutline } from "../rules/todo-outline.ts"
-import { beforeLastSteps, type Step } from "../rules/turns.ts"
+import {
+  afterTodosKey,
+  beforeLastSteps,
+  beforeTodosKey,
+  earlierStepsKey,
+  earlierTodosKey,
+  moreTodosKey,
+  todoKey,
+  type Step,
+} from "../rules/turns.ts"
 import { EarlierStepsLine } from "./earlier-steps-line.tsx"
 import { StepDrawings } from "./turn-work.tsx"
 import { TodoMark } from "./todo-mark.tsx"
@@ -114,7 +123,7 @@ function TodoSection({
   live: boolean
   stepView: (step: Step) => ReactNode
 }) {
-  const key = `${rowId}:todo:${group.todos[0]!.id}`
+  const key = todoKey(rowId, group.todos[0]!.id)
   const { open, toggle } = useFold(sessionId, key, current)
   const hasSteps = group.steps.length > 0
   return (
@@ -124,7 +133,7 @@ function TodoSection({
       {open && hasSteps && (
         <LastSteps
           sessionId={sessionId}
-          foldKey={`${key}:earlier`}
+          foldKey={earlierStepsKey(key)}
           steps={group.steps}
           live={current}
           stepView={stepView}
@@ -179,8 +188,8 @@ export function TurnTodos({
   const box = useRef<HTMLDivElement>(null)
   // One for the session, so the next turn keeps what the user chose.
   const reduced = useFold(sessionId, "todos-reduced")
-  const earlier = useFold(sessionId, `${rowId}:todos-earlier`)
-  const more = useFold(sessionId, `${rowId}:todos-more`)
+  const earlier = useFold(sessionId, earlierTodosKey(rowId))
+  const more = useFold(sessionId, moreTodosKey(rowId))
   useCommandHandler("todo.toggle", reduced.toggle, live)
   const onlyCurrent = live && reduced.open
   // The keyboard's own change shows at once.
@@ -206,7 +215,7 @@ export function TurnTodos({
         <>
           <FoldedSteps
             sessionId={sessionId}
-            foldKey={`${rowId}:before-todos`}
+            foldKey={beforeTodosKey(rowId)}
             steps={outline.before}
             stepView={stepView}
           />
@@ -234,7 +243,7 @@ export function TurnTodos({
       )}
       <LastSteps
         sessionId={sessionId}
-        foldKey={`${rowId}:after-todos:earlier`}
+        foldKey={afterTodosKey(rowId)}
         steps={outline.after}
         live={live}
         stepView={stepView}

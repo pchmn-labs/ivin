@@ -13,6 +13,7 @@ import { getToolCall } from "../../modules/transcript/usecases/get-tool-call.ts"
 import { layerItemFeed } from "../../modules/transcript/usecases/item-feed.ts"
 import { listImages } from "../../modules/transcript/usecases/list-images.ts"
 import { listSentMessages } from "../../modules/transcript/usecases/list-sent-messages.ts"
+import { listSessionMessages } from "../../modules/transcript/usecases/list-session-messages.ts"
 import { listUserMessages } from "../../modules/transcript/usecases/list-user-messages.ts"
 import { SessionsWithTab } from "../../modules/transcript/usecases/sessions-with-tab.ts"
 import { watchItems } from "../../modules/transcript/usecases/watch-items.ts"
@@ -44,6 +45,8 @@ export const transcriptHandlers = TranscriptRpcs.toLayer(
       "transcript.getToolCall": ({ sessionId, itemId }) => getToolCall(sessionId, itemId),
       "transcript.listImages": ({ sessionId }) => listImages(sessionId),
       "transcript.listUserMessages": ({ sessionId }) => listUserMessages(sessionId),
+      "transcript.listSessionMessages": ({ sessionId, peerId }) =>
+        listSessionMessages(sessionId, peerId),
       "transcript.listSentMessages": ({ projectPath }) => listSentMessages(projectPath),
       "transcript.getImageSpace": (selection) => getImageSpace(selection),
       "transcript.deleteImages": (selection) => deleteImages(selection),

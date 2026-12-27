@@ -645,6 +645,16 @@ export interface MessageItem extends ItemFields {
   readonly opensChild?: boolean | undefined
 }
 
+// A message this session exchanged with another one.
+export interface SessionMessage {
+  readonly id: string
+  readonly at: number
+  readonly direction: "sent" | "received"
+  readonly text: string
+  // Its first line, without Markdown marks.
+  readonly line: string
+}
+
 export interface ThinkingItem extends ItemFields {
   readonly type: "thinking"
   readonly parentToolCallId?: string | undefined

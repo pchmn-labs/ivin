@@ -270,19 +270,15 @@ const measure = (
     top: rect.top - origin.top,
     bottom: rect.bottom - origin.top,
   })
-  // Text cut by a line clamp keeps its rects, below the element that cuts it.
-  const clip = element.querySelector("[data-text-clip]")?.getBoundingClientRect()
-  const isShown = (rect: DOMRect) =>
-    clip === undefined || (rect.top + rect.bottom) / 2 <= clip.bottom
   const boxesOf = (range: TextRange) => {
     const at = locateRange(text, range)
     const dom = at && drawnRange(element, at.start, at.end)
-    return dom ? lineBoxes(textRects(element, dom).filter(isShown).map(relative)) : []
+    return dom ? lineBoxes(textRects(element, dom).map(relative)) : []
   }
   const all = drawnRange(element, 0, text.length)
   const first = all?.getClientRects()[0]
   const whole = (): Box[] => {
-    const bubble = element.querySelector(".iv-block--bubble, [data-message-frame]")
+    const bubble = element.querySelector(".iv-block--bubble")
     const rect = bubble?.getBoundingClientRect() ?? all?.getBoundingClientRect()
     if (rect === undefined) return []
     const r = relative(rect)

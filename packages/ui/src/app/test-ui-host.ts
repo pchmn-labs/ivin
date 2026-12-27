@@ -80,6 +80,7 @@ export const testUiHost: UiHost = {
   useTask: () => undefined,
   useAgentToolLabel: () => null,
   useTranscriptItems: () => [],
+  useSessionConversation: () => ({ messages: [], failure: null, retry: () => {} }),
   useTaskOutput: () => "",
   useChanges: () => ({ listing: { kind: "loading" }, retry: () => {} }),
   useOpenDiff: () => async () => undefined,
