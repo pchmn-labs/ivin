@@ -130,10 +130,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iv-line-sheet__attention[data-tone="question"] {
-    color: var(--iv-question);
-  }
-
   .iv-line-sheet__chevron {
     transition: none;
   }
