@@ -55,3 +55,7 @@
   font-weight: var(--iv-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
+
+.iv-project-select__waiting[data-tone="question"] {
+  color: var(--iv-question);
+}

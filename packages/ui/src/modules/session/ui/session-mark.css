@@ -115,6 +115,10 @@
   color: var(--iv-status-waiting);
 }
 
+.iv-session-mark[data-waiting-for="question"] .iv-session-mark__overlay {
+  color: var(--iv-status-asking);
+}
+
 .iv-session-mark[data-done] .iv-session-mark__overlay {
   color: var(--iv-status-done);
 }

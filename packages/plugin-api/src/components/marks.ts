@@ -98,6 +98,9 @@ export interface IconProps {
   readonly label?: string
 }
 
+// What a session waits for: `attention` is amber, for an approval; `question` is blue.
+export type SignalTone = "attention" | "question"
+
 export interface StatusMarkProps {
   readonly status: "working" | "waiting" | "idle" | "failed"
   readonly label: string

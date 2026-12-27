@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { ContextMenu, IconButton, Tooltip } from "@ivin/kit"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
-import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
+import { waitingCountsAtom, waitingTonesAtom } from "../atoms/waiting-counts.ts"
 import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
@@ -15,6 +15,7 @@ import "./project-strip.css"
 function StripButton({ project, selected }: { project: Project; selected: boolean }) {
   const selectProject = useAtomSet(selectProjectAtom)
   const waiting = useAtomValue(waitingCountsAtom)[project.path] ?? 0
+  const waitingTone = useAtomValue(waitingTonesAtom)[project.path]
   const label = projectLabel(project.name, waiting)
   const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
   return (
@@ -34,7 +35,9 @@ function StripButton({ project, selected }: { project: Project; selected: boolea
             <ProjectMark project={project} size={16} />
           </button>
         </Tooltip>
-        {waiting > 0 && <span className="iv-project-strip__waiting" aria-hidden="true" />}
+        {waiting > 0 && (
+          <span className="iv-project-strip__waiting" data-tone={waitingTone} aria-hidden="true" />
+        )}
         <LazyProjectIconPicker project={project} anchor={anchor} onClose={close} />
       </div>
     </ContextMenu>

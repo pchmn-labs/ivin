@@ -1,12 +1,17 @@
 :root {
   --iv-status-working: var(--iv-accent);
   --iv-status-waiting: var(--iv-attention);
+  --iv-status-asking: var(--iv-question);
   --iv-status-idle: var(--iv-text-faint);
   --iv-status-done: var(--iv-accent);
   --iv-status-failed: var(--iv-danger);
   --iv-attention-outline: color-mix(in srgb, var(--iv-attention) 60%, transparent);
   --iv-attention-subtle: color-mix(in srgb, var(--iv-attention) 8%, transparent);
   --iv-attention-hover: color-mix(in srgb, var(--iv-attention) 13%, transparent);
+  --iv-question: var(--iv-project-hue-1);
+  --iv-question-outline: color-mix(in srgb, var(--iv-question) 60%, transparent);
+  --iv-question-subtle: color-mix(in srgb, var(--iv-question) 8%, transparent);
+  --iv-question-hover: color-mix(in srgb, var(--iv-question) 13%, transparent);
   /* The agent's cursor over a web page, between the two themes' accents: it is drawn on a site's own colours. */
   --iv-agent-cursor: #609664;
 

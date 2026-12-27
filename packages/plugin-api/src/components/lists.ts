@@ -3,7 +3,7 @@ import type { ChangeStatus, GitFileStatus, UtcDateTime } from "../types.ts"
 import { hostComponent } from "./define-component.ts"
 import type { ForgeLabel } from "./composer.ts"
 import type { MenuItem } from "./controls.ts"
-import type { IconName, Tone } from "./marks.ts"
+import type { IconName, SignalTone, Tone } from "./marks.ts"
 
 export interface ListRowProps {
   // Opens in the browser on a click, under a pointer cursor; `onSelect` is not called.
@@ -18,7 +18,8 @@ export interface ListRowProps {
   // At the end of the subtitle line, with `meta` at the end of the title line; before `meta` on a row with no subtitle.
   readonly subtitleMeta?: ReactNode
   readonly selected?: boolean
-  readonly attention?: boolean
+  // `true` is `attention`.
+  readonly attention?: boolean | SignalTone | undefined
   readonly muted?: boolean
   readonly onSelect?: (event: MouseEvent) => void
   readonly actions?: ReactNode

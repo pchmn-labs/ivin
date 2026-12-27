@@ -7,10 +7,10 @@ The rules for a page drawn with `@ivin/kit`, taken from ivin's `DESIGN.md`; each
 - Every colour, font, size, radius, duration and shadow in `src/styles.css` is a `var(--iv-*)`. A tint is a `color-mix()` on a token: `color-mix(in srgb, var(--iv-accent) 12%, transparent)`.
 - Grounds, from back to front: `--iv-bg-window`, `--iv-bg-subtle`, `--iv-bg`, `--iv-bg-card`, `--iv-bg-raised`. Text: `--iv-text`, `--iv-text-muted`, `--iv-text-faint`. Lines: `--iv-border`, `--iv-border-strong`.
 
-## One accent, two signals (DESIGN.md: The One Accent Rule, The Amber Asks, Red Fails Rule)
+## One accent, three signals (DESIGN.md: The One Accent Rule, The Amber Asks, Blue Questions, Red Fails Rule)
 
 - The accent (`--iv-accent`) marks focus, selection and the primary action, and nothing for decoration. It is the project hue `app.json` names as `accent`, else the accent of ivin's theme; with an `accent`, the `--iv-bg-*`, `--iv-border*` and `--iv-text*` tokens are tinted from that hue too; a page uses `--iv-accent`, never a `--iv-project-hue-*` for it.
-- Amber (`--iv-attention`) marks only what needs the user; red (`--iv-danger`) only what failed.
+- Amber (`--iv-attention`) marks only what needs the user; blue (`--iv-question`) only a question the agent asks; red (`--iv-danger`) only what failed.
 
 ## Type (DESIGN.md: Typography, The Native Type Rule)
 

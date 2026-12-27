@@ -35,6 +35,7 @@ import {
   type SessionTab,
   type Tab,
   type TabSelection,
+  waitingTone,
 } from "@ivin/plugin-api/ui"
 import { openSessionTabs } from "./rules/open-session-tabs.ts"
 
@@ -104,7 +105,7 @@ function SessionRow({
           <ListRow
             data-testid="session-item"
             selected={selected || inSelection}
-            attention={session.status === "waiting"}
+            attention={waitingTone([session])}
             aria-current={selected}
             onSelect={(event) => {
               if (!selection.click(tab, event, drawn)) openTab(session.id)

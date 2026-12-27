@@ -88,6 +88,10 @@
   color: var(--iv-attention);
 }
 
+.iv-text--question {
+  color: var(--iv-question);
+}
+
 .iv-text--lines-1,
 .iv-text--lines-2,
 .iv-text--lines-3 {

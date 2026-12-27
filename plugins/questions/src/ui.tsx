@@ -141,7 +141,7 @@ function PendingSheet({
 
   return (
     <ActionSheet
-      tone="attention"
+      tone="question"
       icon="question"
       title="The agent asks"
       aside={

@@ -20,6 +20,15 @@
   background: var(--iv-attention-hover);
 }
 
+.iv-list-row[data-attention="question"] {
+  outline-color: var(--iv-question-outline);
+  background: var(--iv-question-subtle);
+}
+
+.iv-list-row[data-attention="question"]:not([data-selected]):hover {
+  background: var(--iv-question-hover);
+}
+
 .iv-list-row[data-selected] {
   background: var(--iv-bg-active);
 }

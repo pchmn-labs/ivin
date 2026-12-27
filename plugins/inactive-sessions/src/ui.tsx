@@ -16,6 +16,7 @@ import {
   useSessionActions,
   useSessions,
   useTabs,
+  waitingTone,
 } from "@ivin/plugin-api/ui"
 import type { Session } from "@ivin/plugin-api/ui"
 import { inactiveSessions } from "./rules/inactive-sessions.ts"
@@ -30,7 +31,7 @@ function InactiveSession({ session }: { session: Session }) {
       <ListRow
         data-testid="inactive-session"
         muted
-        attention={session.status === "waiting"}
+        attention={waitingTone([session])}
         onSelect={() => openTab(session.id)}
         leading={
           <SessionMark

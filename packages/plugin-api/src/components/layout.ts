@@ -8,7 +8,7 @@ import type { TabGroupReorder } from "./frame.ts"
 export interface TextProps {
   readonly as?: "p" | "span" | "div" | "strong" | "label"
   readonly size?: "xs" | "sm" | "md" | "lg"
-  readonly tone?: "default" | "muted" | "faint" | "danger" | "attention" | "accent"
+  readonly tone?: "default" | "muted" | "faint" | "danger" | "attention" | "question" | "accent"
   readonly weight?: "regular" | "medium" | "semibold"
   readonly mono?: boolean
   // Mono on the subtle ground in a hairline frame, as a command reads.

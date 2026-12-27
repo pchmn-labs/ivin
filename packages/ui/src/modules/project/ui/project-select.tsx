@@ -3,7 +3,7 @@ import type { Project } from "@ivin/contracts/project"
 import { Icon, Menu } from "@ivin/kit"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
-import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
+import { waitingCountsAtom, waitingTonesAtom } from "../atoms/waiting-counts.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { useProjectActions } from "../hooks/use-project-actions.ts"
 import { projectLabel } from "../rules/project-label.ts"
@@ -21,6 +21,7 @@ export function ProjectSelect({
 }) {
   const { projects, selectedPath } = useAtomValue(projectsAtom.value)
   const waiting = useAtomValue(waitingCountsAtom)
+  const waitingTones = useAtomValue(waitingTonesAtom)
   const selectProject = useAtomSet(selectProjectAtom)
   const { openFolder } = useOpenFolder()
   const projectActions = useProjectActions(project)
@@ -54,7 +55,11 @@ export function ProjectSelect({
               "aria-label": projectLabel(each.name, count),
               leading: <ProjectMark project={each} size={16} />,
               ...(count > 0 && {
-                trailing: <span className="iv-project-select__waiting">{count}</span>,
+                trailing: (
+                  <span className="iv-project-select__waiting" data-tone={waitingTones[each.path]}>
+                    {count}
+                  </span>
+                ),
               }),
               checked: each.path === selectedPath,
               onSelect: () => selectProject(each.path),
