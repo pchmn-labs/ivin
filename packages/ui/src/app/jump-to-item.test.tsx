@@ -55,13 +55,13 @@ const rowAtTop = () => {
   )?.textContent
 }
 
-const app = (server: ReturnType<typeof makeFakeServer>, shown = true) => (
+const app = (server: ReturnType<typeof makeFakeServer>, shown = true, live = false) => (
   <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
     <KeptTranscript />
     <PluginsProvider plugins={builtinPlugins}>
       <JumpPlugin />
       <div style={{ position: "relative", height: 800, width: 1000 }}>
-        {shown && <TranscriptView sessionId="s1" />}
+        {shown && <TranscriptView sessionId="s1" live={live} />}
       </div>
     </PluginsProvider>
   </RegistryProvider>
@@ -146,6 +146,18 @@ test("a jump to an answer folded with the work of a later turn unfolds that work
   const server = makeFakeServer()
   server.seedItems("s1", exchanged)
   await render(app(server))
+  await expect.element(inTranscript("answer 119")).toBeVisible()
+  expect(inTranscript("answer 71").query()).toBeNull()
+
+  await page.getByRole("button", { name: "m71" }).click()
+
+  await expect.element(inTranscript("answer 71")).toBeInViewport()
+})
+
+test("a jump to an answer under the earlier steps of the running turn shows them", async () => {
+  const server = makeFakeServer()
+  server.seedItems("s1", exchanged)
+  await render(app(server, true, true))
   await expect.element(inTranscript("answer 119")).toBeVisible()
   expect(inTranscript("answer 71").query()).toBeNull()
 

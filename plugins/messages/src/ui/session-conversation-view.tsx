@@ -45,21 +45,26 @@ export function SessionConversationView({ sessionId, params }: ViewProps) {
   const jump = useJumpToItem()
   const [jumpFailure, setJumpFailure] = useState<ActionFailure>()
   const list = useRef<HTMLOListElement>(null)
-  const isLoaded = messages !== undefined
+  const placed = useRef<{ focus: typeof focus; awaitsTarget: boolean }>(null)
   useLayoutEffect(() => {
+    if (messages === undefined) return
     const element = (id: string) =>
       list.current?.querySelector(`[data-message="${CSS.escape(id)}"]`)
     const target = focus?.messageId ? element(focus.messageId) : null
     const start = focus && element(focus.startId)
     const view = scrollerOf(list.current)
     if (!view) return
+    // A message clicked as it arrives is listed a moment later; other changes leave the reader where they are.
+    const isPlaced = placed.current !== null && placed.current.focus === focus
+    if (isPlaced && !(placed.current?.awaitsTarget && target)) return
+    placed.current = { focus, awaitsTarget: Boolean(focus?.messageId) && !target }
     // scrollIntoView would also scroll the window, which hides its header.
     const offset = (item: Element) =>
       item.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
     if (target) view.scrollTop = offset(target) - (view.clientHeight - target.clientHeight) / 2
     else if (start) view.scrollTop = offset(start.previousElementSibling ?? start)
     else view.scrollTop = view.scrollHeight
-  }, [focus, isLoaded])
+  }, [focus, messages])
 
   if (failure !== null && messages === undefined)
     return (

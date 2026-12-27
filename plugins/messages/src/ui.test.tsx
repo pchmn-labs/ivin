@@ -5,6 +5,7 @@ import { activatePlugin, testUiHost } from "@ivin/ui/plugin-testing"
 import { UiHostProvider } from "@ivin/plugin-api/ui"
 import type { SlotProps } from "@ivin/plugin-api/ui"
 import { activate } from "./ui.tsx"
+import { focusConversation } from "./ui/conversation-focus.ts"
 import { SessionConversationView } from "./ui/session-conversation-view.tsx"
 
 const mount = async (
@@ -102,17 +103,71 @@ test("a conversation that could not open says so under the exchange", async () =
   await expect.element(page.getByText("This session no longer exists.")).toBeVisible()
 })
 
-const mountConversation = (overrides: Partial<typeof testUiHost>) =>
-  render(
-    <UiHostProvider host={{ ...testUiHost, ...overrides }}>
+test("trying again to open the conversation at a message keeps the message", async () => {
+  let opens = 0
+  await mountExchange(exchanged({ open: true }), {
+    useOpenView: () => async () =>
+      opens++ === 0 ? { text: "It did not open.", retryable: true } : undefined,
+  })
+  await page.getByRole("button", { name: "Yes, it is" }).click()
+  await page.getByRole("button", { name: "Retry" }).click()
+  await expect.poll(() => opens).toBe(2)
+
+  await mountConversation({
+    useSessionConversation: () => ({
+      messages: exchanged().messages,
+      failure: null,
+      retry: () => {},
+    }),
+  })
+  expect(document.querySelector("[data-target]")?.getAttribute("data-message")).toBe("m2")
+})
+
+const conversation = (overrides: Partial<typeof testUiHost>) => (
+  <UiHostProvider host={{ ...testUiHost, ...overrides }}>
+    <div data-testid="scroller" style={{ height: 300, overflowY: "auto" }}>
       <SessionConversationView
         sessionId="s1"
         params={{ peerId: "s2" }}
         placement="subView"
         close={() => {}}
       />
-    </UiHostProvider>,
+    </div>
+  </UiHostProvider>
+)
+const mountConversation = (overrides: Partial<typeof testUiHost>) => render(conversation(overrides))
+
+test("a message clicked before the conversation lists it comes into view once listed, and later ones do not move the view", async () => {
+  const listing = (count: number) => ({
+    useSessionConversation: () => ({
+      messages: Array.from({ length: count }, (_, index) => ({
+        id: `n${index}`,
+        at: index,
+        direction: "received" as const,
+        text: `message ${index}`,
+        line: `message ${index}`,
+      })),
+      failure: null,
+      retry: () => {},
+    }),
+  })
+  focusConversation(
+    "s1",
+    { id: "s2", title: "Tab bar" },
+    { startId: "n0", size: 21, messageId: "n20" },
   )
+  const screen = await mountConversation(listing(20))
+  const view = page.getByTestId("scroller").element()
+  expect(view.scrollTop).toBeLessThan(50)
+
+  await screen.rerender(conversation(listing(30)))
+  await expect.element(page.getByText("message 20", { exact: true })).toBeInViewport()
+
+  view.scrollTop = 0
+  await screen.rerender(conversation(listing(31)))
+  await expect.element(page.getByText("message 30", { exact: true })).toBeInTheDocument()
+  expect(view.scrollTop).toBe(0)
+})
 
 test("the conversation shows whole messages, a passed-on file as its tile, and a time brings the transcript to its message", async () => {
   const jumps: unknown[] = []

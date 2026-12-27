@@ -403,6 +403,23 @@ export const beforeLastSteps = (steps: ReadonlyArray<Step>): ReadonlyArray<Step>
   steps.slice(0, Math.max(0, steps.length - SHOWN_STEPS_WHILE_LIVE))
 
 export const earlierStepsKey = (rowId: string) => `${rowId}:earlier`
+export const beforeTodosKey = (rowId: string) => `${rowId}:before-todos`
+export const afterTodosKey = (rowId: string) => `${rowId}:after-todos:earlier`
+export const todoKey = (rowId: string, firstTodoId: string) => `${rowId}:todo:${firstTodoId}`
+export const earlierTodosKey = (rowId: string) => `${rowId}:todos-earlier`
+export const moreTodosKey = (rowId: string) => `${rowId}:todos-more`
+
+// The folds to open for a step's message to be drawn, the turn's own included.
+export const foldsAround = (rowId: string, { outline }: TurnWork, itemId: string): string[] => {
+  if (outline === null) return [rowId, earlierStepsKey(rowId)]
+  const holds = (steps: ReadonlyArray<Step>) =>
+    steps.some((step) => step.sentence?.id === itemId || step.steer?.id === itemId)
+  if (holds(outline.before)) return [rowId, beforeTodosKey(rowId)]
+  const group = outline.groups.find(({ steps }) => holds(steps))
+  if (group === undefined) return [rowId, afterTodosKey(rowId)]
+  const key = todoKey(rowId, group.todos[0]!.id)
+  return [rowId, earlierTodosKey(rowId), moreTodosKey(rowId), key, earlierStepsKey(key)]
+}
 
 // Shown even when their step is folded or hidden.
 export const drawingsOf = (steps: ReadonlyArray<Step>) =>

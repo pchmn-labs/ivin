@@ -25,7 +25,7 @@ export function SessionExchange({
 }: Props) {
   const openView = useOpenView()
   const live = useSessions().find((session) => session.id === peer.sessionId)
-  const [failure, setFailure] = useState<ActionFailure>()
+  const [failure, setFailure] = useState<ActionFailure & { messageId: string | null }>()
   const start = messages[0]
   const last = messages.at(-1)
   if (start === undefined || last === undefined) return null
@@ -37,9 +37,10 @@ export function SessionExchange({
       { id: peer.sessionId, title },
       { startId: start.id, size: messages.length, messageId },
     )
-    setFailure(
-      await openView(sessionId, "messages/session-conversation", { peerId: peer.sessionId }),
-    )
+    const failed = await openView(sessionId, "messages/session-conversation", {
+      peerId: peer.sessionId,
+    })
+    setFailure(failed && { ...failed, messageId })
   }
   return (
     <>
@@ -98,7 +99,7 @@ export function SessionExchange({
       {failure !== undefined && (
         <ErrorMessage
           message={failure.text}
-          {...(failure.retryable && { onRetry: () => void show(null) })}
+          {...(failure.retryable && { onRetry: () => void show(failure.messageId) })}
         />
       )}
     </>

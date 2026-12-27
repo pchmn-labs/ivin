@@ -12,7 +12,7 @@ import { exchangeFoldKey, type SessionExchange as Exchange } from "../rules/sess
 import { shownSessionMessage } from "../rules/shown-session-message.ts"
 
 // Only the pages not loaded can hold an earlier exchange that the loaded rows do not show.
-const useContinues = (sessionId: string, exchange: Exchange, position: number) => {
+const useContinues = (sessionId: string, exchange: Exchange) => {
   const { peerId, continues, itemIds } = exchange
   const firstId = itemIds[0]!
   const earlier = useMemo(
@@ -20,10 +20,11 @@ const useContinues = (sessionId: string, exchange: Exchange, position: number) =
       Atom.readable((get) => {
         if (continues) return true
         if (!get(transcriptOf(sessionId).paging).hasBefore) return false
+        const position = get(transcriptOf(sessionId).list.item(firstId))?.position ?? 0
         const result = get(sessionConversationOf(sessionId, peerId).listed(firstId))
         return AsyncResult.isSuccess(result) && result.value.some((m) => m.position < position)
       }),
-    [sessionId, peerId, continues, firstId, position],
+    [sessionId, peerId, continues, firstId],
   )
   return useAtomValue(earlier)
 }
@@ -51,7 +52,7 @@ export const SessionExchange = memo(function SessionExchange({
   )
   const messages = useAtomValue(messagesAtom)
   const shown = useMemo(() => messages.map(shownSessionMessage), [messages])
-  const continues = useContinues(sessionId, exchange, messages[0]?.position ?? 0)
+  const continues = useContinues(sessionId, exchange)
   const openAtom = useMemo(
     () =>
       Atom.readable((get) => {

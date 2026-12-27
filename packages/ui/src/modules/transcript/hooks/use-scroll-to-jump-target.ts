@@ -1,8 +1,9 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import { useLayoutEffect, useRef } from "react"
+import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useContext, useLayoutEffect, useRef } from "react"
 import { setFoldAtom } from "../atoms/folds.ts"
+import { transcriptOf } from "../atoms/get-items.ts"
 import { jumpTargetOf, lightOf, type JumpTarget } from "../atoms/jump-target.ts"
-import { exchangeHolding, rowHolding, type TranscriptRow } from "../rules/turns.ts"
+import { exchangeHolding, foldsAround, rowHolding, type TranscriptRow } from "../rules/turns.ts"
 import { rowAt, scrollRowTo } from "../adapters/transcript-rows.ts"
 import { drawnRange, drawnText } from "../adapters/drawn-text.ts"
 import { locateRange } from "../rules/highlight-lines.ts"
@@ -28,6 +29,7 @@ export function useScrollToJumpTarget({
   const setTarget = useAtomSet(jumpTargetOf(sessionId))
   const setLight = useAtomSet(lightOf(sessionId))
   const setFold = useAtomSet(setFoldAtom)
+  const registry = useContext(RegistryContext)
   const latestRows = useRef(rows)
   latestRows.current = rows
 
@@ -55,7 +57,11 @@ export function useScrollToJumpTarget({
     const held = rows[index]
     const isFolded = !exchange && held?.type === "work" && held.itemIds.includes(itemId)
     if (exchange) setFold({ sessionId, key: exchange.id, open: true })
-    else if (isFolded) setFold({ sessionId, key: held.id, open: true })
+    else if (isFolded) {
+      const work = registry.get(transcriptOf(sessionId).work(false)(held.id))
+      for (const key of work === null ? [held.id] : foldsAround(held.id, work, itemId))
+        setFold({ sessionId, key, open: true })
+    }
     // A frame later the row is drawn, so what lights can be measured and brought to the middle;
     // not cancelled, since clearing the target runs this effect again.
     const light = () => {
@@ -82,6 +88,7 @@ export function useScrollToJumpTarget({
     setTarget,
     setLight,
     setFold,
+    registry,
   ])
 }
 
