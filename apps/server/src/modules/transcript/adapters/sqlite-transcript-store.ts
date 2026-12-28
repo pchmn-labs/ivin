@@ -26,6 +26,8 @@ interface EventRow {
   payload: string
 }
 
+// Reads run on the server's thread: past this many characters, a page of events ends.
+const EVENTS_PAGE_CHARACTERS = 1_000_000
 const EVENT_COLUMNS = "id, session_id, sequence, type, at, payload"
 // A subagent's steps load with its task, so a page of them alone would show an empty transcript.
 const TOP_LEVEL = "parent_tool_call_id IS NULL"
@@ -140,10 +142,13 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
                  WHERE session_id = ? AND (? IS NULL OR type = ?) ORDER BY sequence`,
             )
             .all(sessionId, type, type)) as unknown as EventRow[]
-      const images =
-        type === null || type === "user_message"
-          ? storedImages(db, { sessionId })
-          : (refs: readonly ImageRef[]) => refs
+      return toEvents(rows, report, sessionId)
+    }
+
+    const toEvents = (rows: readonly EventRow[], report: Report, sessionId: string) => {
+      const images = rows.some((row) => row.type === "user_message")
+        ? storedImages(db, { sessionId })
+        : (refs: readonly ImageRef[]) => refs
       return rows
         .map((row) => toEvent(row, report))
         .filter((event) => event !== undefined)
@@ -356,6 +361,34 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
           return row === undefined ? undefined : toEvent(row, report)
         }),
       events: (sessionId, type) => decoding((report) => readEvents(report, sessionId, type)),
+      eventsPage: (sessionId, { type, after, limit }) =>
+        decoding((report) => {
+          const ofType = type === null ? "" : "AND type = ?"
+          const found = db
+            .prepare(
+              `SELECT ${EVENT_COLUMNS} FROM transcript_events
+               WHERE session_id = ? ${ofType} AND sequence > ? ORDER BY sequence`,
+            )
+            .iterate(
+              ...(type === null ? [sessionId, after ?? 0] : [sessionId, type, after ?? 0]),
+            ) as Iterable<unknown> as Iterable<EventRow>
+          const rows: EventRow[] = []
+          let characters = 0
+          let more = false
+          for (const row of found) {
+            if (rows.length === limit || characters >= EVENTS_PAGE_CHARACTERS) {
+              more = true
+              break
+            }
+            rows.push(row)
+            characters += row.payload.length
+          }
+          return {
+            events: toEvents(rows, report, sessionId),
+            // From the rows read, since one that cannot be decoded is left out of the events.
+            next: more ? rows.at(-1)!.sequence : null,
+          }
+        }),
       items: (sessionId, type) =>
         decoding((report) =>
           readItems(
@@ -387,14 +420,13 @@ export const layerSqliteTranscriptStore = Layer.effect(TranscriptStore)(
             cacheWriteTokens: number
             costUsd: number | null
           }
-          // The type stays a literal in the SQL so the query uses its partial index.
           const latest = (type: "usage" | "context") =>
             db
               .prepare(
                 `SELECT sequence, payload FROM transcript_events
-                 WHERE session_id = ? AND type = '${type}' ORDER BY sequence DESC LIMIT 1`,
+                 WHERE session_id = ? AND type = ? ORDER BY sequence DESC LIMIT 1`,
               )
-              .get(sessionId) as { sequence: number; payload: string } | undefined
+              .get(sessionId, type) as { sequence: number; payload: string } | undefined
           const usageRow = latest("usage")
           // A turn that reports no size (an aborted one) keeps the last size reported.
           const sized =

@@ -102,6 +102,7 @@ export const fakeCtx = (start: Start = {}) => {
     },
     transcript: {
       getEvent: async (eventId) => fullEvents.get(eventId),
+      listEvents: async () => ({ events: [], next: null }),
     },
     sessions: {
       list: async () => [...sessions.values()],

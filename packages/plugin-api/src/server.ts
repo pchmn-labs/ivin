@@ -11,6 +11,7 @@ import type {
 } from "./types.ts"
 
 // A normalised event of a session's transcript; its other fields depend on `type`.
+// A `tool_call` has the `kind` of its tool, such as `edit` or `command`, as `ToolCallItem` does.
 export interface TranscriptEvent {
   readonly type: string
   readonly id: string
@@ -228,6 +229,17 @@ export interface ServerContext {
   readonly transcript: {
     // The event as stored, with its whole output and input; undefined when the transcript no longer holds it.
     readonly getEvent: (eventId: string) => Promise<TranscriptEvent | undefined>
+    // In transcript order, archived sessions included; rejects for a session that does not exist. The events are shortened as those of `transcript.event` are.
+    // A page holds at most 100 events, fewer when they are large: only a null `next` says that it is the last.
+    readonly listEvents: (
+      sessionId: string,
+      options?: {
+        readonly type?: string
+        // The `next` of the page before; null or absent for the first page.
+        readonly after?: number | null
+        readonly limit?: number
+      },
+    ) => Promise<{ readonly events: ReadonlyArray<TranscriptEvent>; readonly next: number | null }>
   }
   readonly sessions: {
     // The sessions of every project, archived ones left out.
