@@ -1,19 +1,22 @@
-import { isOutsideSession } from "@ivin/contracts/plugin"
+import { isOutsideSession, placementSettingKey, resolvePlacement } from "@ivin/contracts/plugin"
 import { SessionNotFound } from "@ivin/contracts/session"
 import { sameSubView, type SubView } from "@ivin/contracts/tab"
 import type { ActionFailure, ViewParams, ViewPlacement } from "@ivin/plugin-api/ui"
 import { Cause, Data, Effect, Exit } from "effect"
 import { AtomRegistry } from "effect/reactivity"
+import type { FedState } from "@ivin/state/fed-state"
 import { serverRuntime } from "../../../core/server-client.ts"
 import { openSessionsAtom } from "../../session/atoms/open-sessions.ts"
 import { settingsWithPluginsAtom, watchedSettingsAtom } from "../../setting/atoms/settings.ts"
+import { sideColumnOf } from "../../tab/atoms/get-side-column.ts"
+import { openSideView } from "../../tab/atoms/open-side-view.ts"
 import { openSubView } from "../../tab/atoms/open-sub-view.ts"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { tabsOf } from "../../tab/atoms/list-tabs.ts"
 import { openPage } from "../../tab/atoms/open-page.ts"
 import { selectedProjectAtom } from "../../project/atoms/selected-project.ts"
 import { settingsPageOpenAtom } from "../../setting/atoms/settings-page.ts"
-import { placementSettingKey, resolvePlacement } from "../rules/placement.ts"
+import { inSideColumn } from "../../tab/rules/side-column.ts"
 import { withSheetViewOpen } from "../rules/overlay-views.ts"
 import type { DeclaredView } from "../rules/view-types.ts"
 import { declaredViewsAtom } from "./registered-views.ts"
@@ -55,9 +58,16 @@ export const openViewAtom = serverRuntime.fn<OpenView>()(
     const dialog = dialogViewOf(sessionId, workingFolder)
 
     // An equal view that is open already is selected where it is, whatever the placement.
-    const stored = registry.get(subViewsOf(sessionId, workingFolder).value)
+    const subViews = subViewsOf(sessionId, workingFolder)
+    const side = sideColumnOf(sessionId, workingFolder)
+    yield* untilLoaded(registry, subViews)
+    yield* untilLoaded(registry, side)
+    const stored = registry.get(subViews.value)
     if (stored.subViews.some((open) => sameSubView(open, opened))) {
       return yield* openSubView(sessionId, workingFolder, opened)
+    }
+    if (inSideColumn(registry.get(side.value), opened)) {
+      return yield* openSideView({ sessionId, workingFolder, view: opened })
     }
     if (registry.get(sheet).views.some((open) => sameSubView(open, opened))) {
       registry.set(sheet, withSheetViewOpen(registry.get(sheet), opened))
@@ -69,10 +79,19 @@ export const openViewAtom = serverRuntime.fn<OpenView>()(
     const where = yield* placementOf(registry, declaration, placement)
     if (where === "sheet") registry.set(sheet, withSheetViewOpen(registry.get(sheet), opened))
     else if (where === "dialog") registry.set(dialog, opened)
+    else if (where === "side") yield* openSideView({ sessionId, workingFolder, view: opened })
     else yield* openSubView(sessionId, workingFolder, opened)
     return undefined
   }),
 )
+
+// A plugin may open a view as the window starts, before it knows which ones are open.
+const untilLoaded = <A>(registry: AtomRegistry.AtomRegistry, state: FedState<A>) =>
+  Effect.suspend(() =>
+    registry.get(state.loaded)
+      ? Effect.void
+      : AtomRegistry.getResult(registry, state.status).pipe(Effect.ignore),
+  )
 
 export interface OpenOutsideSession {
   readonly view: string

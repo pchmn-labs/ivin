@@ -72,6 +72,7 @@ export const coreKeybindings: ReadonlyArray<DefaultKeybinding> = [
   { key: "ctrl+pagedown", command: "tab.nextCardTab", when: null, pluginId: null, mac: false },
   { key: "ctrl+pageup", command: "tab.previousCardTab", when: null, pluginId: null, mac: false },
   { key: "mod+shift+o", command: "view.moveTo", when: null, pluginId: null },
+  { key: "mod+alt+b", command: "view.toggleSideColumn", when: null, pluginId: null },
   { key: "mod+shift+m", command: "composer.chooseModel", when: "composer", pluginId: null },
   { key: "mod+shift+e", command: "composer.chooseEffort", when: "composer", pluginId: null },
   { key: "mod+alt+p", command: "composer.choosePermissionMode", when: "composer", pluginId: null },

@@ -39,11 +39,17 @@ test.each([
   expect(readManifestViews(declared).kind).toBe("invalid")
 })
 
+test.each(["page", "window"])("a view cannot mix side with %s", (outside) => {
+  expect(readManifestViews({ notes: { ...shell, placements: ["side", outside] } }).kind).toBe(
+    "invalid",
+  )
+})
+
 test("a view cannot open both in a session and outside any", () => {
   expect(readManifestViews({ notes: { ...shell, placements: ["subView", "page"] } })).toEqual({
     kind: "invalid",
     reason:
-      'ivin.views.notes.placements cannot mix "page" or "window", which open outside any session, with "subView", "sheet" or "dialog", which open in a session.',
+      'ivin.views.notes.placements cannot mix "page" or "window", which open outside any session, with "subView", "side", "sheet" or "dialog", which open in a session.',
   })
   expect(
     readManifestViews({

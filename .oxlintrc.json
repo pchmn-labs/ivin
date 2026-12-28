@@ -463,6 +463,7 @@
         "packages/ui/src/modules/setting/ui/folded-setting.tsx",
         "packages/ui/src/modules/setting/ui/list-setting.tsx",
         "packages/ui/src/modules/setting/ui/variables-setting.tsx",
+        "packages/ui/src/modules/tab/ui/side-column.tsx",
         "packages/ui/src/modules/transcript/ui/attached-file.tsx",
         "packages/ui/src/modules/transcript/ui/background-tasks-sheet.tsx",
         "packages/ui/src/modules/transcript/ui/earlier-steps-line.tsx",

@@ -72,7 +72,7 @@
 .iv-app[data-window-layout="panels"] > .iv-app__main > :last-child:not(.iv-tab-view),
 .iv-app[data-window-layout="panels"]
   :is(.iv-tab-view__session, .iv-tab-view__page, .iv-tab-view--empty),
-.iv-app[data-window-layout="panels"] .iv-sub-view-card {
+.iv-app[data-window-layout="panels"] :is(.iv-sub-view-card, .iv-side-column) {
   --iv-panel-fill: var(--iv-bg);
   border: 1px solid transparent;
   border-radius: var(--iv-radius-card);
@@ -87,7 +87,7 @@
 /* A page that scrolls itself keeps its own overflow, which clips to the radius too. */
 .iv-app[data-window-layout="panels"]
   :is(.iv-tab-view__session, .iv-tab-view__page, .iv-tab-view--empty),
-.iv-app[data-window-layout="panels"] .iv-sub-view-card {
+.iv-app[data-window-layout="panels"] :is(.iv-sub-view-card, .iv-side-column) {
   overflow: clip;
 }
 
@@ -96,8 +96,14 @@
   min-height: 0;
 }
 
-.iv-app[data-window-layout="panels"] .iv-tab-view__split {
+.iv-app[data-window-layout="panels"] :is(.iv-tab-view__split, .iv-tab-view__columns) {
   gap: var(--iv-window-gap);
+}
+
+.iv-app[data-window-layout="panels"] .iv-tab-view__split[data-card]:not([data-full-width]) {
+  min-width: calc(
+    var(--iv-chat-min-width) + var(--iv-sub-view-card-min-width) + var(--iv-window-gap)
+  );
 }
 
 .iv-app[data-window-layout="panels"] .iv-tab-view__split[data-full-width] .iv-sub-view-card {

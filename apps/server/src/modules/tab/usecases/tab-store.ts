@@ -1,4 +1,4 @@
-import type { SessionTab, SubView, Tab } from "@ivin/contracts/tab"
+import type { SessionTab, SideColumn, SubView, Tab } from "@ivin/contracts/tab"
 import type { GroupedKeys } from "@ivin/contracts/tab-groups"
 import { Context, type Effect } from "effect"
 import type { TabRef } from "../rules/tab-refs.ts"
@@ -42,12 +42,27 @@ export class TabStore extends Context.Service<
       subView: SubView,
       workingFolder: string,
     ) => Effect.Effect<void>
+    // Or the equal view of the side column.
     readonly removeSubView: (sessionId: string, subView: SubView) => Effect.Effect<void>
     // `keys` are `subViewKey`s, the session's sub-views in their new order.
     readonly setSubViewOrder: (sessionId: string, keys: readonly string[]) => Effect.Effect<void>
     readonly selectSubView: (sessionId: string, subView: SubView | null) => Effect.Effect<void>
     readonly layoutOf: (sessionId: string) => Effect.Effect<TabLayout>
     readonly setLayout: (sessionId: string, layout: TabLayout) => Effect.Effect<void>
+    readonly sideViewsOf: (sessionId: string) => Effect.Effect<SideColumn["views"]>
+    readonly appendSideView: (
+      sessionId: string,
+      view: SubView,
+      workingFolder: string,
+    ) => Effect.Effect<void>
+    readonly foldSideView: (
+      sessionId: string,
+      view: SubView,
+      folded: boolean,
+    ) => Effect.Effect<void>
+    readonly isSideColumnHidden: (sessionId: string) => Effect.Effect<boolean>
+    readonly setSideColumnHidden: (sessionId: string, hidden: boolean) => Effect.Effect<void>
+    // This one and `removeSubViewsOutside` cover the side column's views too.
     readonly removeSubViewsOfViews: (views: readonly string[]) => Effect.Effect<void>
     readonly removeSubViewsOutside: (
       sessionId: string,

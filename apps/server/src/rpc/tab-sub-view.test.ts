@@ -1,6 +1,6 @@
 import { ProjectRpcs } from "@ivin/contracts/project"
 import { SessionRpcs } from "@ivin/contracts/session"
-import { subViewKey, TabRpcs, type SubView } from "@ivin/contracts/tab"
+import { subViewKey, TabRpcs, type SideColumn, type SubView } from "@ivin/contracts/tab"
 import { Effect, Layer } from "effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -311,4 +311,99 @@ test("opening a sub-view or going back beside the chat leaves the Session tab", 
     sessionTabSelected: false,
   })
   expect(beside).toMatchObject({ selected: file("a"), fullWidth: false, sessionTabSelected: false })
+})
+
+const onlyViews = (column: SideColumn) => column.views.map((open) => open.view)
+
+test("the side column, its folded view and whether it is hidden are back after a restart, without a view that declares restore: false", async () => {
+  writeViewsPlugin({
+    shell: {
+      title: "Terminal",
+      icon: "terminal",
+      placements: ["side"],
+      defaultPlacement: "side",
+      restore: false,
+    },
+  })
+  const db = newDatabase()
+  const sessionId = await withServer(db, (client) =>
+    Effect.gen(function* () {
+      const sessionId = yield* newTab(client)
+      yield* client["tab.openSubView"]({ sessionId, subView: file("beside") })
+      for (const view of [file("a"), shell("t1"), file("b")])
+        yield* client["tab.openSideView"]({ sessionId, view })
+      yield* client["tab.foldSideView"]({ sessionId, view: file("b"), folded: true })
+      yield* client["tab.hideSideColumn"]({ sessionId, hidden: true })
+      return sessionId
+    }),
+  )
+
+  const { column, subViews } = await withServer(db, (client) =>
+    Effect.all({
+      column: client["tab.getSideColumn"]({ sessionId }),
+      subViews: client["tab.listSubViews"]({ sessionId }),
+    }),
+  )
+
+  expect(column).toEqual({
+    sessionId,
+    views: [
+      { view: file("a"), folded: false },
+      { view: file("b"), folded: true },
+    ],
+    hidden: true,
+  })
+  expect(subViews).toMatchObject({ subViews: [file("beside")], selected: file("beside") })
+})
+
+test("opening a view the hidden column holds unfolds it and shows the column", async () => {
+  const column = await withServer(newDatabase(), (client) =>
+    Effect.gen(function* () {
+      const sessionId = yield* newTab(client)
+      yield* client["tab.openSideView"]({ sessionId, view: file("a") })
+      yield* client["tab.foldSideView"]({ sessionId, view: file("a"), folded: true })
+      yield* client["tab.hideSideColumn"]({ sessionId, hidden: true })
+      return yield* client["tab.openSideView"]({ sessionId, view: file("a") })
+    }),
+  )
+
+  expect(column).toMatchObject({ views: [{ view: file("a"), folded: false }], hidden: false })
+})
+
+test("a view opened in the side column leaves the sub-views, whose neighbour is selected, and comes back from it", async () => {
+  const { inColumn, beside, column, back } = await withServer(newDatabase(), (client) =>
+    Effect.gen(function* () {
+      const sessionId = yield* newTab(client)
+      yield* client["tab.openSubView"]({ sessionId, subView: file("a") })
+      yield* client["tab.openSubView"]({ sessionId, subView: file("b") })
+      const inColumn = yield* client["tab.openSideView"]({ sessionId, view: file("b") })
+      const beside = yield* client["tab.listSubViews"]({ sessionId })
+      const back = yield* client["tab.openSubView"]({ sessionId, subView: file("b") })
+      const column = yield* client["tab.getSideColumn"]({ sessionId })
+      return { inColumn, beside, column, back }
+    }),
+  )
+
+  expect(onlyViews(inColumn)).toEqual([file("b")])
+  expect(beside).toMatchObject({ subViews: [file("a")], selected: file("a") })
+  expect(back).toMatchObject({ subViews: [file("a"), file("b")], selected: file("b") })
+  expect(onlyViews(column)).toEqual([])
+})
+
+test("moving the session to another working folder closes the views of its side column", async () => {
+  const other = join(project, ".worktrees", "other")
+  git(project, "worktree", "add", "--quiet", "-b", "other", other)
+  const column = await withServer(newDatabase(), (client) =>
+    Effect.gen(function* () {
+      const sessionId = yield* newTab(client)
+      yield* client["tab.openSideView"]({ sessionId, view: file("a.txt") })
+      yield* client["session.pickWorkingFolder"]({
+        sessionId,
+        workingFolder: { kind: "existing_worktree", path: other },
+      })
+      return yield* client["tab.getSideColumn"]({ sessionId })
+    }),
+  )
+
+  expect(onlyViews(column)).toEqual([])
 })

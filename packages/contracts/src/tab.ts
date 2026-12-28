@@ -78,9 +78,18 @@ export const TabSubViews = Schema.Struct({
 })
 export type TabSubViews = typeof TabSubViews.Type
 
+// A session's side column, its views from top to bottom. `hidden` is the user's choice, kept while it holds no view.
+export const SideColumn = Schema.Struct({
+  sessionId: Schema.String,
+  views: Schema.Array(Schema.Struct({ view: SubView, folded: Schema.Boolean })),
+  hidden: Schema.Boolean,
+})
+export type SideColumn = typeof SideColumn.Type
+
 export const PushedSubViews = Schema.Struct({
   workingFolder: Schema.String,
   subViews: TabSubViews,
+  sideColumn: SideColumn,
 })
 export type PushedSubViews = typeof PushedSubViews.Type
 
@@ -148,7 +157,7 @@ export const TabRpcs = RpcGroup.make(
   Rpc.make("tab.list", { payload: { projectPath: Schema.String }, success: ProjectTabs }),
   // A project's tabs each time a plugin or a mini-app opens one there, for the window to show.
   Rpc.make("tab.watchPushed", { success: ProjectTabs, stream: true }),
-  // A session's sub-views each time a plugin opens one there, for the window to show.
+  // A session's sub-views and side column each time a plugin opens a view there, for the window to show.
   Rpc.make("tab.watchPushedSubViews", { success: PushedSubViews, stream: true }),
   // Those opened in another working folder than the session's are closed first.
   Rpc.make("tab.listSubViews", {
@@ -182,6 +191,33 @@ export const TabRpcs = RpcGroup.make(
   Rpc.make("tab.selectSessionTab", {
     payload: { sessionId: Schema.String },
     success: TabSubViews,
+    error: SessionNotFound,
+  }),
+  Rpc.make("tab.getSideColumn", {
+    payload: { sessionId: Schema.String },
+    success: SideColumn,
+    error: SessionNotFound,
+  }),
+  // Shows the column with the view unfolded, adding it at the end if the column does not hold it yet.
+  // An equal sub-view moves to the column, as `tab.openSubView` takes an equal view out of it.
+  Rpc.make("tab.openSideView", {
+    payload: { sessionId: Schema.String, view: SubView },
+    success: SideColumn,
+    error: SessionNotFound,
+  }),
+  Rpc.make("tab.closeSideView", {
+    payload: { sessionId: Schema.String, view: SubView },
+    success: SideColumn,
+    error: SessionNotFound,
+  }),
+  Rpc.make("tab.foldSideView", {
+    payload: { sessionId: Schema.String, view: SubView, folded: Schema.Boolean },
+    success: SideColumn,
+    error: SessionNotFound,
+  }),
+  Rpc.make("tab.hideSideColumn", {
+    payload: { sessionId: Schema.String, hidden: Schema.Boolean },
+    success: SideColumn,
     error: SessionNotFound,
   }),
 )

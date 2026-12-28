@@ -1,9 +1,16 @@
 import type { SubView } from "@ivin/contracts/tab"
 import type { ViewPlacement } from "@ivin/plugin-api/ui"
 import { Effect } from "effect"
+import type { AtomRegistry } from "effect/reactivity"
 import { serverRuntime } from "../../../core/server-client.ts"
+import { closeSideView } from "../../tab/atoms/close-side-view.ts"
 import { closeSubView } from "../../tab/atoms/close-sub-view.ts"
+import { sideColumnOf } from "../../tab/atoms/get-side-column.ts"
+import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
+import { openSideView } from "../../tab/atoms/open-side-view.ts"
 import { openSubView } from "../../tab/atoms/open-sub-view.ts"
+import { withSideViewClosed } from "../../tab/rules/side-column.ts"
+import { withSubViewClosed } from "../../tab/rules/sub-views.ts"
 import { withSheetViewClosed, withSheetViewOpen } from "../rules/overlay-views.ts"
 import { dialogViewOf, sheetViewsOf } from "./overlay-views.ts"
 import { NoProjectOpen } from "./open-view.ts"
@@ -26,24 +33,38 @@ export const moveViewAtom = serverRuntime.fn<MoveView>()(
     const registry = get.registry
     const sheet = sheetViewsOf(sessionId, workingFolder)
     const dialog = dialogViewOf(sessionId, workingFolder)
+    const subViews = subViewsOf(sessionId, workingFolder)
+    const side = sideColumnOf(sessionId, workingFolder)
     const sheetBefore = registry.get(sheet)
     const dialogBefore = registry.get(dialog)
-    if (from === "subView") yield* closeSubView(sessionId, workingFolder, view)
-    else if (from === "sheet") registry.set(sheet, withSheetViewClosed(sheetBefore, view))
-    else registry.set(dialog, null)
+    const subViewsBefore = registry.get(subViews.value)
+    const sideBefore = registry.get(side.value)
+    // The server stores both, and takes the view out of one when it opens in the other.
+    const toStored = to === "subView" || to === "side"
+    let putBack: Effect.Effect<void, never, AtomRegistry.AtomRegistry> = Effect.void
+    if (from === "subView") {
+      if (toStored) {
+        yield* subViews.set(withSubViewClosed(subViewsBefore, view))
+        putBack = subViews.set(subViewsBefore)
+      } else yield* closeSubView(sessionId, workingFolder, view)
+    } else if (from === "side") {
+      if (toStored) {
+        yield* side.set(withSideViewClosed(sideBefore, view))
+        putBack = side.set(sideBefore)
+      } else yield* closeSideView({ sessionId, workingFolder, view })
+    } else if (from === "sheet") {
+      registry.set(sheet, withSheetViewClosed(sheetBefore, view))
+      putBack = Effect.sync(() => registry.set(sheet, sheetBefore))
+    } else {
+      registry.set(dialog, null)
+      putBack = Effect.sync(() => registry.set(dialog, dialogBefore))
+    }
 
     if (to === "sheet") registry.set(sheet, withSheetViewOpen(registry.get(sheet), view))
     else if (to === "dialog") registry.set(dialog, view)
-    // Only a sub-view can fail to open, and only after a sheet or dialog view closed: it goes back.
-    else
-      yield* openSubView(sessionId, workingFolder, view).pipe(
-        Effect.onError(() =>
-          Effect.sync(() => {
-            registry.set(sheet, sheetBefore)
-            registry.set(dialog, dialogBefore)
-          }),
-        ),
-      )
+    else if (to === "side")
+      yield* openSideView({ sessionId, workingFolder, view }).pipe(Effect.onError(() => putBack))
+    else yield* openSubView(sessionId, workingFolder, view).pipe(Effect.onError(() => putBack))
     return undefined
   }),
 )

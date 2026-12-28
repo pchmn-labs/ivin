@@ -10,7 +10,7 @@ export type Json =
   | ReadonlyArray<Json>
   | { readonly [key: string]: Json }
 
-export type ViewPlacement = "subView" | "sheet" | "dialog" | "page" | "window"
+export type ViewPlacement = "subView" | "side" | "sheet" | "dialog" | "page" | "window"
 
 // A view's parameters: a JSON object, which with the view's name says which view it is.
 export type ViewParams = { readonly [key: string]: Json }

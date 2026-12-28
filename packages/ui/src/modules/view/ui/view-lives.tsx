@@ -3,6 +3,7 @@ import type { SubView } from "@ivin/contracts/tab"
 import type { ViewLive, ViewParams } from "@ivin/plugin-api/ui"
 import { useContext, useEffect } from "react"
 import { QuietFailureBoundary } from "../../../app/failure-boundary.tsx"
+import { sideColumnOf } from "../../tab/atoms/get-side-column.ts"
 import { subViewsOf } from "../../tab/atoms/list-sub-views.ts"
 import { subViewKey } from "../../tab/rules/sub-views.ts"
 import { dialogViewOf, sheetViewsOf } from "../atoms/overlay-views.ts"
@@ -78,13 +79,19 @@ export function ViewLives({
   workingFolder: string
 }) {
   const { subViews } = useAtomValue(subViewsOf(sessionId, workingFolder).value)
+  const { views: side } = useAtomValue(sideColumnOf(sessionId, workingFolder).value)
   const { views: sheet } = useAtomValue(sheetViewsOf(sessionId, workingFolder))
   const dialog = useAtomValue(dialogViewOf(sessionId, workingFolder))
   return (
     <OwnedViewLives
       owner={sessionId}
       sessionId={sessionId}
-      views={[...subViews, ...sheet, ...(dialog === null ? [] : [dialog])]}
+      views={[
+        ...subViews,
+        ...side.map((open) => open.view),
+        ...sheet,
+        ...(dialog === null ? [] : [dialog]),
+      ]}
     />
   )
 }

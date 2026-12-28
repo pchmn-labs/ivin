@@ -5,7 +5,7 @@ import { createSession } from "../modules/session/usecases/create-session.ts"
 import { SessionFeed } from "../modules/session/usecases/session-feed.ts"
 import { forkFirstMessage, sendMessage } from "../modules/session/usecases/send-message.ts"
 import { addTab } from "../modules/tab/usecases/add-tab.ts"
-import { openSubView } from "../modules/tab/usecases/open-sub-view.ts"
+import { openPluginView } from "../modules/tab/usecases/open-plugin-view.ts"
 import { TabPushes } from "../modules/tab/usecases/tab-pushes.ts"
 import { addAnnotation } from "../modules/annotation/usecases/add-annotation.ts"
 import { AnnotationStore } from "../modules/annotation/usecases/annotation-store.ts"
@@ -36,7 +36,7 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     const webPages = yield* WebPageDriver
     const context = yield* Effect.context<AnnotationStore | AnnotationFeed | PluginBridge>()
     const settingContext = yield* Effect.context<Effect.Services<ReturnType<typeof setSetting>>>()
-    const subViewContext = yield* Effect.context<Effect.Services<ReturnType<typeof openSubView>>>()
+    const viewContext = yield* Effect.context<Effect.Services<ReturnType<typeof openPluginView>>>()
     const sessionContext = yield* Effect.context<
       | Effect.Services<ReturnType<typeof sendMessage>>
       | Effect.Services<ReturnType<typeof createSession>>
@@ -143,9 +143,9 @@ export const layerPluginServices = Layer.effect(PluginServices)(
           Effect.provideContext(settingContext),
           Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
         ),
-      openSubView: (sessionId, subView) =>
-        openSubView(sessionId, subView).pipe(
-          Effect.provideContext(subViewContext),
+      openView: (sessionId, view) =>
+        openPluginView(sessionId, view).pipe(
+          Effect.provideContext(viewContext),
           Effect.andThen(tabPushes.publishSubViews(sessionId)),
           Effect.mapError((error) => new PluginCallFailed({ reason: reason(error) })),
         ),

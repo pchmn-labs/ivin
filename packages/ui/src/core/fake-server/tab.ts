@@ -6,6 +6,7 @@ import {
   pageTabKey,
   tabKey,
   type ProjectTabs,
+  type SideColumn,
   type SubView,
   type Tab,
   type TabSubViews,
@@ -20,6 +21,13 @@ import {
   type TabGroup,
 } from "@ivin/contracts/tab-groups"
 import { reorder } from "../../modules/tab/rules/reorder.ts"
+import {
+  noSideColumn,
+  withSideColumnHidden,
+  withSideViewClosed,
+  withSideViewFolded,
+  withSideViewOpen,
+} from "../../modules/tab/rules/side-column.ts"
 import {
   noSubViews,
   withFullWidth,
@@ -48,6 +56,14 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
   const subViews = new Map<string, TabSubViews>()
   const subViewsOf = (sessionId: string): TabSubViews =>
     subViews.get(sessionId) ?? noSubViews(sessionId)
+
+  const sideColumns = new Map<string, SideColumn>()
+  const sideColumnOf = (sessionId: string) => sideColumns.get(sessionId) ?? noSideColumn(sessionId)
+  const changeSideColumn = (sessionId: string, change: (column: SideColumn) => SideColumn) => {
+    const next = change(sideColumnOf(sessionId))
+    sideColumns.set(sessionId, next)
+    return next
+  }
 
   const tabsOf = (projectPath: string) => tabs.filter((tab) => tab.projectPath === projectPath)
   const groupsOf = new Map<string, ReadonlyArray<TabGroup>>()
@@ -190,6 +206,7 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
       withSession(sessionId, () => subViewsOf(sessionId)),
     "tab.openSubView": ({ sessionId, subView }: { sessionId: string; subView: SubView }) =>
       withSession(sessionId, () => {
+        changeSideColumn(sessionId, (column) => withSideViewClosed(column, subView))
         const next = withSubViewOpen(subViewsOf(sessionId), subView)
         subViews.set(sessionId, next)
         return next
@@ -224,6 +241,24 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
         subViews.set(sessionId, next)
         return next
       }),
+    "tab.getSideColumn": ({ sessionId }) => withSession(sessionId, () => sideColumnOf(sessionId)),
+    "tab.openSideView": ({ sessionId, view }) =>
+      withSession(sessionId, () => {
+        subViews.set(sessionId, withSubViewClosed(subViewsOf(sessionId), view))
+        return changeSideColumn(sessionId, (column) => withSideViewOpen(column, view))
+      }),
+    "tab.closeSideView": ({ sessionId, view }) =>
+      withSession(sessionId, () =>
+        changeSideColumn(sessionId, (column) => withSideViewClosed(column, view)),
+      ),
+    "tab.foldSideView": ({ sessionId, view, folded }) =>
+      withSession(sessionId, () =>
+        changeSideColumn(sessionId, (column) => withSideViewFolded(column, view, folded)),
+      ),
+    "tab.hideSideColumn": ({ sessionId, hidden }) =>
+      withSession(sessionId, () =>
+        changeSideColumn(sessionId, (column) => withSideColumnHidden(column, hidden)),
+      ),
   })
 
   return {
@@ -238,6 +273,7 @@ export const fakeTabSlice = (options: FakeTabOptions = {}) => {
     controls: {
       // Each session's sub-views, as `tab.listSubViews` returns them.
       subViews,
+      sideColumns,
       // Makes the next tab.reorder wait until `release` is called, or fail.
       holdNextReorder: () => {
         let settle!: (ok: boolean) => void

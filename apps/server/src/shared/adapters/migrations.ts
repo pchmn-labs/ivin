@@ -494,6 +494,13 @@ export const migrations: readonly Migration[] = [
       session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE
     )`,
   },
+  {
+    version: 51,
+    // A row of `sub_views` with `side` is a view of the side column, never selected.
+    sql: `ALTER TABLE sub_views ADD COLUMN side INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE sub_views ADD COLUMN folded INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE tabs ADD COLUMN side_column_hidden INTEGER NOT NULL DEFAULT 0`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>
