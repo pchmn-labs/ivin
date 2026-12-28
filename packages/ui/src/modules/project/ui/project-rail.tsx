@@ -4,7 +4,7 @@ import type { Project } from "@ivin/contracts/project"
 import { ContextMenu, IconButton, Tooltip } from "@ivin/kit"
 import { projectsAtom } from "../atoms/list-projects.ts"
 import { selectProjectAtom } from "../atoms/select-project.ts"
-import { waitingCountsAtom } from "../atoms/waiting-counts.ts"
+import { waitingCountsAtom, waitingTonesAtom } from "../atoms/waiting-counts.ts"
 import { useProjectIconPicker } from "../hooks/use-project-icon-picker.ts"
 import { useOpenFolder } from "../hooks/use-open-folder.ts"
 import { projectLabel } from "../rules/project-label.ts"
@@ -15,6 +15,7 @@ import "./project-rail.css"
 function ProjectButton({ project, selected }: { project: Project; selected: boolean }) {
   const selectProject = useAtomSet(selectProjectAtom)
   const waiting = useAtomValue(waitingCountsAtom)[project.path] ?? 0
+  const waitingTone = useAtomValue(waitingTonesAtom)[project.path]
   const label = projectLabel(project.name, waiting)
   const { anchor, close, rememberTrigger, changeIcon } = useProjectIconPicker()
 
@@ -36,7 +37,12 @@ function ProjectButton({ project, selected }: { project: Project; selected: bool
           </button>
         </Tooltip>
         {waiting > 0 && (
-          <span className="iv-project-rail__badge" aria-hidden="true" data-testid="project-waiting">
+          <span
+            className="iv-project-rail__badge"
+            data-tone={waitingTone}
+            aria-hidden="true"
+            data-testid="project-waiting"
+          >
             {waiting}
           </span>
         )}

@@ -13,6 +13,7 @@ import {
   useTellParent,
   type Session,
   type SlotProps,
+  waitingTone,
 } from "@ivin/plugin-api/ui"
 import {
   countText,
@@ -101,6 +102,7 @@ function FamilyLine({ session }: SlotProps["composer.above"]) {
   )
   const only = family.length === 1 ? family[0] : undefined
   const attention = needsYouText(family)
+  const attentionTone = waitingTone(family.map(({ session }) => session))
   const shared = {
     icon: "chats",
     label: countText(family),
@@ -121,6 +123,7 @@ function FamilyLine({ session }: SlotProps["composer.above"]) {
     <LineSheet
       {...shared}
       {...(attention !== undefined && { attention })}
+      {...(attentionTone !== undefined && { attentionTone })}
       open={open}
       onOpenChange={setOpen}
     >

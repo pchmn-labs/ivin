@@ -89,7 +89,7 @@ export function ListRow({
     <div
       className="iv-list-row"
       data-selected={selected || undefined}
-      data-attention={attention || undefined}
+      data-attention={(attention === true ? "attention" : attention) || undefined}
       data-muted={muted || undefined}
       data-testid={testId}
     >

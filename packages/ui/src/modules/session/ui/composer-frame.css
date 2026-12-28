@@ -48,14 +48,27 @@
   border-top-color: var(--iv-attention-outline);
 }
 
-/* A sheet under an attention sheet joins it, and the field then meets that sheet's plain edge. */
+.iv-composer:has(.iv-action-sheet[data-tone="question"]) .iv-message-field {
+  border-top-style: dashed;
+  border-top-color: var(--iv-question-outline);
+}
+
+/* A sheet under an attention or a question sheet joins it, and the field then meets that sheet's plain edge. */
 .iv-composer__sheets:has(.iv-action-sheet[data-tone="attention"])
   .iv-action-sheet[data-tone="neutral"] {
   border-top: 1px dashed var(--iv-attention-outline);
   border-radius: 0;
 }
 
-.iv-composer:has(.iv-action-sheet[data-tone="attention"]):has(.iv-action-sheet[data-tone="neutral"])
+.iv-composer__sheets:has(.iv-action-sheet[data-tone="question"])
+  .iv-action-sheet[data-tone="neutral"] {
+  border-top: 1px dashed var(--iv-question-outline);
+  border-radius: 0;
+}
+
+.iv-composer:has(.iv-action-sheet:is([data-tone="attention"], [data-tone="question"])):has(
+    .iv-action-sheet[data-tone="neutral"]
+  )
   .iv-message-field {
   border-top-style: solid;
   border-top-color: var(--iv-border-strong);
@@ -70,7 +83,7 @@
   border-top-right-radius: 0;
 }
 
-/* Only the sheet right under the attention sheet joins it with a dashed edge. */
+/* Only the sheet right under an attention or a question sheet joins it with a dashed edge. */
 .iv-composer__sheets
   > :is(.iv-action-sheet[data-tone="neutral"], :has(.iv-action-sheet[data-tone="neutral"]))
   ~ .iv-action-sheet[data-tone="neutral"] {

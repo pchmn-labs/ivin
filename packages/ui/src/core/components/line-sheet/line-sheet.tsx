@@ -34,6 +34,7 @@ export function LineSheet({
   title,
   meta,
   attention,
+  attentionTone = "attention",
   open = false,
   onOpenChange,
   onSelect,
@@ -84,7 +85,9 @@ export function LineSheet({
           </span>
         )}
         {!open && attention !== undefined && (
-          <span className="iv-line-sheet__attention">{attention}</span>
+          <span className="iv-line-sheet__attention" data-tone={attentionTone}>
+            {attention}
+          </span>
         )}
         {folds && (
           <span className="iv-line-sheet__chevron" data-open={open || undefined}>

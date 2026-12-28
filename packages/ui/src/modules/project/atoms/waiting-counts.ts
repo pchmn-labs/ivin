@@ -1,3 +1,4 @@
+import { waitingTone } from "@ivin/plugin-api/ui"
 import { Atom } from "effect/reactivity"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
 import { projectsAtom } from "./list-projects.ts"
@@ -11,5 +12,15 @@ export const waitingCountsAtom = Atom.readable((get) =>
       ).length
       return [project.path, waiting]
     }),
+  ),
+)
+
+// By project path: the colour of the sign that stands for its waiting sessions.
+export const waitingTonesAtom = Atom.readable((get) =>
+  Object.fromEntries(
+    get(projectsAtom.value).projects.map((project) => [
+      project.path,
+      waitingTone(get(sessionsOf(project.path).items)),
+    ]),
   ),
 )

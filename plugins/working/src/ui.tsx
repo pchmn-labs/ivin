@@ -21,6 +21,7 @@ import {
   useSessions,
   type ActionFailure,
   type Session,
+  waitingTone,
 } from "@ivin/plugin-api/ui"
 import { workingFor } from "./rules/working-for.ts"
 import { workingSessions } from "./rules/working-sessions.ts"
@@ -94,7 +95,7 @@ function WaitingRow({ session, project }: { session: Session; project: string })
     <Stack as="li">
       <ListRow
         data-testid="working-session"
-        attention
+        attention={waitingTone([session])}
         onSelect={() => openTab(session.id)}
         leading={
           <SessionMark
@@ -259,7 +260,7 @@ function Panel({
         <span>
           Working · <span>{needsYou.length + running.length + finished.length}</span>
           {!open && needsYou.length > 0 && (
-            <Text size="xs" tone="attention">
+            <Text size="xs" tone={waitingTone(needsYou) ?? "attention"}>
               {" "}
               · {needsYou.length} need{needsYou.length === 1 ? "s" : ""} you
             </Text>

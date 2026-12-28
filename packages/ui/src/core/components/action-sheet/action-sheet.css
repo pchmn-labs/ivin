@@ -12,6 +12,11 @@
   border-bottom: 0;
 }
 
+.iv-action-sheet[data-tone="question"] {
+  border: 1px dashed var(--iv-question-outline);
+  border-bottom: 0;
+}
+
 .iv-action-sheet[data-tone="danger"] {
   border-color: color-mix(in srgb, var(--iv-danger) 40%, transparent);
 }
@@ -40,6 +45,11 @@
 
 .iv-action-sheet[data-tone="attention"] .iv-action-sheet__head .iv-icon {
   color: var(--iv-attention);
+}
+
+.iv-action-sheet[data-tone="question"] .iv-action-sheet__title,
+.iv-action-sheet[data-tone="question"] .iv-action-sheet__head .iv-icon {
+  color: var(--iv-question);
 }
 
 .iv-action-sheet[data-tone="danger"] .iv-action-sheet__title,

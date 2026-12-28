@@ -64,6 +64,14 @@
   --iv-status-tile-ring: color-mix(in srgb, var(--iv-attention) 13%, var(--iv-bg-card));
 }
 
+.iv-list-row[data-attention="question"] .iv-status-tile {
+  --iv-status-tile-ring: color-mix(in srgb, var(--iv-question) 8%, var(--iv-bg-card));
+}
+
+.iv-list-row[data-attention="question"]:not([data-selected]):hover .iv-status-tile {
+  --iv-status-tile-ring: color-mix(in srgb, var(--iv-question) 13%, var(--iv-bg-card));
+}
+
 .iv-list-row[data-selected] .iv-status-tile {
   --iv-status-tile-ring: color-mix(in srgb, var(--iv-text) 10%, var(--iv-bg-card));
 }

@@ -107,7 +107,7 @@ By default, a plugin looks like the rest of ivin. This is a recommendation: when
 
 - Build the UI from the components of `@ivin/plugin-api/ui`, and lay it out with `Stack` and `Block`. They already carry ivin's colours, spacing and type, and they follow the user's theme.
 - Pick the component by what the user sees: a list of items to open or act on is `ListRow` in a `ListSection`; a short status is `Pill`; a pull request's or issue's state is `StatusTile`; steps in order are `Steps`; a choice is `ChoiceList` or `OptionList`; an empty list is `EmptyMessage`; a failure is `ErrorMessage`; secondary detail is a `Disclosure`; code or output is `CodeBlock`.
-- Colour means something in ivin: green marks focus, selection and the primary action; amber marks only what waits on the user; red marks only what failed. Give status a colour through `StatusMark` or `Pill`, and keep everything else in the neutral tones.
+- Colour means something in ivin: green marks focus, selection and the primary action; amber marks only what waits on the user, except a question of the agent, which is blue (`waitingTone` picks between the two for waiting sessions); red marks only what failed. Give status a colour through `StatusMark` or `Pill`, and keep everything else in the neutral tones.
 - A style the components do not cover uses the `--iv-` CSS variables (`var(--iv-text-muted)`, `var(--iv-space-2)`), so it still follows the theme.
 
 ## Views

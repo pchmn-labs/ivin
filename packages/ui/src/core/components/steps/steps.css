@@ -46,8 +46,8 @@
 }
 
 .iv-steps__step[aria-current="step"] .iv-steps__dot {
-  border-color: var(--iv-attention);
-  color: var(--iv-attention);
+  border-color: var(--iv-question);
+  color: var(--iv-question);
 }
 
 .iv-steps__step[data-done] .iv-steps__dot {

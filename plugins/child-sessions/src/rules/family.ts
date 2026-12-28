@@ -51,8 +51,12 @@ export const statusText = ({
   return statusLabel(status)
 }
 
-export const statusTone = ({ archivedAt, status }: Pick<Session, "archivedAt" | "status">) => {
+export const statusTone = ({
+  archivedAt,
+  status,
+  waitingFor,
+}: Pick<Session, "archivedAt" | "status" | "waitingFor">) => {
   if (archivedAt !== null) return "faint"
-  if (status === "waiting") return "attention"
+  if (status === "waiting") return waitingFor === "question" ? "question" : "attention"
   return status === "failed" ? "danger" : "faint"
 }

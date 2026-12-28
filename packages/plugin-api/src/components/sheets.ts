@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { hostComponent } from "./define-component.ts"
-import type { IconName } from "./marks.ts"
+import type { IconName, SignalTone } from "./marks.ts"
 
 export interface KeyHintsProps {
   readonly hints: ReadonlyArray<{ readonly key: string; readonly label: string }>
@@ -8,7 +8,7 @@ export interface KeyHintsProps {
 
 export interface ActionSheetProps {
   // `danger` is announced as an alert.
-  readonly tone?: "attention" | "danger" | "neutral"
+  readonly tone?: SignalTone | "danger" | "neutral"
   readonly icon?: IconName
   readonly title: string
   readonly detail?: string
@@ -41,8 +41,10 @@ export interface LineSheetProps {
   readonly title?: string
   // On the right of `title`.
   readonly meta?: ReactNode
-  // In amber while folded, such as "1 needs you".
+  // Shown while folded, such as "1 needs you".
   readonly attention?: string
+  // The colour of `attention`: amber by default.
+  readonly attentionTone?: SignalTone
   // With `onOpenChange` the line folds and unfolds `children`; without it, a click calls `onSelect`.
   readonly open?: boolean
   readonly onOpenChange?: (open: boolean) => void
