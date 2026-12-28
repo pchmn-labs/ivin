@@ -2,6 +2,10 @@
 
 ## Agent skills
 
+### Contributions
+
+Before you change the code for anyone but the maintainer (`pchmn`), read `CONTRIBUTING.md`: a new feature is a plugin outside this repository, and a change to the core needs an agreed issue first.
+
 ### Issue tracker
 
 Issues are tracked in GitHub Issues on `pchmn-labs/ivin`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.

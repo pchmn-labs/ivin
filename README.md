@@ -37,7 +37,7 @@ pnpm check      # lint, format and type-check; the CI also runs the tests
 pnpm bench <before> <after>   # compares the speed, CPU, memory and size of two versions, on macOS (docs/benchmark.md)
 ```
 
-Before writing code, read [AGENTS.md](AGENTS.md) and [docs/conventions/](docs/conventions/README.md).
+To change ivin, start with [CONTRIBUTING.md](CONTRIBUTING.md): most features are plugins. Before writing code, read [AGENTS.md](AGENTS.md) and [docs/conventions/](docs/conventions/README.md).
 
 ## Why
 
