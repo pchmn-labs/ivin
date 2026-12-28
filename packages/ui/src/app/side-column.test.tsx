@@ -1,14 +1,12 @@
-import { RegistryProvider } from "@effect/atom-react"
 import { defineUi, type UiContext, type ViewProps } from "@ivin/plugin-api/ui"
 import { useState } from "react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import { render } from "vitest-browser-react"
-import { serverClientLayerAtom } from "../core/server-client.ts"
-import { AppState, untilOpenSessions } from "../core/test-app-state.tsx"
+import { untilOpenSessions } from "../core/test-app-state.tsx"
 import { builtinPlugins } from "../core/test-builtin-plugins.ts"
 import type { UiPluginEntry } from "../modules/plugin/atoms/activate-plugin.ts"
-import { App } from "./app.tsx"
+import { mountApp } from "./test-app.tsx"
+import { fakeDesktop, openLinksIn } from "./web-links-test-helpers.tsx"
 import { card, item, makeServer, showFiles } from "./open-files-test-helpers.tsx"
 
 const mod = navigator.platform.includes("Mac") ? "Meta" : "Control"
@@ -18,7 +16,10 @@ beforeEach(async () => {
   localStorage.clear()
   await page.viewport(1500, 900)
 })
-afterEach(() => localStorage.clear())
+afterEach(() => {
+  localStorage.clear()
+  vi.unstubAllGlobals()
+})
 
 function Note({ params, placement }: ViewProps) {
   const [draft, setDraft] = useState("")
@@ -62,17 +63,12 @@ const setup = async () => {
     }),
   }
   const server = makeServer()
-  await render(
-    <RegistryProvider initialValues={[[serverClientLayerAtom, server.layer]]}>
-      <AppState />
-      <App plugins={[...builtinPlugins, demo]} />
-    </RegistryProvider>,
-  )
+  await mountApp(server, { height: 800, plugins: [...builtinPlugins, demo] })
   await vi.waitFor(() => expect(context).not.toBeNull())
   await untilOpenSessions(2)
   const open = (id: number, more: { broken?: true } = {}) =>
     context!.views.open("s1", "demo/note", { id, ...more })
-  return { server, open }
+  return { server, open, openView: context!.views.open }
 }
 
 const column = () => page.getByRole("region", { name: "Side column" })
@@ -247,4 +243,64 @@ test("a side view that throws shows its error in its own place", async () => {
     .toHaveTextContent("plugin demo failed — see ivin plugin logs demo")
   await expect.element(body(2)).toBeVisible()
   await expect.element(page.getByRole("textbox", { name: "Message" })).toBeVisible()
+})
+
+test("Hide side column in a view's menu moves the focus to the composer", async () => {
+  const { open } = await setup()
+  await open(1)
+  await menuOf("Note 1").click()
+  await page.getByRole("menuitem", { name: /Hide side column/ }).click()
+  await expect.element(column()).not.toBeInTheDocument()
+  await expect.element(page.getByRole("textbox", { name: "Message" })).toHaveFocus()
+})
+
+test("a side view opened while the window is too narrow says when it will show", async () => {
+  const { open } = await setup()
+  await showFiles()
+  await item("README.md").click()
+  await expect.element(card()).toBeVisible()
+  await page.viewport(1000, 900)
+  await open(1)
+  await expect.element(page.getByText(/once the window is wide enough/).first()).toBeVisible()
+})
+
+test("a session that comes back to its first working folder does not show the view closed by the move", async () => {
+  const { server, open } = await setup()
+  await open(1)
+  await expect.element(body(1)).toBeVisible()
+
+  const home = server.sessions.get("s1")!.workingFolder
+  server.sideColumns.delete("s1")
+  server.moveSession("s1", "/elsewhere")
+  await expect.element(column()).not.toBeInTheDocument()
+  const loads = server.callsOf("tab.getSideColumn")
+  server.moveSession("s1", home)
+
+  await expect.poll(() => server.callsOf("tab.getSideColumn")).toBeGreaterThan(loads)
+  expect(column().query()).toBeNull()
+})
+
+test("a web page follows its card, which the column moves without resizing", async () => {
+  // The width a resize stored, which the room left does not change.
+  localStorage.setItem("ivin.size.sub-view-card", "500")
+  const desktop = fakeDesktop()
+  const { server, open, openView } = await setup()
+  server.setUserSettings(openLinksIn("ivin"))
+  await openView("s1", "browser/page", { url: "https://example.com", pageId: "p1" })
+  const right = () => {
+    const bounds = desktop.webPages.setBounds.mock.calls.at(-1)?.[1] as
+      | { x: number; width: number }
+      | null
+      | undefined
+    return bounds == null ? null : Math.round(bounds.x + bounds.width)
+  }
+  await expect.poll(right).toBe(1500)
+  const cardWidth = () => card().element().getBoundingClientRect().width
+  const width = cardWidth()
+
+  await open(1)
+
+  await expect.element(body(1)).toBeVisible()
+  await expect.poll(right).toBe(Math.round(column().element().getBoundingClientRect().left))
+  expect(cardWidth()).toBe(width)
 })

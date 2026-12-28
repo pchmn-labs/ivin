@@ -42,6 +42,10 @@
   min-width: var(--iv-sub-view-card-min-width);
 }
 
+.iv-tab-view__split[data-on-session] {
+  min-width: var(--iv-chat-min-width);
+}
+
 /* The chat sits over the card's body, under its row of tabs. */
 .iv-tab-view__split[data-full-width] .iv-tab-view__session {
   position: absolute;

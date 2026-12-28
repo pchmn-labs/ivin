@@ -10,7 +10,6 @@ import { moveOutsideSessionAtom, moveViewAtom } from "../atoms/move-view.ts"
 import { declaredViewsAtom } from "../atoms/registered-views.ts"
 import { moveTargets, placementNames } from "../rules/placement.ts"
 import { declaredViewOf } from "../rules/view-title.ts"
-import { NO_ROOM, sideColumnHasRoom } from "../../tab/adapters/side-column-room.ts"
 import { focusViewTab, registerViewMoves } from "../adapters/view-tabs.ts"
 
 // Lets the command palette list the moves of the view the focus is in.
@@ -38,7 +37,6 @@ export function useMoveTo(
   const moveTo = async (to: ViewPlacement) => {
     const exit = await move({ sessionId, workingFolder, view, from, to })
     if (Exit.isFailure(exit)) return notify({ message: "Could not move the view." })
-    if (to === "side" && !sideColumnHasRoom()) return notify({ message: NO_ROOM })
     // A dialog takes the focus itself.
     if (to !== "dialog") focusViewTab(subViewKey(view))
   }

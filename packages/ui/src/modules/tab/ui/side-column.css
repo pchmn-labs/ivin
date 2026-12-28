@@ -4,7 +4,7 @@
 
 /* The column gives way first. Each width adds the minimum widths of the chat (320px), the files card (280px) and the column (240px), with a 6px gap between two of them. */
 @container iv-tab-columns (max-width: 565px) {
-  .iv-tab-view__split:not([data-full-width]) + .iv-side-column-room {
+  .iv-tab-view__split:is(:not([data-full-width]), [data-on-session]) + .iv-side-column-room {
     display: none;
   }
 }

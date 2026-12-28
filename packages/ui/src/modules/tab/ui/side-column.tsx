@@ -2,7 +2,7 @@ import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { subViewKey, type SubView } from "@ivin/contracts/tab"
 import { ContextMenu, ErrorMessage, Icon, IconButton, Menu } from "@ivin/kit"
 import { Exit } from "effect"
-import { useContext, useId, useRef, useState } from "react"
+import { useContext, useEffect, useId, useRef, useState } from "react"
 import { notify } from "../../../core/components/notification/notification-manager.ts"
 import { ResizeHandle } from "../../../core/components/resize-handle/resize-handle.tsx"
 import { useCommandHandler } from "../../command/hooks/use-command-handler.ts"
@@ -12,11 +12,12 @@ import { closingOf, confirmViewClosing } from "../../view/atoms/confirm-closing.
 import { tabMenu, useMoveTo } from "../../view/hooks/use-move-to.ts"
 import { useViewLook } from "../../view/hooks/use-view-look.tsx"
 import { ViewBody } from "../../view/ui/view-body.tsx"
-import { NO_ROOM, sideColumnHasRoom } from "../adapters/side-column-room.ts"
+import { sideColumnHasRoom } from "../adapters/side-column-room.ts"
 import { closeSideViewAtom } from "../atoms/close-side-view.ts"
 import { foldSideViewAtom } from "../atoms/fold-side-view.ts"
 import { sideColumnOf } from "../atoms/get-side-column.ts"
 import { hideSideColumnAtom } from "../atoms/hide-side-column.ts"
+import { sideViewOpenedAtom } from "../atoms/open-side-view.ts"
 import "./side-column.css"
 
 const COLUMN_MIN = 240
@@ -141,6 +142,14 @@ export function SideColumn({
   const hide = useAtomSet(hideSideColumnAtom, { mode: "promiseExit" })
   const [failure, setFailure] = useState<Failure | null>(null)
 
+  const opened = useAtomValue(sideViewOpenedAtom)
+  const seen = useRef(opened)
+  useEffect(() => {
+    if (seen.current === opened) return
+    seen.current = opened
+    if (opened?.sessionId === sessionId) sideColumnHasRoom(sessionId)
+  }, [opened, sessionId])
+
   const closeNow = async (view: SubView, focusNext: boolean) => {
     setFailure(null)
     // Read first: the view's closing is gone once it has closed.
@@ -175,8 +184,9 @@ export function SideColumn({
 
   const setHidden = async (to: boolean, moveFocus: boolean) => {
     setFailure(null)
-    if (moveFocus) focusBeside()
     const exit = await hide({ sessionId, workingFolder, hidden: to })
+    // Not before: a menu that closes gives the focus back to its button.
+    if (moveFocus) focusBeside()
     if (Exit.isFailure(exit))
       notify({ message: `The side column could not be ${to ? "hidden" : "shown"}.` })
   }
@@ -184,10 +194,7 @@ export function SideColumn({
   useCommandHandler(
     "view.toggleSideColumn",
     () => {
-      if (!sideColumnHasRoom()) {
-        notify({ message: NO_ROOM })
-        if (!hidden) return
-      }
+      if (!sideColumnHasRoom(sessionId) && !hidden) return
       void setHidden(!hidden, column.current?.contains(document.activeElement) ?? false)
     },
     views.length > 0,

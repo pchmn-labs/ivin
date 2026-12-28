@@ -1,11 +1,13 @@
 import { useAtomValue } from "@effect/atom-react"
 import { projectsAtom } from "../../project/atoms/list-projects.ts"
 import { sessionsOf } from "../../session/atoms/list-sessions.ts"
+import { useCloseViewsOnMove } from "../../view/hooks/use-close-views-on-move.ts"
 import { ViewLives } from "../../view/ui/view-lives.tsx"
 import { tabsOf } from "../atoms/list-tabs.ts"
 
 function SessionLives({ projectPath, sessionId }: { projectPath: string; sessionId: string }) {
   const workingFolder = useAtomValue(sessionsOf(projectPath).item(sessionId))?.workingFolder
+  useCloseViewsOnMove(sessionId, workingFolder)
   return workingFolder === undefined ? null : (
     <ViewLives sessionId={sessionId} workingFolder={workingFolder} />
   )

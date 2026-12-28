@@ -8,8 +8,8 @@ import { fileScrolls } from "../../file/atoms/file-scroll.ts"
 import { shownLines } from "../../file/atoms/shown-lines.ts"
 import { isKeyOfSession } from "../../file/rules/file-key.ts"
 import { reviewCommentsOf } from "../../review-comment/atoms/list-review-comments.ts"
-import { dropSideColumnsOfAtom } from "../../tab/atoms/get-side-column.ts"
-import { dropSubViewsOfAtom } from "../../tab/atoms/list-sub-views.ts"
+import { dropSideColumnsAtom } from "../../tab/atoms/get-side-column.ts"
+import { dropSubViewsAtom } from "../../tab/atoms/list-sub-views.ts"
 import { terminalsOf } from "../../terminal/atoms/watch-terminals.ts"
 import {
   tasksOf,
@@ -81,8 +81,8 @@ export const forgetSessionAtom = Atom.fnSync(
     sessionAnnotationsOf.drop(ofSession)
     reviewCommentsOf.drop(ofSession)
     terminalsOf.drop(ofSession)
-    get.set(dropSubViewsOfAtom, sessionId)
-    get.set(dropSideColumnsOfAtom, sessionId)
+    get.set(dropSubViewsAtom, (key) => isKeyOfSession(key, sessionId))
+    get.set(dropSideColumnsAtom, (key) => isKeyOfSession(key, sessionId))
     get.set(dropCheckedFilesOfAtom, sessionId)
     for (const family of [
       transcriptOf,
