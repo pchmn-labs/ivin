@@ -147,7 +147,8 @@ test("a jump to an answer folded with the work of a later turn unfolds that work
   server.seedItems("s1", exchanged)
   await render(app(server))
   await expect.element(inTranscript("answer 119")).toBeVisible()
-  expect(inTranscript("answer 71").query()).toBeNull()
+  // Drawn on its own until the page that holds the start of its exchange is loaded.
+  await expect.element(inTranscript("answer 71")).not.toBeInTheDocument()
 
   await page.getByRole("button", { name: "m71" }).click()
 
@@ -159,7 +160,8 @@ test("a jump to an answer under the earlier steps of the running turn shows them
   server.seedItems("s1", exchanged)
   await render(app(server, true, true))
   await expect.element(inTranscript("answer 119")).toBeVisible()
-  expect(inTranscript("answer 71").query()).toBeNull()
+  // Drawn on its own until the page that holds the start of its exchange is loaded.
+  await expect.element(inTranscript("answer 71")).not.toBeInTheDocument()
 
   await page.getByRole("button", { name: "m71" }).click()
 
