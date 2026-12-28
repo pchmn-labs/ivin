@@ -86,6 +86,7 @@ function TrustSheet({
             permissions={plugin.permissions}
             methodDescriptions={plugin.methodDescriptions}
             hasServer={plugin.hasServer}
+            agentInstructions={plugin.agentInstructions}
           />
         )}
         {own.failure !== null && <ErrorMessage message={own.failure} onRetry={own.trust} />}

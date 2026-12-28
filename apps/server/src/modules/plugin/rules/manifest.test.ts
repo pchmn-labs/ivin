@@ -20,6 +20,7 @@ test("a manifest with an id and a UI entry is valid, and its name defaults to it
       icon: null,
       slots: [],
       style: null,
+      agentInstructions: null,
     },
   })
 })
@@ -43,6 +44,22 @@ test("a manifest's description is ivin.description, else package.json's descript
   expect(read({ description: ["a"], ivin: { id: "x", ui: "a.tsx" } })).toMatchObject({
     kind: "invalid",
     reason: expect.stringContaining("description in package.json"),
+  })
+})
+
+test("a manifest's instructions for agents have 500 characters at most", () => {
+  const read = (agentInstructions: unknown) =>
+    readManifest(manifest({ id: "x", server: "a.ts", agentInstructions }))
+  const longest = "x".repeat(500)
+  expect(read(longest)).toMatchObject({ manifest: { agentInstructions: longest } })
+  expect(read("  ")).toMatchObject({ manifest: { agentInstructions: null } })
+  expect(read(`${longest}x`)).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringMatching(/ivin\.agentInstructions.*501.*500/),
+  })
+  expect(read(["Use it."])).toMatchObject({
+    kind: "invalid",
+    reason: expect.stringContaining("ivin.agentInstructions"),
   })
 })
 

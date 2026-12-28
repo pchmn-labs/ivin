@@ -1,6 +1,6 @@
 import type { PluginHalfState, PluginStatus } from "@ivin/contracts/plugin"
 import { Effect } from "effect"
-import { readManifest } from "../rules/manifest.ts"
+import { readManifest, type UiManifest } from "../rules/manifest.ts"
 import { groupOfSource, quarantineGroup } from "../rules/plugin-group.ts"
 import { BuiltinPlugins } from "./builtin-plugins.ts"
 import { describeMethods } from "./describe-methods.ts"
@@ -13,7 +13,10 @@ import { resolveProjectPlugins, sourcedPluginFolders } from "./project-plugins.t
 import { ServerHalves } from "./server-halves.ts"
 import { UserPlugins } from "./user-plugins.ts"
 
-const describe = (description: string | null) => (description === null ? {} : { description })
+const describe = ({ description, agentInstructions }: UiManifest) => ({
+  ...(description !== null && { description }),
+  ...(agentInstructions !== null && { agentInstructions }),
+})
 
 export const listPluginStatus = Effect.gen(function* () {
   const plugins = yield* UserPlugins
@@ -38,7 +41,7 @@ export const listPluginStatus = Effect.gen(function* () {
       continue
     }
     const { id, name, ui, server, permissions } = reading.manifest
-    const about = describe(reading.manifest.description)
+    const about = describe(reading.manifest)
     const group =
       server === null
         ? {}
@@ -89,7 +92,7 @@ export const listPluginStatus = Effect.gen(function* () {
     const reading = readManifest(builtin.manifest)
     if (reading.kind !== "valid" || listed.has(reading.manifest.id)) continue
     const { id, name, permissions } = reading.manifest
-    const about = describe(reading.manifest.description)
+    const about = describe(reading.manifest)
     const group = builtin.server === null ? {} : { group: groupOfSource("builtin") }
     if (disabled.has(id)) {
       statuses.push({
@@ -141,6 +144,9 @@ export const listPluginStatus = Effect.gen(function* () {
       ui: "disabled",
       server: "disabled",
       permissions: plugin.permissions,
+      ...(plugin.agentInstructions !== undefined && {
+        agentInstructions: plugin.agentInstructions,
+      }),
       installedFrom: plugin.source,
       waitsForTrust: "new",
     })
