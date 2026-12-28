@@ -144,11 +144,15 @@ Something a plugin shows, opened with parameters: a file, a diff, notes. It is i
 _Avoid_: panel, widget
 
 **Placement**:
-Where a view opens: for a session's view, as a sub-view, in the sheet docked on the composer, or in a dialog; for a view outside any session, as a `page` in the tab bar or over the whole `window`.
+Where a view opens: for a session's view, as a sub-view, in the **side column**, in the sheet docked on the composer, or in a dialog; for a view outside any session, as a `page` in the tab bar or over the whole `window`.
 
 **Sub-view**:
 A view opened in a tab's own row, beside its chat or across the main area in full width.
 _Avoid_: editor, pane
+
+**Side column**:
+The column at the right of a session's tab that holds the views opened there, stacked, and stays visible beside the chat and the sub-views, in full width too.
+_Avoid_: right panel, right sidebar
 
 **Terminal**:
 A shell the user runs in a session's working folder, shown as a view. It is not restored after a relaunch.

@@ -16,7 +16,6 @@ import { Icon } from "@ivin/kit"
 import { Text } from "../../../core/components/text/text.tsx"
 import { statusLabel } from "@ivin/plugin-api/ui"
 import { ImageViewer } from "../../transcript/ui/image-viewer.tsx"
-import { useCloseViewsOnMove } from "../../view/hooks/use-close-views-on-move.ts"
 import { ViewDialog } from "../../view/ui/view-dialog.tsx"
 import { ViewSheet } from "../../view/ui/view-sheet.tsx"
 import { sheetViewsOf } from "../../view/atoms/overlay-views.ts"
@@ -46,7 +45,6 @@ function OpenSession({
     (project) => project.path === projectPath,
   )?.name
   const workingFolder = session?.workingFolder
-  useCloseViewsOnMove(sessionId, workingFolder)
   // `notifications` is false while a full-width file hides the chat.
   useMarkSeen(session, notifications)
   const sheetViews = useAtomValue(sheetViewsOf(sessionId, workingFolder ?? ""))

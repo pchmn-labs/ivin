@@ -1,0 +1,160 @@
+.iv-side-column-room {
+  display: contents;
+}
+
+/* The column gives way first. Each width adds the minimum widths of the chat (320px), the files card (280px) and the column (240px), with a 6px gap between two of them. */
+@container iv-tab-columns (max-width: 565px) {
+  .iv-tab-view__split:is(:not([data-full-width]), [data-on-session]) + .iv-side-column-room {
+    display: none;
+  }
+}
+
+@container iv-tab-columns (max-width: 851px) {
+  .iv-tab-view__split[data-card]:not([data-full-width]) + .iv-side-column-room {
+    display: none;
+  }
+}
+
+@container iv-tab-columns (max-width: 525px) {
+  .iv-side-column-room {
+    display: none;
+  }
+}
+
+.iv-side-column {
+  position: relative;
+  display: flex;
+  flex: 0 1 var(--iv-side-column-width, var(--iv-card-width));
+  flex-direction: column;
+  min-width: var(--iv-side-column-min-width);
+  min-height: 0;
+  overflow: clip;
+  isolation: isolate;
+  border-left: 1px solid var(--iv-border);
+  /* As in the files card, what paints the card's ground inside follows the column's. */
+  --iv-bg-card: var(--iv-bg);
+  background: var(--iv-bg);
+}
+
+.iv-side-column[hidden],
+.iv-side-view__body[hidden] {
+  display: none;
+}
+
+.iv-side-column > .iv-resize-handle[data-edge="left"]::after {
+  left: -1px;
+  width: 1px;
+}
+
+.iv-side-column__failure {
+  flex: none;
+  padding: var(--iv-space-2) var(--iv-space-3);
+}
+
+.iv-side-column__views {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.iv-side-view {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  min-height: 160px;
+}
+
+.iv-side-view[data-folded] {
+  flex: none;
+  min-height: 0;
+}
+
+.iv-side-view + .iv-side-view {
+  border-top: 1px solid var(--iv-border);
+}
+
+.iv-side-view__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--iv-space-1);
+  height: var(--iv-tab-row-height);
+  padding: 0 calc((var(--iv-tab-row-height) - var(--iv-tab-height)) / 2);
+}
+
+.iv-side-view__heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.iv-side-view__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  width: 100%;
+  height: var(--iv-tab-height);
+  padding: 0 var(--iv-space-2);
+  border: 0;
+  border-radius: var(--iv-radius-md);
+  background: transparent;
+  color: var(--iv-text);
+  font: inherit;
+  font-size: var(--iv-text-sm);
+  text-align: start;
+}
+
+.iv-side-view__fold:hover {
+  background: var(--iv-bg-hover);
+}
+
+.iv-side-view__fold:focus-visible {
+  outline: 2px solid var(--iv-focus-ring);
+  outline-offset: 0;
+}
+
+.iv-side-view__chevron,
+.iv-side-view__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--iv-text-muted);
+}
+
+.iv-side-view__chevron {
+  transition: rotate var(--iv-duration-fast) var(--iv-ease-out);
+}
+
+.iv-side-view__fold[aria-expanded="true"] .iv-side-view__chevron {
+  rotate: 90deg;
+}
+
+.iv-side-view__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--iv-weight-medium);
+  white-space: nowrap;
+  animation: iv-cut-fade-end linear both;
+  animation-timeline: scroll(self inline);
+}
+
+.iv-side-view__detail {
+  color: var(--iv-text-faint);
+}
+
+.iv-side-view__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-side-view__chevron {
+    transition: none;
+  }
+}

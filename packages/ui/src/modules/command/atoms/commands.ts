@@ -71,6 +71,7 @@ export const coreCommands: ReadonlyArray<Command> = [
     ["tab.previousCardTab", "Previous tab of the files card"],
     ["tab.focusCard", "Focus files card"],
     ["view.moveTo", "Move view to…"],
+    ["view.toggleSideColumn", "Toggle side column"],
     ["view.closeWindow", "Close the view over the window"],
   ]),
   ...group("Files", [

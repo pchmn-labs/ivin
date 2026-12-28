@@ -72,10 +72,7 @@ export class PluginServices extends Context.Service<
       key: string,
       value: Schema.Json,
     ) => Effect.Effect<void, PluginCallFailed>
-    readonly openSubView: (
-      sessionId: string,
-      subView: SubView,
-    ) => Effect.Effect<void, PluginCallFailed>
+    readonly openView: (sessionId: string, view: SubView) => Effect.Effect<void, PluginCallFailed>
     readonly driveWebPage: (
       request: WebPageDriverRequest,
     ) => Effect.Effect<unknown, PluginCallFailed>

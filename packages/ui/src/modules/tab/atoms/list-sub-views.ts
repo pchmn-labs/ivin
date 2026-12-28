@@ -25,11 +25,11 @@ const family = strongFamily((key: string) => {
 export const subViewsOf = (sessionId: string, workingFolder: string) =>
   family(`${sessionId}\n${workingFolder}`)
 
-export const dropSubViewsOfAtom = Atom.writable(
+// Keys are `<session id>\n<working folder>`.
+export const dropSubViewsAtom = Atom.writable(
   () => undefined,
-  (ctx, sessionId: string) => {
-    const ofSession = (key: string) => key.startsWith(`${sessionId}\n`)
-    family.drop(ofSession)
-    ctx.set(states.drop, ofSession)
+  (ctx, match: (key: string) => boolean) => {
+    family.drop(match)
+    ctx.set(states.drop, match)
   },
 )

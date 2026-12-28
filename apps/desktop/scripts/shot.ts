@@ -28,6 +28,7 @@ import { server } from "./shot/scenarios/server.ts"
 import { sessionMessages } from "./shot/scenarios/session-messages.ts"
 import { sessions } from "./shot/scenarios/sessions.ts"
 import { settings } from "./shot/scenarios/settings.ts"
+import { sideColumn } from "./shot/scenarios/side-column.ts"
 import { terminal } from "./shot/scenarios/terminal.ts"
 import { themes } from "./shot/scenarios/themes.ts"
 import { thinking } from "./shot/scenarios/thinking.ts"
@@ -69,6 +70,7 @@ const scenarios: readonly Scenario[] = [
   worktreesDialog,
   gitFailure,
   workspace,
+  sideColumn,
   terminal,
   browser,
   browserTools,

@@ -11,10 +11,22 @@
   justify-content: center;
 }
 
-.iv-tab-view__split {
+.iv-tab-view__columns {
   display: flex;
   flex: 1;
   min-height: 0;
+  container: iv-tab-columns / inline-size;
+}
+
+.iv-tab-view__split {
+  display: flex;
+  flex: 1;
+  min-width: var(--iv-chat-min-width);
+  min-height: 0;
+}
+
+.iv-tab-view__split[data-card] {
+  min-width: calc(var(--iv-chat-min-width) + var(--iv-sub-view-card-min-width));
 }
 
 .iv-tab-view__session {
@@ -27,6 +39,11 @@
 
 .iv-tab-view__split[data-full-width] {
   position: relative;
+  min-width: var(--iv-sub-view-card-min-width);
+}
+
+.iv-tab-view__split[data-on-session] {
+  min-width: var(--iv-chat-min-width);
 }
 
 /* The chat sits over the card's body, under its row of tabs. */

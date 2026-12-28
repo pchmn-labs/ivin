@@ -21,6 +21,7 @@ import {
 } from "../../../shared/adapters/focus-when-shown.ts"
 import { tabsOf } from "../atoms/list-tabs.ts"
 import { useMoveToCommand } from "../../view/hooks/use-move-to-command.ts"
+import { SideColumn } from "./side-column.tsx"
 import { SubViewCard } from "./sub-view-card.tsx"
 import { ViewBody } from "../../view/ui/view-body.tsx"
 import { useClosePage } from "../hooks/use-close-page.ts"
@@ -46,39 +47,57 @@ function SessionTab({ projectPath, sessionId }: { projectPath: string; sessionId
   useMoveToCommand()
   const selectSessionTab = useAtomSet(selectSessionTabAtom)
   const chat = useRef<HTMLDivElement>(null)
+  const split = useRef<HTMLDivElement>(null)
+  const focusComposer = () =>
+    focusWhenShown(() => firstMatch(chat.current, COMPOSER_TARGETS), { onFocus: caretAtEnd })
   useCommandHandler("composer.focus", () => {
     if (chatHidden && workingFolder !== undefined) selectSessionTab({ sessionId, workingFolder })
-    focusWhenShown(() => firstMatch(chat.current, COMPOSER_TARGETS), { onFocus: caretAtEnd })
+    focusComposer()
   })
+  const focusBesideColumn = () =>
+    chatHidden
+      ? focusWhenShown(() => firstMatch(split.current, ['[role="tab"][aria-selected="true"]']))
+      : focusComposer()
   return (
     <>
-      <div
-        className="iv-tab-view__split"
-        data-link-session={sessionId}
-        data-full-width={fullWidth || undefined}
-        data-on-session={onSession || undefined}
-      >
+      <div className="iv-tab-view__columns" data-link-session={sessionId}>
         <div
-          ref={chat}
-          className="iv-tab-view__session"
-          role={fullWidth ? "tabpanel" : undefined}
-          aria-label={fullWidth ? "Session" : undefined}
-          // Kept mounted under a file, so the chat keeps its scroll and its draft.
-          inert={(fullWidth && !onSession) || undefined}
+          ref={split}
+          className="iv-tab-view__split"
+          data-card={(subViews !== null && subViews.selected !== null) || undefined}
+          data-full-width={fullWidth || undefined}
+          data-on-session={onSession || undefined}
         >
-          {!fullWidth && session !== undefined && <SessionHeader session={session} />}
-          <SessionView
-            projectPath={projectPath}
-            sessionId={sessionId}
-            notifications={!chatHidden}
-            sideActions={fullWidth}
-          />
+          <div
+            ref={chat}
+            className="iv-tab-view__session"
+            role={fullWidth ? "tabpanel" : undefined}
+            aria-label={fullWidth ? "Session" : undefined}
+            // Kept mounted under a file, so the chat keeps its scroll and its draft.
+            inert={(fullWidth && !onSession) || undefined}
+          >
+            {!fullWidth && session !== undefined && <SessionHeader session={session} />}
+            <SessionView
+              projectPath={projectPath}
+              sessionId={sessionId}
+              notifications={!chatHidden}
+              sideActions={fullWidth}
+            />
+          </div>
+          {session !== undefined && (
+            <SubViewCard
+              sessionId={sessionId}
+              workingFolder={session.workingFolder}
+              harnessMark={HARNESSES[session.harness].mark}
+            />
+          )}
         </div>
-        {session !== undefined && (
-          <SubViewCard
+        {workingFolder !== undefined && (
+          <SideColumn
+            key={workingFolder}
             sessionId={sessionId}
-            workingFolder={session.workingFolder}
-            harnessMark={HARNESSES[session.harness].mark}
+            workingFolder={workingFolder}
+            focusBeside={focusBesideColumn}
           />
         )}
       </div>

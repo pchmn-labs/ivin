@@ -1,6 +1,6 @@
 import type { ViewPlacement } from "@ivin/plugin-api/ui"
 
-// Frames mark themselves `data-view-frame` with their placement; a view's tab, or the dialog's title, `data-view-tab` with its key.
+// Frames mark themselves `data-view-frame` with their placement; a view's tab, title or heading is `data-view-tab` with its key.
 // A `page` frame's tab is in the tab bar, outside it: the frame names it with `data-view-key`.
 
 export const focusViewTab = (key: string) =>
@@ -10,11 +10,13 @@ export const focusViewTab = (key: string) =>
       ?.focus(),
   )
 
-// Without the focus in a view, the view on top: the whole window, the dialog, the sheet, then the main area.
-const FALLBACK = ["window", "dialog", "sheet", "subView", "page"]
+// Without the focus in a view, the view on top: the whole window, the dialog, the sheet, then the main area, then the side column.
+const FALLBACK = ["window", "dialog", "sheet", "subView", "side", "page"]
 
 const frameInFocus = (): HTMLElement | undefined => {
-  const frames = [...document.querySelectorAll<HTMLElement>("[data-view-frame]")]
+  const frames = [...document.querySelectorAll<HTMLElement>("[data-view-frame]")].filter((frame) =>
+    frame.checkVisibility(),
+  )
   return (
     frames.find((frame) => frame.contains(document.activeElement)) ??
     FALLBACK.map((placement) =>

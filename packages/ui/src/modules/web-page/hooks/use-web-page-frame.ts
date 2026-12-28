@@ -129,14 +129,17 @@ export function useWebPageFrame(
       watchOverlays(viewport, true)
       schedule()
     })
+    const hostSize = new ResizeObserver(schedule)
     for (
       let ancestor = element.current?.parentElement ?? null;
       ancestor !== null && ancestor !== document.body;
       ancestor = ancestor.parentElement
-    )
+    ) {
       mutations.observe(ancestor, WATCHED)
+      // The side column moves the files card without resizing it, but resizes what holds it.
+      hostSize.observe(ancestor)
+    }
     mutations.observe(document.body, { childList: true, ...WATCHED })
-    const hostSize = new ResizeObserver(schedule)
     if (element.current !== null) hostSize.observe(element.current)
     window.addEventListener("resize", schedule)
     const SIGNALS = ["scroll", "transitionend", "animationend"] as const

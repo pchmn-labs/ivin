@@ -29,7 +29,14 @@ export const HOST_SLOT_PREFIXES = [
   "onboarding",
 ] as const
 
-export const ViewPlacement = Schema.Literals(["subView", "sheet", "dialog", "page", "window"])
+export const ViewPlacement = Schema.Literals([
+  "subView",
+  "side",
+  "sheet",
+  "dialog",
+  "page",
+  "window",
+])
 export type ViewPlacement = typeof ViewPlacement.Type
 
 // A view opens either for a session or outside any; its placements are all of one side.
@@ -43,10 +50,25 @@ export const ViewDeclaration = Schema.Struct({
   icon: Schema.String,
   placements: Schema.Array(ViewPlacement),
   defaultPlacement: ViewPlacement,
-  // A sub-view or a `page` tab that is not restored is dropped when the server starts.
+  // A sub-view, a view of the side column or a `page` tab that is not restored is dropped when the server starts.
   restore: Schema.Boolean,
 })
 export type ViewDeclaration = typeof ViewDeclaration.Type
+
+export const placementSettingKey = (view: string) => `${view}.placement`
+
+// The user's setting, then the caller's, then the default; each only if it is one of the view's placements.
+export const resolvePlacement = (
+  declaration: Pick<ViewDeclaration, "placements" | "defaultPlacement">,
+  setting: unknown,
+  caller?: ViewPlacement,
+): ViewPlacement => {
+  const allowed = (placement: unknown): placement is ViewPlacement =>
+    declaration.placements.some((candidate) => candidate === placement)
+  if (allowed(setting)) return setting
+  if (caller !== undefined && allowed(caller)) return caller
+  return declaration.defaultPlacement
+}
 
 export const UserPlugin = Schema.Union([
   // `bundle` is the file name of the compiled UI half in ivin's plugin cache.

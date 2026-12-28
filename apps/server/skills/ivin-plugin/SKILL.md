@@ -120,7 +120,9 @@ A view is a screen the plugin declares in `package.json` and registers in `activ
 
 `ctx.views.register("board", { component })` provides its component; `ctx.views.open(sessionId, "<id>/board", params)` opens it. The user picks the placement with the setting `<id>.board.placement`.
 
-A view that belongs to no session, such as notes, declares `page` (a tab of the project's tab bar that fills the main area), `window` (over the whole window, like the settings page), or both, and nothing else: mixing them with `subView`, `sheet` or `dialog` makes the manifest invalid. Its component gets `OutsideSessionViewProps` (`params`, `placement`, `close`, no `sessionId`), and the plugin opens it from its own command or UI, since the app adds no button for it:
+A session's view can open in four placements: `subView` (a tab beside the chat), `side` (a column at the right of the window), `sheet` (docked on the composer) and `dialog`. Pick `side` for a view that follows the session, such as cards the agent sends or the files it touched: it stays visible while the user opens files, where a sub-view shows one at a time. The column stacks its views, each under a heading that folds it, and is about 300px wide, so lay the view out for a narrow width. A folded view, or one in a hidden column, stays mounted.
+
+A view that belongs to no session, such as notes, declares `page` (a tab of the project's tab bar that fills the main area), `window` (over the whole window, like the settings page), or both, and nothing else: mixing them with `subView`, `side`, `sheet` or `dialog` makes the manifest invalid. Its component gets `OutsideSessionViewProps` (`params`, `placement`, `close`, no `sessionId`), and the plugin opens it from its own command or UI, since the app adds no button for it:
 
 ```json
 "views": { "notes": { "title": "Notes", "icon": "file", "placements": ["page", "window"], "defaultPlacement": "page" } }

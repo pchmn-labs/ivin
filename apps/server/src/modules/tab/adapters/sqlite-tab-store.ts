@@ -247,7 +247,7 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
           (
             db
               .prepare(
-                "SELECT view, params, working_folder, selected FROM sub_views WHERE session_id = ? ORDER BY position",
+                "SELECT view, params, working_folder, selected FROM sub_views WHERE session_id = ? AND side = 0 ORDER BY position",
               )
               .all(sessionId) as unknown as SubViewRow[]
           ).map(toStoredSubView),
@@ -255,7 +255,8 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
       appendSubView: (sessionId, subView, workingFolder) =>
         Effect.sync(() => {
           db.prepare(
-            `INSERT INTO sub_views (session_id, position, view, params, working_folder)
+            // Replaces an equal view of the side column.
+            `INSERT OR REPLACE INTO sub_views (session_id, position, view, params, working_folder)
              VALUES (?, (SELECT COALESCE(MAX(position) + 1, 0) FROM sub_views WHERE session_id = ?), ?, ?, ?)`,
           ).run(sessionId, sessionId, subView.view, canonicalJson(subView.params), workingFolder)
         }),
@@ -273,7 +274,7 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
             "UPDATE sub_views SET position = ? WHERE session_id = ? AND view = ? AND params = ?",
           )
           const stored = db
-            .prepare("SELECT view, params FROM sub_views WHERE session_id = ?")
+            .prepare("SELECT view, params FROM sub_views WHERE session_id = ? AND side = 0")
             .all(sessionId) as unknown as Pick<SubViewRow, "view" | "params">[]
           const byKey = new Map(
             stored.map((row) => [
@@ -319,8 +320,48 @@ export const layerSqliteTabStore = Layer.effect(TabStore)(
           // A tab with sub-views always has one selected.
           db.exec(
             `UPDATE sub_views SET selected = 1 WHERE (session_id, position) IN (
-               SELECT session_id, MAX(position) FROM sub_views GROUP BY session_id HAVING SUM(selected) = 0
+               SELECT session_id, MAX(position) FROM sub_views WHERE side = 0 GROUP BY session_id HAVING SUM(selected) = 0
              )`,
+          )
+        }),
+      sideViewsOf: (sessionId) =>
+        Effect.sync(() =>
+          (
+            db
+              .prepare(
+                "SELECT view, params, folded FROM sub_views WHERE session_id = ? AND side = 1 ORDER BY position",
+              )
+              .all(sessionId) as { view: string; params: string; folded: number }[]
+          ).map((row) => ({
+            view: { view: row.view, params: JSON.parse(row.params) },
+            folded: row.folded === 1,
+          })),
+        ),
+      appendSideView: (sessionId, view, workingFolder) =>
+        Effect.sync(() => {
+          db.prepare(
+            `INSERT INTO sub_views (session_id, position, view, params, working_folder, side)
+             VALUES (?, (SELECT COALESCE(MAX(position) + 1, 0) FROM sub_views WHERE session_id = ?), ?, ?, ?, 1)`,
+          ).run(sessionId, sessionId, view.view, canonicalJson(view.params), workingFolder)
+        }),
+      foldSideView: (sessionId, view, folded) =>
+        Effect.sync(() => {
+          db.prepare(
+            "UPDATE sub_views SET folded = ? WHERE session_id = ? AND view = ? AND params = ? AND side = 1",
+          ).run(Number(folded), sessionId, view.view, canonicalJson(view.params))
+        }),
+      isSideColumnHidden: (sessionId) =>
+        Effect.sync(() => {
+          const row = db
+            .prepare("SELECT side_column_hidden FROM tabs WHERE session_id = ?")
+            .get(sessionId) as { side_column_hidden: number } | undefined
+          return row?.side_column_hidden === 1
+        }),
+      setSideColumnHidden: (sessionId, hidden) =>
+        Effect.sync(() => {
+          db.prepare("UPDATE tabs SET side_column_hidden = ? WHERE session_id = ?").run(
+            Number(hidden),
+            sessionId,
           )
         }),
       removeSubViewsOutside: (sessionId, workingFolder) =>

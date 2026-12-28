@@ -10,14 +10,19 @@ import { SessionTerminals } from "../../modules/session/usecases/session-termina
 import { layerSqliteTabStore } from "../../modules/tab/adapters/sqlite-tab-store.ts"
 import { changeGroup } from "../../modules/tab/usecases/change-group.ts"
 import { closePage } from "../../modules/tab/usecases/close-page.ts"
+import { closeSideView } from "../../modules/tab/usecases/close-side-view.ts"
 import { closeSubView } from "../../modules/tab/usecases/close-sub-view.ts"
 import { closeTab } from "../../modules/tab/usecases/close-tab.ts"
 import { createGroup } from "../../modules/tab/usecases/create-group.ts"
 import { layerUnrestoredSubViewsDropped } from "../../modules/tab/usecases/drop-unrestored-sub-views.ts"
+import { foldSideView } from "../../modules/tab/usecases/fold-side-view.ts"
+import { getSideColumn } from "../../modules/tab/usecases/get-side-column.ts"
+import { hideSideColumn } from "../../modules/tab/usecases/hide-side-column.ts"
 import { layerImageCompression } from "../../modules/tab/usecases/image-compression.ts"
 import { listSubViews } from "../../modules/tab/usecases/list-sub-views.ts"
 import { listTabs } from "../../modules/tab/usecases/list-tabs.ts"
 import { openPage } from "../../modules/tab/usecases/open-page.ts"
+import { openSideView } from "../../modules/tab/usecases/open-side-view.ts"
 import { openSubView } from "../../modules/tab/usecases/open-sub-view.ts"
 import { openTab } from "../../modules/tab/usecases/open-tab.ts"
 import { layerProjectTabs } from "../../modules/tab/usecases/project-tabs.ts"
@@ -100,12 +105,11 @@ export const tabHandlers = TabRpcs.toLayer(
                 Effect.gen(function* () {
                   const session = yield* sessions.findById(sessionId)
                   if (session === null) return null
-                  const subViews = yield* listSubViews(sessionId).pipe(
-                    Effect.catchTag("SessionNotFound", () => Effect.succeed(null)),
-                  )
-                  return subViews === null
-                    ? null
-                    : { workingFolder: session.workingFolder, subViews }
+                  return yield* Effect.all({
+                    workingFolder: Effect.succeed(session.workingFolder),
+                    subViews: listSubViews(sessionId),
+                    sideColumn: getSideColumn(sessionId),
+                  }).pipe(Effect.catchTag("SessionNotFound", () => Effect.succeed(null)))
                 }),
               ),
               Stream.filter((value) => value !== null),
@@ -118,6 +122,11 @@ export const tabHandlers = TabRpcs.toLayer(
       "tab.reorderSubViews": ({ sessionId, keys }) => reorderSubViews(sessionId, keys),
       "tab.setFullWidth": ({ sessionId, fullWidth }) => setFullWidth(sessionId, fullWidth),
       "tab.selectSessionTab": ({ sessionId }) => selectSessionTab(sessionId),
+      "tab.getSideColumn": ({ sessionId }) => getSideColumn(sessionId),
+      "tab.openSideView": ({ sessionId, view }) => openSideView(sessionId, view),
+      "tab.closeSideView": ({ sessionId, view }) => closeSideView(sessionId, view),
+      "tab.foldSideView": ({ sessionId, view, folded }) => foldSideView(sessionId, view, folded),
+      "tab.hideSideColumn": ({ sessionId, hidden }) => hideSideColumn(sessionId, hidden),
     }),
   ),
 )

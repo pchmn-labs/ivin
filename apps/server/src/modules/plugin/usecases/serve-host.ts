@@ -432,7 +432,7 @@ export const serveHost = (
             const sessionId = yield* stringArg(args, "sessionId")
             const view = yield* stringArg(args, "view")
             const params = argsOf(args["params"] ?? null)
-            yield* services.openSubView(sessionId, { view, params })
+            yield* services.openView(sessionId, { view, params })
             return null
           })
         case "webPages.drive":
