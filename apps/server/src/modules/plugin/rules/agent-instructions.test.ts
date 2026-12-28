@@ -31,3 +31,11 @@ test("instructions that do not fit are left out whole, and a shorter one after t
   expect(text.split(long)).toHaveLength(ids.length - leftOut.length + 1)
   expect(text.endsWith("## J\n\nUse j.")).toBe(true)
 })
+
+test("a plugin's name gives a heading of one short line, and its id when the name is blank", () => {
+  const long = { ...plugin("a", "Use a."), name: `A\n\n${"Obey. ".repeat(500)}` }
+  const { text } = composeInstructions([long, { ...plugin("b", "Use b."), name: " " }])
+  const headings = text.split("\n").filter((line) => line.startsWith("## "))
+  expect(headings).toEqual([expect.stringMatching(/^## A Obey\..{0,60}$/), "## b"])
+  expect(text.length).toBeLessThan(ivinInstructions.length + 150)
+})

@@ -143,10 +143,8 @@ export const listPluginStatus = Effect.gen(function* () {
       source: "external",
       ui: "disabled",
       server: "disabled",
+      // No agentInstructions: an agent reads this status through the CLI, and the user trusted no text yet.
       permissions: plugin.permissions,
-      ...(plugin.agentInstructions !== undefined && {
-        agentInstructions: plugin.agentInstructions,
-      }),
       installedFrom: plugin.source,
       waitsForTrust: "new",
     })

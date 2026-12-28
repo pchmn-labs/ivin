@@ -47,7 +47,7 @@ test("a manifest's description is ivin.description, else package.json's descript
   })
 })
 
-test("a manifest's instructions for agents have 500 characters at most", () => {
+test("a manifest's instructions for agents have 500 characters at most, all visible", () => {
   const read = (agentInstructions: unknown) =>
     readManifest(manifest({ id: "x", server: "a.ts", agentInstructions }))
   const longest = "x".repeat(500)
@@ -57,6 +57,13 @@ test("a manifest's instructions for agents have 500 characters at most", () => {
     kind: "invalid",
     reason: expect.stringMatching(/ivin\.agentInstructions.*501.*500/),
   })
+  expect(read("Use it.\nThen\tstop.")).toMatchObject({ kind: "valid" })
+  for (const hidden of ["\u{E0041}", "\u202E", "\u200B", "\uFE01"]) {
+    expect(read(`Use it.${hidden}`)).toMatchObject({
+      kind: "invalid",
+      reason: expect.stringContaining("invisible character"),
+    })
+  }
   expect(read(["Use it."])).toMatchObject({
     kind: "invalid",
     reason: expect.stringContaining("ivin.agentInstructions"),

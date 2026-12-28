@@ -210,7 +210,7 @@ A caller lists it as `"permissions": { "methods": ["my-plugin.query"] }`. ivin r
 
 To give the agent a tool, add `agentTool: true`, which needs `args`: ivin serves the method to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's `signal` aborts when the agent cancels the call or its `ivin mcp` closes: stop what the handler started on `abort`, since its result reaches no one. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
 
-To tell agents when to use the plugin's tools, and which one to start with, set `ivin.agentInstructions` in the manifest, a text of 500 characters at most (a longer one makes the manifest invalid):
+To tell agents when to use the plugin's tools, and which one to start with, set `ivin.agentInstructions` in the manifest, a text of 500 characters at most (a longer one, or one with an invisible character such as a zero-width space or an emoji's variation selector, makes the manifest invalid):
 
 ```json
 "ivin": { "id": "my-plugin", "server": "src/server.ts", "agentInstructions": "Look a word up with my-plugin_lookup before you define it." }

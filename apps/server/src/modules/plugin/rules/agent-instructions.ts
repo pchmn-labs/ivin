@@ -10,6 +10,15 @@ export interface PluginInstructions {
   readonly text: string
 }
 
+const MAX_HEADING = 60
+
+// A manifest's name has no limit, and the review does not show it as text for agents.
+const headingOf = ({ id, name }: PluginInstructions) =>
+  name
+    .replaceAll(/[\s\p{C}\p{Default_Ignorable_Code_Point}]+/gu, " ")
+    .trim()
+    .slice(0, MAX_HEADING) || id
+
 export const composeInstructions = (
   plugins: ReadonlyArray<PluginInstructions>,
 ): { readonly text: string; readonly leftOut: ReadonlyArray<string> } => {
@@ -19,7 +28,7 @@ export const composeInstructions = (
   const leftOut: string[] = []
   let text = ivinInstructions
   for (const plugin of sorted) {
-    const next = `${text}\n\n## ${plugin.name}\n\n${plugin.text}`
+    const next = `${text}\n\n## ${headingOf(plugin)}\n\n${plugin.text}`
     if (next.length > MAX_INSTRUCTIONS) leftOut.push(plugin.id)
     else text = next
   }

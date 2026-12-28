@@ -36,6 +36,9 @@ export type ManifestReading =
 
 const MAX_AGENT_INSTRUCTIONS = 500
 
+// The user reviews the text before an agent gets it, so it may hold nothing the review does not show.
+const INVISIBLE = /(?![\n\r\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u
+
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 export const isPluginId = (id: string) => ID.test(id)
@@ -171,6 +174,12 @@ export const readManifest = (text: string | null): ManifestReading => {
   if (instructions.length > MAX_AGENT_INSTRUCTIONS) {
     return invalid(
       `ivin.agentInstructions in package.json has ${instructions.length} characters, more than the ${MAX_AGENT_INSTRUCTIONS} allowed.`,
+    )
+  }
+  const invisible = INVISIBLE.exec(instructions)?.[0].codePointAt(0)
+  if (invisible !== undefined) {
+    return invalid(
+      `ivin.agentInstructions in package.json holds an invisible character, U+${invisible.toString(16).toUpperCase().padStart(4, "0")}.`,
     )
   }
   const declaredSlots = readSlots(id, slots)
