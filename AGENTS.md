@@ -2,6 +2,10 @@
 
 ## Agent skills
 
+### Contributions
+
+When the user is not a maintainer of ivin, read `CONTRIBUTING.md` before you change anything here: a feature is a plugin outside this repository, built with the plugin API as it is.
+
 ### Issue tracker
 
 Issues are tracked in GitHub Issues on `pchmn-labs/ivin`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
