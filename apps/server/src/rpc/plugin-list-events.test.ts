@@ -112,7 +112,7 @@ test("a plugin turned on in the middle of a session lists the earlier tool calls
   expect(got.kind).toBe(last.kind)
 })
 
-test("listed events are shortened, an archived session is read, and a session that does not exist is refused", async () => {
+test("listed events are shortened, a limit over 100 gives 100, an archived session is read, and a session that does not exist is refused", async () => {
   const output = "x".repeat(SHORT_TEXT_LIMIT + 10)
   const seen = await withPluginServer(
     readerPlugin(),
@@ -131,17 +131,29 @@ test("listed events are shortened, an archived session is read, and a session th
         return {
           page,
           whole: (yield* run("get", { id: page.events[0]!.id })) as { output: string },
+          full: (yield* run("list", { sessionId: id, type: "tool_call", limit: 500 })) as Page,
           none: yield* run("list", { sessionId: id, type: "error" }),
           unknown: yield* run("refusal", { sessionId: "nope" }),
           badLimit: yield* run("refusal", { sessionId: id, limit: 0 }),
         }
       }),
-    { turns: [[running, call("t1"), result("t1", output), idle]] },
+    {
+      turns: [
+        [
+          running,
+          ...Array.from({ length: 101 }, (_, i) => call(`t${i}`)),
+          result("t0", output),
+          idle,
+        ],
+      ],
+    },
   )
   expect(seen.page.events).toHaveLength(1)
   expect(seen.page.events[0]!.output).toHaveLength(SHORT_TEXT_LIMIT)
   expect(seen.page.events[0]!.outputSize).toBe(output.length)
   expect(seen.whole.output).toBe(output)
+  expect(seen.full.events).toHaveLength(100)
+  expect(seen.full.next).not.toBeNull()
   expect(seen.none).toEqual({ events: [], next: null })
   expect(seen.unknown).toContain('No session "nope".')
   expect(seen.badLimit).toContain("limit must be a whole number above 0")

@@ -265,8 +265,10 @@ The `annotation.` events cover the annotations of every plugin, mini-app and the
 To read what a session already holds, `ctx.transcript.listEvents(sessionId, { type?, after?, limit? })` resolves with `{ events, next }`: a page of its past events in order, shortened as those of `transcript.event` (`getEvent` gives the whole one). Pass `next` as `after` for the next page, until it is null; a page holds at most 100 events, and fewer when they are large. A `tool_call` event has the `kind` of its tool (`command`, `read`, `edit`, `search`, `skill`, `agent`, `todo`, `other`), so test it rather than tool names, which differ per harness. To read the past then follow new events without missing or repeating one, listen first, read every page, and skip the ids already seen:
 
 ```ts
+import type { TranscriptEvent } from "@ivin/plugin-api/server";
+
 const seen = new Set<string>();
-const take = (event) => {
+const take = (event: TranscriptEvent) => {
   if (seen.has(event.id)) return;
   seen.add(event.id);
   if (event.kind === "edit") show(event);
