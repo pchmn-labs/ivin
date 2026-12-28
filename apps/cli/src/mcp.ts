@@ -1,9 +1,10 @@
+import { ivinInstructions } from "@ivin/contracts/agent-tool"
 import { Cause, Effect, Exit, Option, type Schema } from "effect"
 import { createInterface } from "node:readline"
 import { CommandFailed, type Command } from "./command.ts"
 import { Server, socketPathOf, withServer } from "./connection.ts"
 import { builtInTools } from "./mcp-built-in-tools.ts"
-import { contentOf, instructionsOf, toolsOf } from "./mcp-tools.ts"
+import { contentOf, toolsOf } from "./mcp-tools.ts"
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -57,6 +58,14 @@ const serve = (env: NodeJS.ProcessEnv) =>
       return Exit.isSuccess(exit) ? toolsOf(exit.value) : (new Map() as ReturnType<typeof toolsOf>)
     }
 
+    const readInstructions = async () => {
+      if (sessionId === null) return ivinInstructions
+      const exit = await ask(
+        Effect.flatMap(Server, ({ client }) => client["plugin.agentInstructions"]({ sessionId })),
+      )
+      return Exit.isSuccess(exit) ? exit.value : ivinInstructions
+    }
+
     const callBuiltIn = async (
       { run, waits }: NonNullable<ReturnType<typeof builtInTools.get>>,
       args: Schema.Json | undefined,
@@ -100,7 +109,6 @@ const serve = (env: NodeJS.ProcessEnv) =>
       switch (method) {
         case "initialize": {
           const asked = params["protocolVersion"]
-          const tools = await listTools()
           return {
             protocolVersion:
               typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked)
@@ -108,7 +116,7 @@ const serve = (env: NodeJS.ProcessEnv) =>
                 : PROTOCOL_VERSIONS[0],
             capabilities: { tools: {} },
             serverInfo: { name: "ivin", version: "1" },
-            instructions: instructionsOf(tools),
+            instructions: await readInstructions(),
           }
         }
         case "ping":

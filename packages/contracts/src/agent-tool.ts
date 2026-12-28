@@ -14,6 +14,10 @@ export const builtInAgentTools = [
   "show_visual",
 ] as const
 
+// What `ivin mcp` tells every agent, before what the plugins add.
+export const ivinInstructions =
+  "ivin is the desktop app hosting this session. When the user asks for a diagram or another drawing, or when one explains better than text, write it in HTML with ivin's show_visual tool, which shows it in the transcript, rather than ASCII art, Mermaid or a page published elsewhere."
+
 // MCP tool names allow letters, digits, `_` and `-`, up to 64 characters; a method id has a dot.
 export const agentToolName = (method: string) =>
   method.replaceAll(/[^A-Za-z0-9_-]/g, "_").slice(0, MAX_NAME)

@@ -11,6 +11,11 @@
   gap: var(--iv-space-1);
 }
 
+.iv-plugin-review__section p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .iv-plugin-review__files {
   margin: 0;
   padding: 0;

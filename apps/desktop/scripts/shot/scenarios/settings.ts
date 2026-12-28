@@ -29,7 +29,14 @@ const makePluginRepository = (home: string) => {
     join(folder, "package.json"),
     JSON.stringify({
       name: "word-count",
-      ivin: { id: "word-count", name: "Word count", ui: "ui.tsx", permissions: { exec: ["wc"] } },
+      ivin: {
+        id: "word-count",
+        name: "Word count",
+        ui: "ui.tsx",
+        permissions: { exec: ["wc"] },
+        agentInstructions:
+          "Count the words of a file with word-count_count rather than with wc, so the count shows beside the file. Start with word-count_list_files when the user names no file.",
+      },
     }),
   )
   writeFileSync(join(folder, "ui.tsx"), "export const activate = () => {}\n")
@@ -122,6 +129,9 @@ const run = async (shot: Shot) => {
   await window.keyboard.press("Enter")
   await window.getByRole("button", { name: "Trust this version of Word count" }).waitFor()
   await shoot("settings-installed-waiting")
+  await window.getByRole("button", { name: "Review Word count" }).click()
+  await window.getByText("Instructions for agents").waitFor()
+  await shoot("settings-installed-waiting-review")
   await window.getByRole("button", { name: "Trust this version of Word count" }).click()
   await window.getByRole("button", { name: "Word count", exact: true }).click()
   await window.getByRole("button", { name: "Update Word count" }).click()

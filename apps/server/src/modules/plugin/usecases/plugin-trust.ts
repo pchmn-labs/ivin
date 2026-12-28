@@ -38,7 +38,7 @@ export const resolveTrust = ({
     // What the user is shown must come from the files whose hash they trust.
     const reading = readManifest(manifestOf(tree.files))
     if (reading.kind === "invalid" || reading.manifest.id !== manifest.id) return null
-    const { id, name, server, permissions } = reading.manifest
+    const { id, name, server, permissions, agentInstructions } = reading.manifest
     let trusted = given
     const previous =
       trusted === null || trusted.hash === tree.hash
@@ -81,6 +81,7 @@ export const resolveTrust = ({
       permissionsChanged: decision.permissionsChanged,
       permissions,
       hasServer: server !== null,
+      ...(agentInstructions !== null && { agentInstructions }),
     }
     return { tree, wasTrusted: trusted !== null, diffBase, decision, run, plugin }
   })

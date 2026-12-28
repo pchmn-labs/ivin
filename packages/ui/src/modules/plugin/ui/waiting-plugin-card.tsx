@@ -77,6 +77,7 @@ export function WaitingPluginCard({
           permissions={plugin.permissions}
           methodDescriptions={plugin.methodDescriptions}
           hasServer={plugin.hasServer}
+          agentInstructions={plugin.agentInstructions}
         />
       )}
       {failure !== null && <ErrorMessage message={failure} onRetry={trust} />}

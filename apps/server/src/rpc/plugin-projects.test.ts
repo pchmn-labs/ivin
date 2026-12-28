@@ -1,3 +1,4 @@
+import { ivinInstructions } from "@ivin/contracts/agent-tool"
 import { Effect, Stream } from "effect"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -11,8 +12,21 @@ vi.setConfig({ testTimeout: 60_000 })
 const writeSitePlugin = () => {
   const home = tempDir("home")
   writePlugin(home, "site", {
-    "package.json": packageJson({ id: "site", server: "src/server.ts" }),
+    "package.json": packageJson({
+      id: "site",
+      name: "Site",
+      server: "src/server.ts",
+      agentInstructions: "Visit with site_visit.",
+    }),
     "src/server.ts": `export const activate = (ctx) => ctx.methods.register("visit", { agentTool: true, args: { type: "object" } }, () => "visited")`,
+  })
+  writePlugin(home, "toolless", {
+    "package.json": packageJson({
+      id: "toolless",
+      server: "src/server.ts",
+      agentInstructions: "Never sent.",
+    }),
+    "src/server.ts": "export const activate = () => {}",
   })
   return home
 }
@@ -29,6 +43,9 @@ const toolsOf = (client: Client, sessionId: string) =>
     Effect.map((methods) => methods.map(({ method }) => method)),
   )
 
+const instructionsOf = (client: Client, sessionId: string) =>
+  client["plugin.agentInstructions"]({ sessionId })
+
 const visit = (client: Client, sessionId: string) =>
   client["plugin.callTool"]({ method: "site.visit", args: {}, sessionId }).pipe(
     Effect.catchIf(
@@ -37,7 +54,7 @@ const visit = (client: Client, sessionId: string) =>
     ),
   )
 
-test("a plugin turned off in one project keeps its agent tools only in the others, and is off once no project is left", async () => {
+test("a plugin turned off in one project keeps its agent tools and instructions only in the others, and is off once no project is left", async () => {
   const home = writeSitePlugin()
   const [a, b] = [tempDir("a"), tempDir("b")]
   const outcome = await withPluginServer(
@@ -57,6 +74,8 @@ test("a plugin turned off in one project keeps its agent tools only in the other
           status: (yield* client["plugin.status"]())[0]?.projects,
           toolsInA: yield* toolsOf(client, inA.id),
           toolsInB: yield* toolsOf(client, inB.id),
+          instructionsInA: yield* instructionsOf(client, inA.id),
+          instructionsInB: yield* instructionsOf(client, inB.id),
           visitInA: yield* visit(client, inA.id),
           visitInB: yield* visit(client, inB.id),
         }
@@ -80,6 +99,8 @@ test("a plugin turned off in one project keeps its agent tools only in the other
     status: [a],
     toolsInA: ["site.visit"],
     toolsInB: [],
+    instructionsInA: `${ivinInstructions}\n\n## Site\n\nVisit with site_visit.`,
+    instructionsInB: ivinInstructions,
     visitInA: "visited",
     visitInB: "not found",
   })

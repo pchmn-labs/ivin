@@ -35,6 +35,7 @@ import {
   WaitingExternalPlugin,
 } from "./external-plugin-parts.tsx"
 import { InstallPluginLine } from "./install-plugin-line.tsx"
+import { PluginAgentInstructions } from "./plugin-agent-instructions.tsx"
 import { PluginPermissions } from "./plugin-permissions.tsx"
 import { useSetPluginEnabled } from "../hooks/use-set-plugin-enabled.ts"
 import { PluginProjectsCell } from "./plugin-projects-cell.tsx"
@@ -109,11 +110,14 @@ function DeclaredPermissions({ status }: { status: PluginStatus }) {
   if (status.permissions === undefined) return null
   // `group` is set exactly when the plugin has a server half, whatever its state.
   return (
-    <PluginPermissions
-      permissions={status.permissions}
-      methodDescriptions={status.methodDescriptions}
-      hasServer={status.group !== undefined}
-    />
+    <>
+      <PluginPermissions
+        permissions={status.permissions}
+        methodDescriptions={status.methodDescriptions}
+        hasServer={status.group !== undefined}
+      />
+      <PluginAgentInstructions text={status.agentInstructions} />
+    </>
   )
 }
 

@@ -1,3 +1,4 @@
+import { ivinInstructions } from "@ivin/contracts/agent-tool"
 import type { WebPageDriverRequest, WebPageInfo } from "@ivin/contracts/web-page"
 import type { StartInput } from "@ivin/harness"
 import { Effect, Fiber, Layer } from "effect"
@@ -113,7 +114,7 @@ const approvalOf = (client: Client, sessionId: string, count = 1) =>
     (items) => items.filter((item) => item.type === "approval").length >= count,
   ).pipe(Effect.map((items) => items.filter((item) => item.type === "approval")[count - 1]!))
 
-test("browser plugin exposes its 11 agent tools, asks site approval, opens browser/page view, persists Always allow, and respects agentTools setting", async () => {
+test("browser plugin exposes its 11 agent tools, asks site approval, opens browser/page view, persists Always allow, and respects agentTools setting, its instructions included", async () => {
   const starts: StartInput[] = []
   const fake = makeFakeWebPageDriver()
   const outcome = await withPluginServer(
@@ -122,6 +123,7 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
       Effect.gen(function* () {
         yield* untilBrowserTools(client, true)
         const s1 = yield* startTurn(client)
+        const instructions = yield* client["plugin.agentInstructions"]({ sessionId: s1 })
 
         // Call browser.new_page -> asks approval in transcript
         const openCall = yield* client["plugin.callTool"]({
@@ -160,9 +162,19 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
         // Turning agentTools off removes browser tools from the next session started
         yield* client["setting.set"]({ path: "browser.agentTools", value: false })
         yield* untilBrowserTools(client, false)
-        yield* startTurn(client)
+        const s2 = yield* startTurn(client)
+        const instructionsOff = yield* client["plugin.agentInstructions"]({ sessionId: s2 })
 
-        return { s1, firstApproval, opened, subViews, allowedSetting, deniedRead }
+        return {
+          instructions,
+          instructionsOff,
+          s1,
+          firstApproval,
+          opened,
+          subViews,
+          allowedSetting,
+          deniedRead,
+        }
       }),
     {
       scripted: { starts },
@@ -174,6 +186,8 @@ test("browser plugin exposes its 11 agent tools, asks site approval, opens brows
   expect(starts[0]?.mcpServers?.[0]?.tools).toEqual(
     expect.arrayContaining(BROWSER_TOOLS.map((tool) => `browser_${tool}`)),
   )
+  expect(outcome.instructions).toContain("## Browser\n\nPrefer ivin's browser_* tools")
+  expect(outcome.instructionsOff).toBe(ivinInstructions)
   expect(outcome.firstApproval.asked?.title).toBe("Allow the agent on example.com?")
   expect(outcome.opened.url).toBe("https://example.com/app")
   expect(outcome.subViews.subViews).toEqual([

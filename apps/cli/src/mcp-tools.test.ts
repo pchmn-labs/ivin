@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { contentOf, instructionsOf, toolsOf } from "./mcp-tools.ts"
+import { contentOf, toolsOf } from "./mcp-tools.ts"
 
 test("only the methods marked as agent tools become tools, named as MCP allows", () => {
   const tools = toolsOf([
@@ -37,11 +37,4 @@ test("a result reaches the model as text, as its own parts, or as JSON", () => {
   ])
   expect(contentOf({ content: [] })).toEqual([])
   expect(contentOf(null)).toEqual([{ type: "text", text: "null" }])
-})
-
-test("instructions mention browser tools only when they are available", () => {
-  expect(instructionsOf(new Map())).not.toContain("browser_*")
-  const withBrowser = instructionsOf(new Map([["browser_new_page", {}]]))
-  expect(withBrowser).toContain("browser_*")
-  expect(withBrowser).toContain("browser_new_page")
 })

@@ -5,6 +5,7 @@ import type {
 } from "@ivin/contracts/plugin"
 import { Text } from "../../../core/components/text/text.tsx"
 import { diffLines } from "../rules/project-plugin-queue.ts"
+import { PluginAgentInstructions } from "./plugin-agent-instructions.tsx"
 import { PluginPermissions } from "./plugin-permissions.tsx"
 import "./plugin-review.css"
 
@@ -15,6 +16,7 @@ export function PluginReview({
   permissions,
   methodDescriptions,
   hasServer = false,
+  agentInstructions,
 }: {
   heading: string
   files: ReadonlyArray<PluginFileChange>
@@ -23,6 +25,7 @@ export function PluginReview({
   permissions?: Permissions
   methodDescriptions?: MethodDescriptions | undefined
   hasServer?: boolean
+  agentInstructions?: string | undefined
 }) {
   const lines = diffLines(diff)
   return (
@@ -59,6 +62,7 @@ export function PluginReview({
           hasServer={hasServer}
         />
       )}
+      <PluginAgentInstructions text={agentInstructions} />
     </div>
   )
 }

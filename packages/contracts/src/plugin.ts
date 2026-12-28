@@ -109,6 +109,7 @@ export const ProjectPlugin = Schema.Struct({
   methodDescriptions: Schema.optionalKey(MethodDescriptions),
   // A server half runs Node code, which its permissions do not limit.
   hasServer: Schema.Boolean,
+  agentInstructions: Schema.optionalKey(Schema.String),
 })
 export type ProjectPlugin = typeof ProjectPlugin.Type
 
@@ -281,6 +282,8 @@ export const PluginStatus = Schema.Struct({
   // Absent when its manifest cannot be read, or a project plugin is refused.
   permissions: Schema.optional(PluginPermissions),
   methodDescriptions: Schema.optionalKey(MethodDescriptions),
+  // What the plugin tells agents about its tools; absent when it declares none.
+  agentInstructions: Schema.optionalKey(Schema.String),
   // Where an external plugin was installed from; absent for the others.
   installedFrom: Schema.optional(ExternalPluginSource),
   // An external plugin whose files the user has not trusted yet: `new` runs nothing, `changed` runs the version trusted before.
@@ -446,6 +449,11 @@ export const PluginRpcs = RpcGroup.make(
   Rpc.make("plugin.methods", {
     payload: { sessionId: Schema.optional(Schema.String) },
     success: Schema.Array(PluginMethod),
+  }),
+  // `ivin mcp`: ivin's instructions, then those of the plugins that give the session's agent a tool.
+  Rpc.make("plugin.agentInstructions", {
+    payload: { sessionId: Schema.String },
+    success: Schema.String,
   }),
   // The window's `useCallMethod`; the CLI socket does not serve it, so its caller is the window.
   Rpc.make("plugin.callMethod", {

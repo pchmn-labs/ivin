@@ -26,11 +26,18 @@ export interface UiManifest {
   readonly slots: ReadonlyArray<string>
   // The stylesheet, relative to the plugin's folder; null when the plugin has none.
   readonly style: string | null
+  // What `ivin mcp` tells the agent about when to use the plugin's tools; null when it declares none.
+  readonly agentInstructions: string | null
 }
 
 export type ManifestReading =
   | { readonly kind: "valid"; readonly manifest: UiManifest }
   | { readonly kind: "invalid"; readonly reason: string }
+
+const MAX_AGENT_INSTRUCTIONS = 500
+
+// The user reviews the text before an agent gets it, so it may hold nothing the review does not show.
+const INVISIBLE = /(?![\n\r\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u
 
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -115,6 +122,7 @@ export const readManifest = (text: string | null): ManifestReading => {
     icon,
     slots,
     style,
+    agentInstructions,
   } = ivin
   if (typeof id !== "string" || !ID.test(id)) {
     return invalid("ivin.id in package.json must be lowercase letters, digits and dashes.")
@@ -159,6 +167,21 @@ export const readManifest = (text: string | null): ManifestReading => {
   if (style !== undefined && (typeof style !== "string" || !style.endsWith(".css"))) {
     return invalid("ivin.style in package.json must name a .css file.")
   }
+  if (agentInstructions !== undefined && typeof agentInstructions !== "string") {
+    return invalid("ivin.agentInstructions in package.json must be a string.")
+  }
+  const instructions = agentInstructions?.trim() ?? ""
+  if (instructions.length > MAX_AGENT_INSTRUCTIONS) {
+    return invalid(
+      `ivin.agentInstructions in package.json has ${instructions.length} characters, more than the ${MAX_AGENT_INSTRUCTIONS} allowed.`,
+    )
+  }
+  const invisible = INVISIBLE.exec(instructions)?.[0].codePointAt(0)
+  if (invisible !== undefined) {
+    return invalid(
+      `ivin.agentInstructions in package.json holds an invisible character, U+${invisible.toString(16).toUpperCase().padStart(4, "0")}.`,
+    )
+  }
   const declaredSlots = readSlots(id, slots)
   if (typeof declaredSlots === "string") return invalid(declaredSlots)
   // Its slots' names would start like the app's; without slots the id stays free, as the built-in composer's.
@@ -187,6 +210,7 @@ export const readManifest = (text: string | null): ManifestReading => {
       icon: icon ?? null,
       slots: declaredSlots,
       style: style ?? null,
+      agentInstructions: instructions === "" ? null : instructions,
     },
   }
 }

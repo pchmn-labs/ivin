@@ -32,7 +32,11 @@ vi.setConfig({ testTimeout: 60_000 })
 const writeSlowPlugin = () => {
   const ivinHome = tempDir("home")
   writePlugin(ivinHome, "slow", {
-    "package.json": packageJson({ id: "slow", server: "src/server.ts" }),
+    "package.json": packageJson({
+      id: "slow",
+      server: "src/server.ts",
+      agentInstructions: "Wait with slow_wait.",
+    }),
     "src/server.ts": `export const activate = (ctx) => {
   const calls = []
   ctx.methods.register(
@@ -100,6 +104,25 @@ test("ivin mcp passes the agent's cancel on to the tool call, aborting its signa
     { ivinHome: writeSlowPlugin(), pluginHostEntry: hostEntry },
   )
   expect(outcome.map(({ id }) => id)).toEqual([2])
+})
+
+test("ivin mcp gives the agent the plugins' instructions when it connects", async () => {
+  const answers = await withCliServer(
+    async (socketPath) => {
+      const env = { IVIN_SOCKET: socketPath, IVIN_SESSION_ID: "s1" }
+      await untilRegistered(env)
+      const mcp = startMcp(env)
+      mcp.send({ id: 1, method: "initialize", params: {} })
+      await expect.poll(() => mcp.answers.length, patience).toBe(1)
+      mcp.end()
+      await mcp.closed
+      return mcp.answers
+    },
+    { ivinHome: writeSlowPlugin(), pluginHostEntry: hostEntry },
+  )
+  expect(answers[0]?.result).toMatchObject({
+    instructions: expect.stringContaining("## slow\n\nWait with slow_wait."),
+  })
 })
 
 test("ivin mcp closing while a tool call runs aborts the call's signal", async () => {
