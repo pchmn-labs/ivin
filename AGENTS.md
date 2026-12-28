@@ -4,7 +4,7 @@
 
 ### Contributions
 
-When the user is not a maintainer (`gh repo view pchmn-labs/ivin --json viewerPermission` gives neither `ADMIN` nor `MAINTAIN`), read `CONTRIBUTING.md` before you change anything here: a feature is a plugin outside this repository, and a pull request only fixes a bug, corrects the docs, or adds to the plugin API what the maintainer agreed to in an issue.
+When the user is not a maintainer of ivin, read `CONTRIBUTING.md` before you change anything here: a feature is a plugin outside this repository, built with the plugin API as it is.
 
 ### Issue tracker
 

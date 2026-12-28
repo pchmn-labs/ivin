@@ -13,15 +13,15 @@ ivin keeps its core small so that each user can shape their own window without c
 
 The plugin API can break in any 0.x version, so expect to fix a plugin after an update.
 
-## When the plugin API is not enough
+## Changing the plugin API is the last resort
 
-First look for another way with what the API has: another slot, a view, a method of your server half, a replaced contribution. A result a little different from what you had in mind is a reason to keep the API as it is.
+Build the plugin with the API as it is, even when the result differs a little from what you had in mind: use another slot, a view, a method of your server half, or replace a built-in contribution. An addition that would make the plugin simpler or nicer is not needed.
 
-When nothing works, open an issue. It says what your plugin should do for its user, what you tried and why each attempt fails, and the one thing that is missing. Wait for the maintainer's answer before writing code: they may know another way, or refuse. Once they agree in the issue that the addition is needed, and on its form, you can send it as a pull request that adds only that; the feature stays in your plugin.
+An addition is needed when the plugin cannot do its job at all without it. Then send a pull request that adds only that, in a form other plugins can use, and keep the feature in your plugin. Its description says what the plugin does for its user, and what you tried with the current API and why each attempt fails. Without those attempts, it is closed.
 
 ## What a pull request can change
 
-A pull request fixes a bug, with a test that fails without the fix, or corrects the docs. It adds to the plugin API only what the maintainer agreed to in an issue, which it links.
+A pull request fixes a bug, with a test that fails without the fix, or corrects the docs. As a last resort, it adds to the plugin API.
 
 The rest of this repository is the maintainer's to change: the built-in plugins, the window, the server, the harnesses and the design. Together they are one person's view of what ivin is. To make a built-in plugin look or work another way, replace it with a plugin of your own; for a colour, a size or a default, use a setting, a theme or a keybinding.
 
