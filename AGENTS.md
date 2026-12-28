@@ -4,7 +4,7 @@
 
 ### Contributions
 
-Unless `git config user.name` is `pchmn`, read `CONTRIBUTING.md` before you change anything here: a feature is a plugin outside this repository, and a pull request only fixes a bug or corrects the docs.
+Unless `git config user.name` is `pchmn`, read `CONTRIBUTING.md` before you change anything here: a feature is a plugin outside this repository, and a pull request only fixes a bug, corrects the docs, or adds to the plugin API what the maintainer agreed to in an issue.
 
 ### Issue tracker
 
