@@ -4,7 +4,14 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
 import { expect, test, vi } from "vitest"
-import { bundlePath, type Client, tempDir, withServer, writePlugin } from "./plugin-test-server.ts"
+import {
+  packageJson,
+  bundlePath,
+  type Client,
+  tempDir,
+  withServer,
+  writePlugin,
+} from "./plugin-test-server.ts"
 import { forkWatch } from "./test-waits.ts"
 import { commitFiles, git, hello, prefixed, repository } from "./plugin-repository.ts"
 
@@ -26,7 +33,15 @@ const runningText = (home: string, client: Client) =>
 
 test("an installed plugin does not run until the user trusts it, then runs from ~/.ivin/external-plugins", async () => {
   const home = tempDir("home")
-  const repo = repository(hello("v1"))
+  const repo = repository({
+    ...hello("v1"),
+    "package.json": packageJson({
+      id: "hello",
+      name: "Hello",
+      ui: "src/ui.tsx",
+      agentInstructions: "Say hello.",
+    }),
+  })
   const commit = git(repo, "rev-parse", "HEAD")
 
   const result = await withServer(home, (client) =>
@@ -49,6 +64,7 @@ test("an installed plugin does not run until the user trusts it, then runs from 
   expect(result.offered).toMatchObject({
     state: "new",
     source: { url: repo, path: null, ref: null, commit },
+    agentInstructions: "Say hello.",
     files: expect.arrayContaining([{ path: "src/ui.tsx", status: "A" }]),
   })
   expect(result.statusBefore).toMatchObject([
@@ -60,6 +76,8 @@ test("an installed plugin does not run until the user trusts it, then runs from 
       installedFrom: { commit },
     },
   ])
+  // The CLI prints the status to agents.
+  expect(result.statusBefore[0]).not.toHaveProperty("agentInstructions")
   expect(result.status).toMatchObject([
     { id: "hello", source: "external", ui: "active", installedFrom: { url: repo, commit } },
   ])

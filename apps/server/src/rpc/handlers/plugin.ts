@@ -38,7 +38,11 @@ import { watchExternalPlugins } from "../../modules/plugin/usecases/watch-extern
 import { watchPlugins } from "../../modules/plugin/usecases/watch-plugins.ts"
 import { watchProjectPlugins } from "../../modules/plugin/usecases/watch-project-plugins.ts"
 import { PluginMiniAppCommands } from "../plugin-mini-app-commands.ts"
-import { checkToolInSession, methodsForSession } from "../plugin-session-scope.ts"
+import {
+  agentInstructionsForSession,
+  checkToolInSession,
+  methodsForSession,
+} from "../plugin-session-scope.ts"
 import { logFailures } from "./log-failures.ts"
 
 export const layerPluginAdapters = Layer.mergeAll(
@@ -106,6 +110,7 @@ export const pluginHandlers = PluginRpcs.toLayer(
             ),
             Effect.flatMap(PluginMiniAppCommands, (channels) => channels.tools(sessionId)),
           ]).pipe(Effect.map(([plugins, apps]) => [...plugins, ...apps])),
+        "plugin.agentInstructions": ({ sessionId }) => agentInstructionsForSession(sessionId),
         "plugin.callMethod": ({ method, args }) => callAny(method, args, { kind: "window" }),
         "plugin.run": ({ method, args, sessionId }) =>
           callAny(method, args, { kind: "cli", sessionId: sessionId ?? null }),

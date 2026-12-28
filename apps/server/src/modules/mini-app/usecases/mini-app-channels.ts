@@ -27,6 +27,7 @@ import {
   Stream,
 } from "effect"
 import { apiValues } from "../../plugin/rules/api-values.ts"
+import { readEventPage } from "../../plugin/rules/event-page.ts"
 import { filterValueOf, readEventFilter } from "../../plugin/rules/event-filter.ts"
 import {
   type PluginEvent,
@@ -225,6 +226,12 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         tabOpen: tab !== null,
       }))
 
+    const noSession = (sessionId: unknown) =>
+      refuse(
+        ErrorCode.invalidParams,
+        `No session ${JSON.stringify(sessionId)} in the mini-app's project.`,
+      )
+
     const sessionInScope = (owner: ChannelOwner, sessionId: unknown) =>
       Effect.gen(function* () {
         const session = typeof sessionId === "string" ? yield* sessions.findById(sessionId) : null
@@ -233,10 +240,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
           session.archivedAt !== null ||
           !(yield* inScope(owner, session.projectPath))
         ) {
-          return yield* refuse(
-            ErrorCode.invalidParams,
-            `No session ${JSON.stringify(sessionId)} in the mini-app's project.`,
-          )
+          return yield* noSession(sessionId)
         }
         return session
       })
@@ -294,10 +298,7 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
         if (sessionId !== undefined) {
           const found = list.find((session) => session.id === sessionId)
           if (found === undefined) {
-            return yield* refuse(
-              ErrorCode.invalidParams,
-              `No session ${JSON.stringify(sessionId)} in the mini-app's project.`,
-            )
+            return yield* noSession(sessionId)
           }
           return found
         }
@@ -406,6 +407,18 @@ export const layerMiniAppChannels = Layer.effect(MiniAppChannels)(
             if (event === null || typeof event.sessionId !== "string") return null
             const session = yield* sessions.findById(event.sessionId)
             return session !== null && (yield* inScope(owner, session.projectPath)) ? event : null
+          }
+          case "transcript.listEvents": {
+            const sessionId = yield* textParam(params, "sessionId")
+            const session = yield* sessions.findById(sessionId)
+            if (session === null || !(yield* inScope(owner, session.projectPath))) {
+              return yield* noSession(sessionId)
+            }
+            const page = readEventPage(params)
+            if ("refusal" in page) return yield* refuse(ErrorCode.invalidParams, page.refusal)
+            return yield* (yield* servicesReady)
+              .listTranscriptEvents(sessionId, page.value)
+              .pipe(Effect.mapError(failed))
           }
           case "annotations.list":
           case "annotations.listAll": {

@@ -7,6 +7,7 @@ import { ApprovalChoice } from "@ivin/contracts/transcript"
 import type { WebPageDriverRequest } from "@ivin/contracts/web-page"
 import { Cause, Duration, Effect, Option, Queue, Schema, Stream } from "effect"
 import { apiValues } from "../rules/api-values.ts"
+import { readEventPage } from "../rules/event-page.ts"
 import { filterValueOf, readEventFilter } from "../rules/event-filter.ts"
 import { settingChanges } from "../rules/plugin-setting-changes.ts"
 import { PluginFetchRequest } from "@ivin/contracts/plugin-fetch"
@@ -392,6 +393,13 @@ export const serveHost = (
             Effect.flatMap((eventId) => services.getTranscriptEvent(eventId)),
             Effect.map((event) => (event === null ? { missing: true } : { value: event as Json })),
           )
+        case "transcript.listEvents":
+          return Effect.gen(function* () {
+            const sessionId = yield* stringArg(args, "sessionId")
+            const page = readEventPage(args)
+            if ("refusal" in page) return yield* fail(page.refusal)
+            return (yield* services.listTranscriptEvents(sessionId, page.value)) as Json
+          })
         case "storage.get":
           return stringArg(args, "key").pipe(
             Effect.flatMap((key) => storage.get(id, key)),

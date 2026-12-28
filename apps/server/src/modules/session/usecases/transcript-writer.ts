@@ -19,6 +19,7 @@ import { ensureItems } from "../../transcript/usecases/ensure-items.ts"
 import { sessionTools } from "../../transcript/usecases/session-tools.ts"
 import { ItemFeed } from "../../transcript/usecases/item-feed.ts"
 import { TranscriptStore } from "../../transcript/usecases/transcript-store.ts"
+import { withToolKind } from "../../transcript/rules/with-tool-kind.ts"
 import { shortenEvent, shortenItem } from "../../transcript/rules/shorten-tool-call.ts"
 import { SessionFeed } from "./session-feed.ts"
 import { setSessionStatus } from "./session-status.ts"
@@ -136,7 +137,7 @@ export const openTranscriptWriter = (session: Session) =>
             Effect.map((current): PluginEvent => ({
               kind: "transcript.event",
               session: current ?? session,
-              event: shortenEvent(stored),
+              event: withToolKind(shortenEvent(stored), tools.toolKind),
             })),
           ),
         )

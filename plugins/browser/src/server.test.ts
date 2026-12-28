@@ -85,7 +85,10 @@ const makeFakeContext = (options?: {
         return () => {}
       },
     },
-    transcript: { getEvent: async () => undefined },
+    transcript: {
+      getEvent: async () => undefined,
+      listEvents: async () => ({ events: [], next: null }),
+    },
     sessions: {
       list: async () => [],
       get: async () => undefined,

@@ -45,7 +45,7 @@ src/server.ts   the server half, runs in the plugin host process
 }
 ```
 
-`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. The id may not be `session`, `tab`, `transcript`, `setting` or `annotation`, which start the names of ivin's own events. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `protectedMethods` (see "Methods"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
+`ivin.id` and at least one of `ivin.ui` and `ivin.server` are required. The id may not be `session`, `tab`, `transcript`, `setting` or `annotation`, which start the names of ivin's own events. A plugin with the id of a built-in plugin replaces it. Further `ivin` keys: `description` (one line saying what the plugin does, which `ivin plugin list` shows; without it, the top-level `description` of `package.json`), `settings` (each setting has a `type` of `boolean`, `number`, `string` or `list`, a `default`, a `title` and a `description`, and a `string` may list its allowed `values`; a `list` declares its items' fields under `items`, each with a `type` of `boolean`, `number` or `string`, a `title`, optional `values`, `"format": "regex"` for a string the settings page checks as a JavaScript regex, and on such a field `tryLabel`, the label of a field above the list that marks the first item matching what the user types; the list's `itemName` (such as `"rule"`) names one item in the page's buttons, and its `default` is a list of such objects; read and written with `ivin settings`, as `<id>.<key>`) `settingsSection` (one of `sessions`, `appearance`, `files`, `views`, `storage`, `updates` or `commandLine`: the settings page shows the plugin's settings in that section of the app rather than in an entry of its own under Plugins), `icon` (an icon name for that entry, such as `globe`), `views` (see "Views"), `permissions` (see "Permissions"), `protectedMethods` and `agentInstructions` (see "Methods"), `slots` and `style` (see "Slots of your own" and "A stylesheet").
 
 Imports: relative files, `react`, `react-dom`, `@ivin/plugin-api/ui`, `@ivin/plugin-api/server` and `@ivin/plugin-api/editor` are the only ones that need nothing. Any other package goes under `dependencies` in `package.json`, then `ivin plugin lock <id>` writes the `pnpm-lock.yaml` ivin installs from; a plugin with dependencies loads only with a lockfile that matches them. Run it after each change to the dependencies. The plugin's own sources go in `src/`; put one component per file in `src/ui/`, one hook per file in `src/hooks/` and pure logic in `src/rules/`, and keep `ui.tsx` to `activate`.
 
@@ -212,6 +212,14 @@ A caller lists it as `"permissions": { "methods": ["my-plugin.query"] }`. ivin r
 
 To give the agent a tool, add `agentTool: true`, which needs `args`: ivin serves the method to every session's agent through its MCP server, `ivin mcp`, without asking the agent's approval. The handler's `signal` aborts when the agent cancels the call or its `ivin mcp` closes: stop what the handler started on `abort`, since its result reaches no one. A string result reaches the model as text, `{ content: [{ type: "text", text }, { type: "image", data, mimeType }] }` as these parts (`data` in base64), and anything else as JSON. A tool started when no tool existed reaches only the sessions whose agent starts after it.
 
+To tell agents when to use the plugin's tools, and which one to start with, set `ivin.agentInstructions` in the manifest, a text of 500 characters at most (a longer one, or one with an invisible character such as a zero-width space or an emoji's variation selector, makes the manifest invalid):
+
+```json
+"ivin": { "id": "my-plugin", "server": "src/server.ts", "agentInstructions": "Look a word up with my-plugin_lookup before you define it." }
+```
+
+`ivin mcp` sends it under the plugin's name when an agent starts, as long as the plugin is on in the session's project and offers an agent tool, so a change reaches only the agents started after it. All the plugins' instructions and ivin's own share 4,000 characters: one that does not fit is left out whole, and ivin's log names the plugin. Antigravity passes no instructions to its model, so put what an agent cannot do without in the tools' descriptions.
+
 ```ts
 ctx.methods.register(
   "lookup",
@@ -263,6 +271,32 @@ ctx.events.on("annotation.changed", { kind: "pr" }, ({ annotation, previous }) =
 The `annotation.` events cover the annotations of every plugin, mini-app and the CLI, on sessions and projects: `annotation.ns` says who wrote it. They take the filter `{ kind }`, which types the data of a `pr`, an `issue` and a `citation`. A pull request linked to three sessions sends one event per annotation, so at least three: group them by `annotation.data.url`. Writing a `pr`, `issue` or `citation` again with the same data sends nothing; any other kind has no key, so each write adds an annotation and sends an event, and a handler that writes the kind it listens to would loop. Deleting a session sends `annotation.removed` for each annotation it had.
 
 `transcript.event` takes the filter `{ type }`: use it rather than testing `event.type`, since ivin then sends the plugin no other. An unknown name is a type error, and an error in `ivin plugin logs <id>`. An event can be missed, while the plugin is off or when too many wait: a plugin that needs the exact state reads it when it starts (`ctx.sessions.list()`, `ctx.settings.get(key)`), after it called `ctx.events.on`. To keep data per session, clean it up in `session.deleted`; `ctx.sessions.get` finding no session does not mean it was deleted, since it leaves out archived ones too. To run something beside a session's tab, start and stop it in `tab.opened` and `tab.closed`: they come once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
+
+To read what a session already holds, `ctx.transcript.listEvents(sessionId, { type?, after?, limit? })` resolves with `{ events, next }`: a page of its past events in order, shortened as those of `transcript.event` (`getEvent` gives the whole one). Pass `next` as `after` for the next page, until it is null; a page holds at most 100 events, and fewer when they are large. A `tool_call` event has the `kind` of its tool (`command`, `read`, `edit`, `search`, `skill`, `agent`, `todo`, `other`), so test it rather than tool names, which differ per harness. To read the past then follow new events without missing or repeating one, listen first, read every page, and skip the ids already seen:
+
+```ts
+import type { TranscriptEvent } from "@ivin/plugin-api/server";
+
+const seen = new Set<string>();
+const take = (event: TranscriptEvent) => {
+  if (seen.has(event.id)) return;
+  seen.add(event.id);
+  if (event.kind === "edit") show(event);
+};
+ctx.events.on("transcript.event", { type: "tool_call" }, ({ event }) => {
+  if (event.sessionId === sessionId) take(event);
+});
+let after = null;
+do {
+  const page = await ctx.transcript.listEvents(sessionId, { type: "tool_call", after });
+  page.events.forEach(take);
+  after = page.next;
+} while (after !== null);
+```
+
+A new event can come before an older one of a page: sort by `event.sequence` when the order matters. Do not keep `after` across restarts, and tell events apart by `id`, never by `sequence`: a turn the user interrupts early leaves the transcript, and its sequences are used again.
+
+`listEvents` rejects for a session that does not exist, and reads an archived one.
 
 `ctx.sessions.send(sessionId, text)` sends a message to a session as the composer does, so it waits behind a running turn, and `ctx.sessions.create({ projectPath, text?, workingFolder? })` creates a session of an open project, opens its tab at the end of the project's bar without selecting it, and resolves once the session exists, before its worktree is ready; `text` is its first message. Both resolve with the session.
 

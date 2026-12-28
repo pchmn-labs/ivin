@@ -20,7 +20,8 @@ import { SessionStore } from "../modules/session/usecases/session-store.ts"
 import { CurrentSettings } from "../modules/setting/usecases/current-settings.ts"
 import { setSetting } from "../modules/setting/usecases/set-setting.ts"
 import { AnnotationFeed } from "../modules/annotation/usecases/annotation-feed.ts"
-import { TranscriptStore } from "../modules/transcript/usecases/transcript-store.ts"
+import { getEvent } from "../modules/transcript/usecases/get-event.ts"
+import { listEvents } from "../modules/transcript/usecases/list-events.ts"
 
 const reason = (error: { readonly _tag: string }) => `${error._tag}`
 
@@ -30,7 +31,8 @@ export const layerPluginServices = Layer.effect(PluginServices)(
     yield* AnnotationFeed
     const sessions = yield* SessionStore
     const settings = yield* CurrentSettings
-    const transcript = yield* TranscriptStore
+    const transcriptContext =
+      yield* Effect.context<Effect.Services<ReturnType<typeof listEvents>>>()
     const runs = yield* SessionRuns
     const tabPushes = yield* TabPushes
     const webPages = yield* WebPageDriver
@@ -96,9 +98,15 @@ export const layerPluginServices = Layer.effect(PluginServices)(
             ),
           ),
       getTranscriptEvent: (eventId) =>
-        transcript
-          .event(eventId)
-          .pipe(Effect.map((event) => (event === undefined ? null : apiValues(event)))),
+        getEvent(eventId).pipe(Effect.provideContext(transcriptContext), Effect.map(apiValues)),
+      listTranscriptEvents: (sessionId, page) =>
+        listEvents(sessionId, page).pipe(
+          Effect.provideContext(transcriptContext),
+          Effect.map(apiValues),
+          Effect.mapError(
+            () => new PluginCallFailed({ reason: `No session ${JSON.stringify(sessionId)}.` }),
+          ),
+        ),
       askApproval: runs.ask,
       sendMessage: (sessionId, text, sender) =>
         send(sessionId, text, sender).pipe(

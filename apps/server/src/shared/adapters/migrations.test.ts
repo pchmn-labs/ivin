@@ -383,12 +383,12 @@ test("a session's usage and context events are read through an index", () => {
 
   expect(
     plan("SELECT COUNT(*) FROM transcript_events WHERE session_id = ? AND type = 'usage'"),
-  ).toContain("USING COVERING INDEX usage_events_by_session")
+  ).toContain("USING COVERING INDEX events_by_session_and_type")
   expect(
     plan(
       "SELECT payload FROM transcript_events WHERE session_id = ? AND type = 'context' ORDER BY sequence DESC LIMIT 1",
     ),
-  ).toContain("USING INDEX context_events_by_session")
+  ).toContain("USING INDEX events_by_session_and_type")
 })
 
 test("a project's plugin changes and a session's user messages are read through an index", () => {
@@ -404,5 +404,19 @@ test("a project's plugin changes and a session's user messages are read through 
   )
   expect(
     plan("SELECT payload FROM transcript_events WHERE session_id = ? AND type = 'user_message'"),
-  ).toContain("user_messages_by_session")
+  ).toContain("USING INDEX events_by_session_and_type")
+})
+
+test("a page of a session's events of one type is read through an index", () => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db, migrations))
+  const plan = db
+    .prepare(
+      "EXPLAIN QUERY PLAN SELECT payload FROM transcript_events WHERE session_id = ? AND type = ? AND sequence > ? ORDER BY sequence",
+    )
+    .all() as { detail: string }[]
+
+  expect(plan.map((row) => row.detail)).toEqual([
+    "SEARCH transcript_events USING INDEX events_by_session_and_type (session_id=? AND type=? AND sequence>?)",
+  ])
 })

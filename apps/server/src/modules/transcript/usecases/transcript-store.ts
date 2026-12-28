@@ -15,6 +15,13 @@ export interface DerivedItems {
   readonly openMessageId: string | null
 }
 
+// `after` is the sequence to start past; null starts at the first event.
+export interface EventPageRequest {
+  readonly type: string | null
+  readonly after: number | null
+  readonly limit: number | null
+}
+
 export class TranscriptStore extends Context.Service<
   TranscriptStore,
   {
@@ -68,6 +75,14 @@ export class TranscriptStore extends Context.Service<
       sessionId: string,
       type: TranscriptEvent["type"] | null,
     ) => Effect.Effect<readonly TranscriptEvent[]>
+    // In order; a page of large events ends before `limit`. `next` is null when none is left.
+    readonly eventsPage: (
+      sessionId: string,
+      page: EventPageRequest & { readonly limit: number },
+    ) => Effect.Effect<{
+      readonly events: readonly TranscriptEvent[]
+      readonly next: number | null
+    }>
     // In order, a task's steps included, those of every type when `type` is null.
     readonly items: (
       sessionId: string,

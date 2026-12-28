@@ -68,6 +68,7 @@ export const fakePluginSlice = () => {
     "plugin.readLog": ({ id }: { id: string }) =>
       Effect.sync(() => pluginFailures.filter((f) => f.id === id).map((f) => f.reason)),
     "plugin.status": () => Effect.sync(() => [...pluginStatuses]),
+    "plugin.agentInstructions": () => Effect.succeed(""),
     "plugin.methods": () =>
       Effect.sync(() =>
         [...pluginMethods.keys()].toSorted().map((method) => ({
