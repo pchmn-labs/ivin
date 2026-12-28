@@ -494,6 +494,14 @@ export const migrations: readonly Migration[] = [
       session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE
     )`,
   },
+  {
+    version: 51,
+    // Serves the reads of the three partial indexes it replaces.
+    sql: `CREATE INDEX events_by_session_and_type ON transcript_events (session_id, type, sequence);
+    DROP INDEX usage_events_by_session;
+    DROP INDEX context_events_by_session;
+    DROP INDEX compaction_ends_by_session`,
+  },
 ]
 
 const inTransaction = <A, E>(db: DatabaseSync, body: Effect.Effect<A, E>) =>

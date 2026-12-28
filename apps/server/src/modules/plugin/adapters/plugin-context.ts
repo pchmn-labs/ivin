@@ -134,6 +134,13 @@ export const makePluginContext = (
     transcript: {
       getEvent: (eventId) =>
         optional("transcript.getEvent", { eventId }) as Promise<TranscriptEvent | undefined>,
+      listEvents: (sessionId, { type, after, limit } = {}) =>
+        callServer("transcript.listEvents", {
+          sessionId,
+          type: type ?? null,
+          after: after ?? null,
+          limit: limit ?? null,
+        }) as Promise<never>,
     },
     sessions: {
       list: () => callServer("sessions.list", null) as Promise<never>,

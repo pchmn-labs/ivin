@@ -105,7 +105,7 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 - `sessions: ["send"]`: `sessions.send(sessionId, text)` sends the text to the agent; while its turn runs, the message waits as one from the composer.
 - `sessions: ["create"]`: `sessions.create({ projectPath?, text?, workingFolder? })` opens the session's tab at the end of the project's bar and resolves once it exists; `text` is its first message. `projectPath` defaults to the mini-app's project.
 - `tabs: ["read"]`: the `tab.` events.
-- `transcript: ["read"]`: `transcript.getEvent(id)` and `transcript.event`.
+- `transcript: ["read"]`: `transcript.getEvent(id)`, `transcript.listEvents(sessionId, options?)` and `transcript.event`.
 - `annotations: ["read"]` and `["write"]`: `annotations.list`, `listAll`, and `add`, `remove` in the namespace `app.<folder name>`, on targets of the mini-app's project; `["read"]` also gives the `annotation.` events.
 - `approvals: ["request"]`: `approvals.request(sessionId, { title, detail?, choices })`, shown in the session's transcript while its turn runs; it resolves with null when the turn ends first or, asked from an agent tool's handler, when the agent cancels that call.
 - `methods: ["call"]`: `methods.call(id, args?)` calls a plugin's method (`ivin plugin methods` lists them) or runs a mini-app's command; the window's own commands are not reachable. A protected method, which `ivin plugin methods` marks, also needs its full id beside `"call"`: with `"methods": ["call", "github.query"]`, `methods.call("github.query", { projectPath, query })` reads GitHub with the project's account. `projectPath` must be a project the run acts in. Otherwise, or without the id, the call fails with the `methodCode` `not_permitted`.
@@ -125,6 +125,30 @@ The SDK offers what a plugin's server `ctx` offers, less `exec`, `fetch` and `ha
 | `annotation.removed` | `{ annotation }`, as it was |
 
 `events.on("transcript.event", { type: "tool_call" }, handler)` gets the transcript events of one type only: use it rather than testing `event.type`, since ivin then sends no other. An event can be missed, while the mini-app is not connected or when too many wait: a mini-app that needs the exact state reads it when it starts, with `sessions.list()`, after it called `events.on`.
+
+To read what a session already holds, `transcript.listEvents(sessionId, { type?, after?, limit? })` resolves with `{ events, next }`: a page of its past events in order, shortened as those of `transcript.event` (`getEvent` gives the whole one). Pass `next` as `after` for the next page, until it is null; a page holds at most 100 events, and fewer when they are large. A `tool_call` event has the `kind` of its tool (`command`, `read`, `edit`, `search`, `skill`, `agent`, `todo`, `other`), so test it rather than tool names, which differ per harness. To read the past then follow new events without missing or repeating one, listen first, read every page, and skip the ids already seen:
+
+```ts
+const seen = new Set<string>();
+const take = (event) => {
+  if (seen.has(event.id)) return;
+  seen.add(event.id);
+  if (event.kind === "edit") show(event);
+};
+events.on("transcript.event", { type: "tool_call" }, ({ event }) => {
+  if (event.sessionId === sessionId) take(event);
+});
+let after = null;
+do {
+  const page = await transcript.listEvents(sessionId, { type: "tool_call", after });
+  page.events.forEach(take);
+  after = page.next;
+} while (after !== null);
+```
+
+A new event can come before an older one of a page: sort by `event.sequence` when the order matters. Do not keep `after` across restarts, and tell events apart by `id`, never by `sequence`: a turn the user interrupts early leaves the transcript, and its sequences are used again.
+
+`listEvents` rejects for a session outside the mini-app's projects, and reads an archived one.
 
 The `annotation.` events cover the annotations of every plugin, mini-app and the CLI, on sessions and projects: `annotation.ns` says who wrote it. `events.on("annotation.changed", { kind: "pr" }, handler)` gets one kind only, with its data typed for `pr`, `issue` and `citation`. A pull request linked to three sessions sends one event per annotation, so at least three: group them by `annotation.data.url`. Writing a `pr`, `issue` or `citation` again with the same data sends nothing; any other kind has no key, so each write adds an annotation and sends an event, and a handler that writes the kind it listens to would loop. Deleting a session sends `annotation.removed` for each annotation it had.
 

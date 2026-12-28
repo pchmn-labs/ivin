@@ -225,6 +225,7 @@ test("a call of each group whose permission app.json does not declare is refused
           () => app.sessions.send("s", "x"),
           () => app.sessions.create({ text: "x" }),
           () => app.transcript.getEvent("e"),
+          () => app.transcript.listEvents("s"),
           () => app.annotations.list(target),
           () => app.annotations.add(target, { kind: "k", data: null }),
           () => app.approvals.request("s", { title: "t", choices: [{ id: "a", label: "A" }] }),
@@ -246,6 +247,7 @@ test("a call of each group whose permission app.json does not declare is refused
     'sessions.send needs "send" in permissions.sessions of app.json.',
     'sessions.create needs "create" in permissions.sessions of app.json.',
     'transcript.getEvent needs "read" in permissions.transcript of app.json.',
+    'transcript.listEvents needs "read" in permissions.transcript of app.json.',
     'annotations.list needs "read" in permissions.annotations of app.json.',
     'annotations.add needs "write" in permissions.annotations of app.json.',
     'approvals.request needs "request" in permissions.approvals of app.json.',
@@ -526,6 +528,63 @@ test("a message a mini-app sends starts the agent's turn, and the mini-app hears
   expect(result.messages).toEqual(["Look at the failing pod"])
   expect(result.events.length).toBeGreaterThan(0)
   expect(result.event).toBeUndefined()
+})
+
+type ListedEvents = Awaited<ReturnType<IvinApp["transcript"]["listEvents"]>>
+
+test("a mini-app lists the past tool calls of its project's sessions then hears the new ones, and is refused another project's", async () => {
+  const world = newWorld({ permissions: { transcript: ["read"] } })
+  const project = realFolder("ivin-ch-project-")
+  const other = realFolder("ivin-ch-other-")
+  const called = (toolCallId: string): ScriptedElement => ({
+    type: "tool_call",
+    toolCallId,
+    name: "Bash",
+    input: {},
+    raw: null,
+  })
+  const result = await withChannel(
+    world,
+    (client, env) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* client["project.open"]({ path: project })
+          const { id } = yield* client["session.create"]({ projectPath: project })
+          const turn = (messageId: string) =>
+            client["session.sendMessage"]({ sessionId: id, messageId, text: "go" })
+          yield* turn("m1")
+          yield* waitUntil(sessionOf(client, id, project), (s) => s.started && s.status === "idle")
+          const seen: unknown[] = []
+          const app = yield* connected(env, async ({ events }) => {
+            events.on("transcript.event", { type: "tool_call" }, ({ event }) =>
+              seen.push(event["toolCallId"]),
+            )
+          })
+          let after: number | null = null
+          do {
+            const from: number | null = after
+            const page: ListedEvents = yield* promise(() =>
+              app.transcript.listEvents(id, { type: "tool_call", after: from, limit: 1 }),
+            )
+            seen.push(...page.events.map((event) => event["toolCallId"]))
+            after = page.next
+          } while (after !== null)
+          yield* turn("m2")
+          yield* promise(() => until(() => (seen.includes("t3") ? true : undefined)))
+          const elsewhere = yield* client["session.create"]({ projectPath: other })
+          const refused = yield* refusal(() => app.transcript.listEvents(elsewhere.id))
+          return { seen, refused: refused?.message, elsewhere: elsewhere.id }
+        }),
+      ),
+    {
+      turns: [
+        [running, called("t1"), called("t2"), idle],
+        [running, called("t3"), idle],
+      ],
+    },
+  )
+  expect(result.seen).toEqual(["t1", "t2", "t3"])
+  expect(result.refused).toBe(`No session "${result.elsewhere}" in the mini-app's project.`)
 })
 
 test("a mini-app hears of a session's whole life and its tab's closing, a stopped handler apart", async () => {

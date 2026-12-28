@@ -113,6 +113,7 @@ const PERMISSION_OF = new Map<string, MiniAppPermission>([
   ["sessions.send", "sessions.send"],
   ["sessions.create", "sessions.create"],
   ["transcript.getEvent", "transcript.read"],
+  ["transcript.listEvents", "transcript.read"],
   ["annotations.list", "annotations.read"],
   ["annotations.listAll", "annotations.read"],
   ["annotations.add", "annotations.write"],

@@ -262,6 +262,30 @@ The `annotation.` events cover the annotations of every plugin, mini-app and the
 
 `transcript.event` takes the filter `{ type }`: use it rather than testing `event.type`, since ivin then sends the plugin no other. An unknown name is a type error, and an error in `ivin plugin logs <id>`. An event can be missed, while the plugin is off or when too many wait: a plugin that needs the exact state reads it when it starts (`ctx.sessions.list()`, `ctx.settings.get(key)`), after it called `ctx.events.on`. To keep data per session, clean it up in `session.deleted`; `ctx.sessions.get` finding no session does not mean it was deleted, since it leaves out archived ones too. To run something beside a session's tab, start and stop it in `tab.opened` and `tab.closed`: they come once per tab however it opens or closes, and a tab is `{ projectPath, sessionId }` for a session's or `{ projectPath, view, params }` for a page's.
 
+To read what a session already holds, `ctx.transcript.listEvents(sessionId, { type?, after?, limit? })` resolves with `{ events, next }`: a page of its past events in order, shortened as those of `transcript.event` (`getEvent` gives the whole one). Pass `next` as `after` for the next page, until it is null; a page holds at most 100 events, and fewer when they are large. A `tool_call` event has the `kind` of its tool (`command`, `read`, `edit`, `search`, `skill`, `agent`, `todo`, `other`), so test it rather than tool names, which differ per harness. To read the past then follow new events without missing or repeating one, listen first, read every page, and skip the ids already seen:
+
+```ts
+const seen = new Set<string>();
+const take = (event) => {
+  if (seen.has(event.id)) return;
+  seen.add(event.id);
+  if (event.kind === "edit") show(event);
+};
+ctx.events.on("transcript.event", { type: "tool_call" }, ({ event }) => {
+  if (event.sessionId === sessionId) take(event);
+});
+let after = null;
+do {
+  const page = await ctx.transcript.listEvents(sessionId, { type: "tool_call", after });
+  page.events.forEach(take);
+  after = page.next;
+} while (after !== null);
+```
+
+A new event can come before an older one of a page: sort by `event.sequence` when the order matters. Do not keep `after` across restarts, and tell events apart by `id`, never by `sequence`: a turn the user interrupts early leaves the transcript, and its sequences are used again.
+
+`listEvents` rejects for a session that does not exist, and reads an archived one.
+
 `ctx.sessions.send(sessionId, text)` sends a message to a session as the composer does, so it waits behind a running turn, and `ctx.sessions.create({ projectPath, text?, workingFolder? })` creates a session of an open project, opens its tab at the end of the project's bar without selecting it, and resolves once the session exists, before its worktree is ready; `text` is its first message. Both resolve with the session.
 
 Keep small values in `ctx.storage` (`get`, `set`: JSON, kept per plugin). Keep anything bigger, such as Markdown files or your own SQLite database, in `ctx.dataDir`: the absolute path of a folder that is yours, `<ivin home>/data/<id>/`. It exists before `activate` runs, only the user can read it, it survives a reload, an update and a relaunch, and ivin deletes it when the user removes the plugin, except an external plugin's, which `ivin plugin uninstall` keeps. Open a database with `node:sqlite` under it. A synchronous query runs on the plugin host's worker, and one that holds it past 5 seconds gets the plugin disabled for blocking, so keep queries short.

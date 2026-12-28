@@ -127,6 +127,7 @@ export type IvinTab =
   | { readonly projectPath: string; readonly view: string; readonly params: Json }
 
 // A normalised event of a session's transcript; its other fields depend on `type`.
+// A `tool_call` has the `kind` of its tool: `command`, `read`, `edit`, `search`, `skill`, `agent`, `todo` or `other`.
 export interface IvinTranscriptEvent {
   readonly type: string
   readonly id: string
@@ -324,6 +325,20 @@ export interface IvinApp {
   readonly transcript: {
     // The event as stored; undefined when the transcript no longer holds it.
     readonly getEvent: (eventId: string) => Promise<IvinTranscriptEvent | undefined>
+    // In transcript order, archived sessions included; rejects for a session outside the mini-app's projects. The events are shortened as those of `transcript.event` are.
+    // A page holds at most 100 events, fewer when they are large: only a null `next` says that it is the last.
+    readonly listEvents: (
+      sessionId: string,
+      options?: {
+        readonly type?: string
+        // The `next` of the page before; null or absent for the first page.
+        readonly after?: number | null
+        readonly limit?: number
+      },
+    ) => Promise<{
+      readonly events: ReadonlyArray<IvinTranscriptEvent>
+      readonly next: number | null
+    }>
   }
   // In the mini-app's own namespace; `annotations.write` for add and remove, `annotations.read` else.
   readonly annotations: {
@@ -428,7 +443,7 @@ const outside = (): IvinApp => {
       send: refuse,
       create: refuse,
     },
-    transcript: { getEvent: refuse },
+    transcript: { getEvent: refuse, listEvents: refuse },
     annotations: { add: refuse, remove: refuse, list: refuse, listAll: refuse },
     approvals: { request: refuse },
     methods: { call: refuse },
@@ -654,6 +669,11 @@ export const connectToIvin = (env: NodeJS.ProcessEnv = process.env): IvinApp => 
         request("transcript.getEvent", { eventId }).then(missingAsUndefined) as Promise<
           IvinTranscriptEvent | undefined
         >,
+      listEvents: (sessionId, options = {}) =>
+        request("transcript.listEvents", { ...options, sessionId }) as Promise<{
+          events: ReadonlyArray<IvinTranscriptEvent>
+          next: number | null
+        }>,
     },
     annotations: {
       add: (target, { kind, data }) =>

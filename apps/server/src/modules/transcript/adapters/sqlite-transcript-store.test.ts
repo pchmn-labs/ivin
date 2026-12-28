@@ -233,3 +233,76 @@ test("a session's user messages are read through their partial index in a databa
 
   expect(plans.join("\n")).toContain("user_messages_by_session")
 })
+
+const storeWithEvents = (rows: readonly { readonly type: string; readonly payload: object }[]) => {
+  const db = new DatabaseSync(":memory:")
+  Effect.runSync(runMigrations(db))
+  db.exec(
+    `INSERT INTO sessions (id, project_path, working_folder, title, harness, model, effort,
+       permission_mode, status, status_changed_at, created_at, last_activity_at)
+     VALUES ('s1', '/p', '/p', 't', 'scripted', 'm', 'e', 'p', 'idle', 1, 1, 1)`,
+  )
+  const insert = db.prepare(
+    "INSERT INTO transcript_events (id, session_id, sequence, type, at, payload) VALUES (?, 's1', ?, ?, 1, ?)",
+  )
+  rows.forEach(({ type, payload }, i) =>
+    insert.run(`e${i + 1}`, i + 1, type, JSON.stringify(payload)),
+  )
+  const page = (type: string | null, after: number | null, limit: number) =>
+    Effect.runSync(
+      Effect.gen(function* () {
+        return yield* (yield* TranscriptStore).eventsPage("s1", { type, after, limit })
+      }).pipe(
+        Effect.provide(layerSqliteTranscriptStore.pipe(Layer.provide(Layer.succeed(Database)(db)))),
+      ),
+    )
+  const everyPage = (type: string | null, limit: number) => {
+    const pages: string[][] = []
+    let after: number | null = null
+    do {
+      const { events, next } = page(type, after, limit)
+      pages.push(events.map((event) => event.id))
+      after = next
+    } while (after !== null)
+    return pages
+  }
+  return { db, everyPage }
+}
+
+const interrupted = { type: "interruption", payload: {} }
+const text = (value: string) => ({ type: "assistant_text", payload: { text: value } })
+
+test("a session's events are read page by page, each once and in order, with and without a type", () => {
+  const { everyPage } = storeWithEvents([
+    text("a"),
+    interrupted,
+    text("b"),
+    text("c"),
+    interrupted,
+    text("d"),
+  ])
+
+  expect(everyPage(null, 4)).toEqual([
+    ["e1", "e2", "e3", "e4"],
+    ["e5", "e6"],
+  ])
+  expect(everyPage("assistant_text", 2)).toEqual([
+    ["e1", "e3"],
+    ["e4", "e6"],
+  ])
+  expect(everyPage("error", 2)).toEqual([[]])
+})
+
+test("a page whose events cannot be decoded still leads to the next one", () => {
+  const broken = { type: "assistant_text", payload: { text: 1 } }
+  const { everyPage } = storeWithEvents([broken, broken, text("a")])
+
+  expect(everyPage(null, 2)).toEqual([[], ["e3"]])
+})
+
+test("a page of large events ends before its limit", () => {
+  const large = text("x".repeat(600_000))
+  const { everyPage } = storeWithEvents([large, large, large])
+
+  expect(everyPage(null, 100)).toEqual([["e1", "e2"], ["e3"]])
+})
