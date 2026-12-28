@@ -15,26 +15,17 @@ The plugin API can break in any 0.x version, so expect to fix a plugin after an 
 
 ## When the plugin API is not enough
 
-Open an issue before writing code in the core. It says what the plugin should do for its user, what you tried with the API, and the one thing that is missing. Suggest the smallest addition that other plugins could use too: a slot, a hook, a placement, an event.
-
-Once the maintainer agrees on the issue, the pull request adds that extension point alone. The feature stays in your plugin.
+Open an issue and leave the core as it is. It says what your plugin should do for its user, what you tried with the API, and the one thing that is missing. The maintainer decides whether the API gets it and in what form, and writes it, unless they ask you in the issue for a pull request.
 
 ## What a pull request can change
 
-| Change | Route |
-|---|---|
-| A bug fix, with a test that fails without it | A pull request |
-| A correction to the docs | A pull request |
-| An extension point of the plugin API | An agreed issue, then a pull request |
-| A built-in plugin: what it shows or does, or a new one | An agreed issue, then a pull request |
-| The window's frame, the transcript list, the server, a harness, the look in `DESIGN.md` | An agreed issue, then a pull request |
-| A change that goes against an ADR in `docs/adr/` | An issue that names the ADR and says what has changed since |
+A pull request fixes a bug, with a test that fails without the fix, or corrects the docs.
 
-A preference of yours, such as a colour, a size or a default, belongs in a setting, a theme, a keybinding or a plugin of your own.
+The rest of this repository is the maintainer's to change: the built-in plugins, the plugin API, the window, the server, the harnesses and the design. Together they are one person's view of what ivin is. To make a built-in plugin look or work another way, replace it with a plugin of your own; for a colour, a size or a default, use a setting, a theme or a keybinding.
 
 ## Sending it
 
-- Work on a branch of your fork, one subject per pull request. Several changes made together for your own use are sent one by one.
+- Work on a branch of your fork, one fix per pull request.
 - Follow `AGENTS.md` and `docs/agents/pr.md`. The maintainer sets the labels and asks for the bots' reviews.
 - Run `pnpm check` and `pnpm test:changed` before you open it.
 - Read the whole diff yourself first, and be ready to explain each part of it, whoever wrote it.

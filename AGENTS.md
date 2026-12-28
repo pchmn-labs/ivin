@@ -4,7 +4,7 @@
 
 ### Contributions
 
-Before you change the code for anyone but the maintainer (`pchmn`), read `CONTRIBUTING.md`: a new feature is a plugin outside this repository, and a change to the core needs an agreed issue first.
+Unless `git config user.name` is `pchmn`, read `CONTRIBUTING.md` before you change anything here: a feature is a plugin outside this repository, and a pull request only fixes a bug or corrects the docs.
 
 ### Issue tracker
 
