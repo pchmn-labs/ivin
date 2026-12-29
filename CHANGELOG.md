@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.0-beta.11](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.10...v0.1.0-beta.11) (2026-12-29)
+
+### Features
+
+* **browser:** keep the agent indicator on a web page until the agent's turn ends ([#1014](https://github.com/pchmn-labs/ivin/issues/1014)) ([4fb8392](https://github.com/pchmn-labs/ivin/commit/4fb83925f50d21c1b4aeedc79079dca28ab80161)), closes [#1012](https://github.com/pchmn-labs/ivin/issues/1012)
+* **plugin:** let a plugin declare instructions for agents in its manifest ([#1026](https://github.com/pchmn-labs/ivin/issues/1026)) ([fad17eb](https://github.com/pchmn-labs/ivin/commit/fad17ebc3222e5f8bc43c60119c11210b16c4ae9)), closes [#1022](https://github.com/pchmn-labs/ivin/issues/1022)
+* **plugin:** list a session's past transcript events page by page ([#1024](https://github.com/pchmn-labs/ivin/issues/1024)) ([75a341d](https://github.com/pchmn-labs/ivin/commit/75a341da7a5b634ff7abbff085a0c7bd04eb51fb)), closes [#1021](https://github.com/pchmn-labs/ivin/issues/1021)
+* **session:** draw questions in blue and keep amber for approvals ([#1018](https://github.com/pchmn-labs/ivin/issues/1018)) ([ac99ca3](https://github.com/pchmn-labs/ivin/commit/ac99ca3b831fde4abc3f87ed0d962c4bbb9692ed)), closes [#1017](https://github.com/pchmn-labs/ivin/issues/1017)
+* **transcript:** show a message from another session as a folded excerpt, and have the agent repeat its unanswered questions ([#1011](https://github.com/pchmn-labs/ivin/issues/1011)) ([17eb507](https://github.com/pchmn-labs/ivin/commit/17eb507c1a428ab4bac2591d498e0194952ce51f))
+* **transcript:** show the drawings agents write in HTML with a show_visual tool ([#1009](https://github.com/pchmn-labs/ivin/issues/1009)) ([7a6e68b](https://github.com/pchmn-labs/ivin/commit/7a6e68b5a55b00b566fbfe6d8fe6a299bccd96ce)), closes [#1008](https://github.com/pchmn-labs/ivin/issues/1008)
+* **transcript:** show the messages two sessions exchange as one line that unfolds, with the whole conversation beside ([#1016](https://github.com/pchmn-labs/ivin/issues/1016)) ([0bff474](https://github.com/pchmn-labs/ivin/commit/0bff474b8362b0f709490fabfcb0dba3a4e666d1)), references [#1011](https://github.com/pchmn-labs/ivin/issues/1011) [#1011](https://github.com/pchmn-labs/ivin/issues/1011)
+* **transcript:** show what a browser tool did instead of its MCP name in a tool call's row ([#1015](https://github.com/pchmn-labs/ivin/issues/1015)) ([637ab66](https://github.com/pchmn-labs/ivin/commit/637ab66b72b1defbc852c1b51e63d0ec127ae7af)), closes [#1013](https://github.com/pchmn-labs/ivin/issues/1013)
+* **ui:** add Graphite, a neutral grey built-in theme ([#1007](https://github.com/pchmn-labs/ivin/issues/1007)) ([dbc8b49](https://github.com/pchmn-labs/ivin/commit/dbc8b49d5c9dd13c31f108c15e2071e163daea14))
+* **view:** add a side column that stays visible beside the chat and the open file ([#1025](https://github.com/pchmn-labs/ivin/issues/1025)) ([bf24e2e](https://github.com/pchmn-labs/ivin/commit/bf24e2ee877eff3c72a554b307d2c7ca8f2ffec7)), closes [#1020](https://github.com/pchmn-labs/ivin/issues/1020)
+
 ## [0.1.0-beta.10](https://github.com/pchmn-labs/ivin/compare/v0.1.0-beta.9...v0.1.0-beta.10) (2026-12-23)
 
 ### Features
