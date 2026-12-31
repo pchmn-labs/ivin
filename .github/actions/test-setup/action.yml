@@ -15,11 +15,11 @@ runs:
   using: composite
   steps:
     - id: changes
-      if: github.event_name == 'pull_request'
-      env:
-        BASE: origin/${{ github.base_ref }}
+      # Only against main: a pull request moved to another base does not run CI again.
+      if: github.base_ref == 'main'
       run: |
-        files=$(git diff --name-only "$BASE...HEAD")
+        # --no-renames also lists the old path of a file moved into docs/.
+        files=$(git diff --no-renames --name-only origin/main...HEAD)
         if [ -n "$files" ] && ! grep -qvE '^(docs|\.agents|\.claude)/|^[^/]+\.md$|^\.github/.*\.md$' <<< "$files"; then
           echo "docs-only=true" >> "$GITHUB_OUTPUT"
         fi

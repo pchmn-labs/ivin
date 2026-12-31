@@ -57,7 +57,7 @@ jobs:
       - if: github.event_name == 'pull_request' && steps.setup.outputs.docs-only != 'true'
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project ui-browser --shard=${{ matrix.shard }} --passWithNoTests
       - if: github.event_name != 'pull_request'
-        run: pnpm vp test run --project ui-browser --shard=${{ matrix.shard }} --passWithNoTests
+        run: pnpm vp test run --project ui-browser --shard=${{ matrix.shard }}
 
   slow-react:
     name: UI slow-react tests (${{ matrix.shard }})
