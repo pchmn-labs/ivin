@@ -25,14 +25,12 @@ jobs:
         uses: ./.github/actions/test-setup
         with:
           browser: "false"
-      # Not beside the node tests: they time out after 1 second, too short on a busy runner.
-      - parallel:
-          - if: steps.setup.outputs.docs-only != 'true'
-            run: pnpm lint
-          - if: steps.setup.outputs.docs-only != 'true'
-            run: pnpm format:check
-          - if: steps.setup.outputs.docs-only != 'true'
-            run: pnpm typecheck
+      - if: steps.setup.outputs.docs-only != 'true'
+        run: pnpm lint
+      - if: steps.setup.outputs.docs-only != 'true'
+        run: pnpm format:check
+      - if: steps.setup.outputs.docs-only != 'true'
+        run: pnpm typecheck
       - if: github.event_name == 'pull_request' && steps.setup.outputs.docs-only != 'true'
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project node
       - if: github.event_name != 'pull_request'
