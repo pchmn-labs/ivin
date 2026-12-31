@@ -21,15 +21,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/test-setup
+      - id: setup
+        uses: ./.github/actions/test-setup
         with:
           browser: "false"
       # Not beside the node tests: they time out after 1 second, too short on a busy runner.
       - parallel:
-          - run: pnpm lint
-          - run: pnpm format:check
-          - run: pnpm typecheck
-      - if: github.event_name == 'pull_request'
+          - if: steps.setup.outputs.docs-only != 'true'
+            run: pnpm lint
+          - if: steps.setup.outputs.docs-only != 'true'
+            run: pnpm format:check
+          - if: steps.setup.outputs.docs-only != 'true'
+            run: pnpm typecheck
+      - if: github.event_name == 'pull_request' && steps.setup.outputs.docs-only != 'true'
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project node
       - if: github.event_name != 'pull_request'
         run: pnpm vp test run --project node
@@ -48,8 +52,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/test-setup
-      - if: github.event_name == 'pull_request'
+      - id: setup
+        uses: ./.github/actions/test-setup
+      - if: github.event_name == 'pull_request' && steps.setup.outputs.docs-only != 'true'
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project ui-browser --shard=${{ matrix.shard }} --passWithNoTests
       - if: github.event_name != 'pull_request'
         run: pnpm vp test run --project ui-browser --shard=${{ matrix.shard }} --passWithNoTests
@@ -66,8 +71,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/test-setup
-      - if: github.event_name == 'pull_request'
+      - id: setup
+        uses: ./.github/actions/test-setup
+      - if: github.event_name == 'pull_request' && steps.setup.outputs.docs-only != 'true'
         run: pnpm test:slow-react --changed origin/${{ github.base_ref }} --shard=${{ matrix.shard }} --passWithNoTests
       - if: github.event_name != 'pull_request'
         run: pnpm test:slow-react --shard=${{ matrix.shard }} --passWithNoTests
