@@ -25,9 +25,11 @@ jobs:
       - uses: ./.github/actions/test-setup
         with:
           browser: "false"
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
+      # Not beside the node tests: they time out after 1 second, too short on a busy runner.
+      - parallel:
+          - run: pnpm lint
+          - run: pnpm format:check
+          - run: pnpm typecheck
       - if: github.event_name == 'pull_request'
         run: pnpm vp test run --changed origin/${{ github.base_ref }} --project node
       - if: github.event_name != 'pull_request'
