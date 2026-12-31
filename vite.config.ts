@@ -35,3 +35,5 @@ export default defineConfig({
     ],
   },
 })
+
+// Temporary: makes --changed run every test, to time the full suites in CI.
