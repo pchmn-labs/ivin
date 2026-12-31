@@ -75,6 +75,7 @@ const withHost = <A>(
         runPluginHost({
           ...defaultPluginHostTimings,
           heartbeatEvery: Duration.millis(25),
+          heartbeatIdleEvery: Duration.millis(100),
           heartbeatTimeout: Duration.millis(300),
           restartDelay: Duration.millis(10),
           stopLimit: Duration.millis(250),
