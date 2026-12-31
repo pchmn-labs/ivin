@@ -6,27 +6,45 @@ inputs:
     description: Install Chromium for browser tests.
     default: "true"
 
+outputs:
+  docs-only:
+    description: "true when the pull request changes only documentation, and nothing was installed."
+    value: ${{ steps.changes.outputs.docs-only }}
+
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+    - id: changes
+      # Only against main: a pull request moved to another base does not run CI again.
+      if: github.base_ref == 'main'
+      run: |
+        # --no-renames also lists the old path of a file moved into docs/.
+        files=$(git diff --no-renames --name-only origin/main...HEAD)
+        if [ -n "$files" ] && ! grep -qvE '^(docs|\.agents|\.claude)/|^[^/]+\.md$|^\.github/.*\.md$' <<< "$files"; then
+          echo "docs-only=true" >> "$GITHUB_OUTPUT"
+        fi
+      shell: bash
+    - if: steps.changes.outputs.docs-only != 'true'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       with:
         cache: true
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+    - if: steps.changes.outputs.docs-only != 'true'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
         node-version-file: .node-version
-    - run: pnpm install --frozen-lockfile
+    - if: steps.changes.outputs.docs-only != 'true'
+      run: pnpm install --frozen-lockfile
       shell: bash
     - id: playwright
-      if: inputs.browser == 'true'
+      if: inputs.browser == 'true' && steps.changes.outputs.docs-only != 'true'
       run: echo "version=$(pnpm --filter @ivin/ui exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       shell: bash
     - id: browsers
-      if: inputs.browser == 'true'
+      if: inputs.browser == 'true' && steps.changes.outputs.docs-only != 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: playwright-shell-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-    - if: inputs.browser == 'true' && steps.browsers.outputs.cache-hit != 'true'
+    - if: inputs.browser == 'true' && steps.changes.outputs.docs-only != 'true' && steps.browsers.outputs.cache-hit != 'true'
       run: pnpm --filter @ivin/ui exec playwright install --only-shell chromium
       shell: bash

@@ -62,6 +62,9 @@ export interface LaunchOptions {
   readonly onboarding?: boolean
 }
 
+// Linux draws a window never shown about once a second, which makes each click take 2 seconds.
+const showOnVirtualDisplay = process.platform === "linux" && process.env["CI"] !== undefined
+
 export const packagedLaunch = (userDataDir: string, options: LaunchOptions = {}) => {
   if (!existsSync(packagedExecutable)) {
     throw new Error(`Packaged app not found at ${packagedExecutable}: run pnpm package first`)
@@ -69,7 +72,7 @@ export const packagedLaunch = (userDataDir: string, options: LaunchOptions = {})
   const common = {
     ...process.env,
     IVIN_HOME: join(userDataDir, ".ivin"),
-    ...(options.background === false ? {} : { IVIN_BACKGROUND: "1" }),
+    ...(options.background === false || showOnVirtualDisplay ? {} : { IVIN_BACKGROUND: "1" }),
     ...(options.onboarding === true ? {} : { IVIN_SKIP_ONBOARDING: "1" }),
   }
   return {
