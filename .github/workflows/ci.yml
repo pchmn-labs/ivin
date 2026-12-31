@@ -36,18 +36,22 @@ jobs:
         run: pnpm test:stress
 
   ui-browser:
-    name: UI browser tests
+    name: UI browser tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/2", "2/2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/test-setup
       - if: github.event_name == 'pull_request'
-        run: pnpm vp test run --changed origin/${{ github.base_ref }} --project ui-browser
+        run: pnpm vp test run --changed origin/${{ github.base_ref }} --project ui-browser --shard=${{ matrix.shard }} --passWithNoTests
       - if: github.event_name != 'pull_request'
-        run: pnpm vp test run --project ui-browser
+        run: pnpm vp test run --project ui-browser --shard=${{ matrix.shard }} --passWithNoTests
 
   slow-react:
     name: UI slow-react tests (${{ matrix.shard }})
