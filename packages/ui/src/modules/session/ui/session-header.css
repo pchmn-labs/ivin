@@ -44,6 +44,9 @@
 .iv-session-header > .iv-session-actions {
   display: flex;
   min-width: 0;
+  /* Room for a count, which overhangs its button and would be cut by the scroll. */
+  margin: calc(-1 * var(--iv-space-1));
+  padding: var(--iv-space-1);
   overflow-x: auto;
   scrollbar-width: none;
 }
