@@ -194,6 +194,11 @@ const demoQuestions = [
     options: [
       { label: "Vitest", description: "Already set up in the workspace." },
       { label: "Node's test runner", description: "No dependency, fewer features." },
+      {
+        label:
+          "Vitest for the order totals now, then move the older suites that still run on Node's test runner to it in a second pull request",
+        description: "One runner in the end, over two reviews.",
+      },
     ],
     multiSelect: false,
   },

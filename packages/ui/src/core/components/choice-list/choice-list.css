@@ -59,13 +59,24 @@
   background: var(--iv-accent);
 }
 
+.iv-choice-list__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  min-width: 0;
+}
+
 .iv-choice-list__label {
-  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: var(--iv-weight-medium);
 }
 
 .iv-choice-list__description {
-  flex: 1;
+  /* With less room than this beside the label, it goes below. */
+  flex: 1 1 200px;
   min-width: 0;
   color: var(--iv-text-muted);
   font-size: var(--iv-text-sm);
@@ -78,7 +89,7 @@
 }
 
 .iv-choice-list__field {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
 }
 
