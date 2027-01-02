@@ -165,3 +165,28 @@ test("on mount the list takes the focus from the empty composer, but not from a 
   await expect.element(radio(/^Vitest/)).toBeVisible()
   await expect.element(page.getByRole("textbox", { name: "Composer" })).toHaveFocus()
 })
+
+test("a long label wraps inside its option, with its description below", async () => {
+  const label = "Build it directly on top of the new task sheet, ".repeat(4).trim()
+  await render(
+    <div style={{ width: 400 }}>
+      <ChoiceList
+        label="Approach"
+        options={[
+          { id: "long", label, description: "Keeps the same structure." },
+          { id: "unbroken", label: "x".repeat(200) },
+        ]}
+        selected={[]}
+        onSelectedChange={() => undefined}
+        onSubmit={() => undefined}
+      />
+    </div>,
+  )
+  for (const name of [/^Build/, /^xxx/]) {
+    const option = radio(name).element()
+    expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth)
+  }
+  const labelBox = page.getByText(label).element().getBoundingClientRect()
+  const description = page.getByText("Keeps the same structure.").element().getBoundingClientRect()
+  expect(description.top).toBeGreaterThanOrEqual(labelBox.bottom)
+})

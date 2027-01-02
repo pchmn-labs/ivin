@@ -143,7 +143,7 @@ export function ChoiceList({
         <span className="iv-choice-list__mark" aria-hidden="true">
           {multiple && checked ? <Icon name="check" size={12} /> : null}
         </span>
-        {content}
+        <span className="iv-choice-list__text">{content}</span>
         <kbd className="iv-choice-list__hint">{index + 1}</kbd>
       </div>
     )
