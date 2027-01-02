@@ -12,6 +12,7 @@ import type * as RankFiles from "../../../plugin-api/src/rank-files.ts"
 import { App } from "./app.tsx"
 
 const FRAME_BUDGET_MS = 1000 / 60
+const SAMPLES = 3
 const FOLDERS = 500
 const FILES_PER_FOLDER = 100
 const QUERY = "componen"
@@ -26,9 +27,19 @@ vi.mock("../../../plugin-api/src/rank-files.ts", async (load) => {
   return {
     ...actual,
     rankFiles: (...args: Parameters<typeof actual.rankFiles>) => {
-      const started = performance.now()
-      const ranked = actual.rankFiles(...args)
-      rankings.set(args[1], Math.max(rankings.get(args[1]) ?? 0, performance.now() - started))
+      const [index, query] = args
+      const before = { ...index }
+      // A pause of the machine lengthens one sample; slower ranking lengthens them all.
+      let fastest = Infinity
+      let ranked: ReturnType<typeof actual.rankFiles> = []
+      for (let sample = 0; sample < SAMPLES; sample++) {
+        // Ranking caches its matches in the index, which would make the next sample cheaper.
+        Object.assign(index, before)
+        const started = performance.now()
+        ranked = actual.rankFiles(...args)
+        fastest = Math.min(fastest, performance.now() - started)
+      }
+      rankings.set(query, Math.max(rankings.get(query) ?? 0, fastest))
       return ranked
     },
   }
