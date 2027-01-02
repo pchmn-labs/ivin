@@ -41,7 +41,32 @@ const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 const SKILL_FIELDS: Readonly<Record<string, string>> = { Skill: "skill", skill: "id" }
 
-// The tool argument a person reads first: the command, the path, the pattern.
+const json = (input: unknown): string => {
+  const text = JSON.stringify(input, null, 2) ?? ""
+  return text === "{}" ? "" : text
+}
+
+// The tool's name, then its arguments: callers that have one line show only the first.
+const namedCall = (name: string, input: unknown): string => {
+  const fields = (typeof input === "object" && input !== null ? input : {}) as Record<
+    string,
+    unknown
+  >
+  const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? []
+  // OpenCode calls MCP tools from code the model writes, whose first line may misdescribe it.
+  if (name === "execute" && typeof fields["code"] === "string") return `${name}\n${fields["code"]}`
+  const { ServerName, ToolName, Arguments } = fields
+  const [label, args] =
+    name === "call_mcp_tool" &&
+    typeof ServerName === "string" &&
+    typeof ToolName === "string" &&
+    Arguments !== undefined
+      ? [`${ServerName}: ${ToolName}`, Arguments]
+      : [tool === undefined ? name : `${server}: ${tool}`, input]
+  return [label, json(args)].filter((part) => part !== "").join("\n")
+}
+
+// The tool argument a person reads first (the command, the path, the pattern), or the whole call.
 export const formatToolInput = (name: string, input: unknown): string => {
   const keys = MAIN_FIELDS[name]
   const skillField = SKILL_FIELDS[name]
@@ -55,7 +80,7 @@ export const formatToolInput = (name: string, input: unknown): string => {
       if (typeof value === "string") return value
     }
   }
-  return JSON.stringify(input, null, 2) ?? ""
+  return namedCall(name, input)
 }
 
 // What an approval asks about: a plugin's title, or the agent's tool input.

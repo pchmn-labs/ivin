@@ -11,6 +11,16 @@ const namesServer = (name: string, server: McpServer) =>
     (tool) => name === `mcp__${server.name}__${tool}` || name === `${server.name}_${tool}`,
   )
 
+// Antigravity calls every MCP tool through `call_mcp_tool`, which names the server and the tool in its input.
+const callsServer = (toolCall: unknown, server: McpServer) => {
+  const input = field(toolCall, "rawInput")
+  return (
+    field(toolCall, "name") === "call_mcp_tool" &&
+    field(input, "ServerName") === server.name &&
+    server.tools.some((tool) => tool === field(input, "ToolName"))
+  )
+}
+
 // Whether a session/request_permission asks for a tool of one of these servers.
 export const asksForServerTool = (params: unknown, servers: readonly McpServer[]): boolean => {
   if (servers.length === 0) return false
@@ -20,7 +30,9 @@ export const asksForServerTool = (params: unknown, servers: readonly McpServer[]
     text(field(toolCall, "name")),
     text(field(field(field(toolCall, "_meta"), "claudeCode"), "toolName")),
   ].filter((name): name is string => name !== null)
-  return names.some((name) => servers.some((server) => namesServer(name, server)))
+  return servers.some(
+    (server) => callsServer(toolCall, server) || names.some((name) => namesServer(name, server)),
+  )
 }
 
 // The `mcpServers` of session/new and session/load.
