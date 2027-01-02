@@ -7,7 +7,6 @@ import { layerSqliteProjectPluginTrust } from "../../modules/plugin/adapters/sql
 import { checkPlugin } from "../../modules/plugin/usecases/check-plugin.ts"
 import { createPlugin } from "../../modules/plugin/usecases/create-plugin.ts"
 import { fetchForUiHalf } from "../../modules/plugin/usecases/fetch.ts"
-import { listBuiltinPlugins } from "../../modules/plugin/usecases/list-builtin-plugins.ts"
 import { listPluginStatus } from "../../modules/plugin/usecases/list-plugin-status.ts"
 import { installExternalPlugin } from "../../modules/plugin/usecases/install-external-plugin.ts"
 import { lockPlugin } from "../../modules/plugin/usecases/lock-plugin.ts"
@@ -35,6 +34,7 @@ import { updateExternalPlugin } from "../../modules/plugin/usecases/update-exter
 import { layerUiHalfPermissions } from "../../modules/plugin/usecases/ui-half-permissions.ts"
 import { layerNoWebPageDriver } from "../../modules/plugin/usecases/web-page-driver.ts"
 import { watchExternalPlugins } from "../../modules/plugin/usecases/watch-external-plugins.ts"
+import { watchBuiltinPlugins } from "../../modules/plugin/usecases/watch-builtin-plugins.ts"
 import { watchPlugins } from "../../modules/plugin/usecases/watch-plugins.ts"
 import { watchProjectPlugins } from "../../modules/plugin/usecases/watch-project-plugins.ts"
 import { PluginMiniAppCommands } from "../plugin-mini-app-commands.ts"
@@ -83,7 +83,7 @@ export const pluginHandlers = PluginRpcs.toLayer(
     return logFailures(
       PluginRpcs.of({
         "plugin.list": () => watchPlugins,
-        "plugin.listBuiltin": () => listBuiltinPlugins,
+        "plugin.listBuiltin": () => watchBuiltinPlugins,
         "plugin.reportFailure": ({ id, reason }) => reportPluginFailure(id, reason),
         "plugin.reportContributions": ({ contributions }) =>
           windowContributions.report(window, contributions),

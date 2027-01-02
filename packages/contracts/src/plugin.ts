@@ -398,8 +398,9 @@ export const PluginRpcs = RpcGroup.make(
   // Each plugin as soon as it is compiled or failed: one whose dependencies install comes last.
   // The stream stays open: a plugin whose files change, or that `plugin.reload` names, comes again with its new bundle, which replaces the earlier entry with its id.
   Rpc.make("plugin.list", { success: UserPlugin, stream: true }),
-  // The plugins prebuilt with the app, all at once: the window starts once they are active.
-  Rpc.make("plugin.listBuiltin", { success: Schema.Array(UserPlugin) }),
+  // The enabled plugins prebuilt with the app, all at once: the window starts once they are active.
+  // The stream stays open: the whole list comes again when one of them is turned on or off.
+  Rpc.make("plugin.listBuiltin", { success: Schema.Array(UserPlugin), stream: true }),
   Rpc.make("plugin.reportFailure", { payload: PluginFailure }),
   // The window's slot contributions, each time they change.
   Rpc.make("plugin.reportContributions", {

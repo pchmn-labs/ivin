@@ -1,7 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom } from "effect/reactivity"
 import type { UserPlugin } from "@ivin/contracts/plugin"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { UiPlugin } from "@ivin/plugin-api/ui"
 import type { ImportBundle } from "../adapters/plugin-bundle.ts"
 import type { UiPluginEntry } from "../atoms/activate-plugin.ts"
@@ -24,6 +24,8 @@ export function useBuiltinPlugins(importBundle: ImportBundle, fromServer: boolea
     readonly ready: boolean
     readonly plugins: ReadonlyArray<UiPluginEntry>
   }>({ ready: false, plugins: NONE })
+  // Each bundle keeps its entry, so turning one plugin on or off does not activate the others again.
+  const loads = useRef(new Map<string, Promise<UiPluginEntry | null>>())
   const listed = AsyncResult.isSuccess(result) ? result.value : null
 
   useEffect(() => {
@@ -53,7 +55,14 @@ export function useBuiltinPlugins(importBundle: ImportBundle, fromServer: boolea
       report({ id: plugin.id, reason })
       return null
     }
-    void Promise.all(listed.map(load)).then((entries) => {
+    const loadOnce = (plugin: (typeof listed)[number]) => {
+      if (plugin._tag !== "compiled") return Promise.resolve(null)
+      const key = `${plugin.id}\0${plugin.bundle}`
+      const started = loads.current.get(key) ?? load(plugin)
+      loads.current.set(key, started)
+      return started
+    }
+    void Promise.all(listed.map(loadOnce)).then((entries) => {
       if (stopped) return
       setLoaded({ ready: true, plugins: entries.filter((entry) => entry !== null) })
     })

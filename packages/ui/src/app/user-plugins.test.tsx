@@ -115,6 +115,45 @@ test("a built-in plugin the server lists loads from its bundle, and a user plugi
   expect(imported).toContainEqual(["u.js", false])
 })
 
+test("a built-in plugin turned on or off enters or leaves the open window, and the others are not activated again", async () => {
+  const counting = `
+const { createElement } = globalThis[${JSON.stringify(HOST_MODULES_GLOBAL)}].react
+export const activate = (ctx) => {
+  globalThis.otherActivations = (globalThis.otherActivations ?? 0) + 1
+  const text = "activated " + globalThis.otherActivations
+  ctx.slots.add("sidebar.section", () => createElement("span", null, text))
+}
+`
+  const { server } = await renderWith(
+    undefined,
+    importFromSource({ "n.js": textBundle("notes"), "o.js": counting }),
+    (server) =>
+      server.builtinPlugins.push({
+        _tag: "compiled",
+        id: "other",
+        name: "Other",
+        bundle: "o.js",
+        views: [],
+      }),
+  )
+  await expect.element(page.getByText("activated 1")).toBeVisible()
+
+  server.builtinPlugins.push({
+    _tag: "compiled",
+    id: "notes",
+    name: "Notes",
+    bundle: "n.js",
+    views: [],
+  })
+  server.publishBuiltinPlugins()
+  await expect.element(page.getByText("notes")).toBeVisible()
+
+  server.builtinPlugins.pop()
+  server.publishBuiltinPlugins()
+  await expect.element(page.getByText("notes")).not.toBeInTheDocument()
+  await expect.element(page.getByText("activated 1")).toBeVisible()
+})
+
 test("a user plugin replaces the built-in plugin with its id", async () => {
   await renderWith(
     [textPlugin("notes", "built in"), textPlugin("other", "other built in")],
