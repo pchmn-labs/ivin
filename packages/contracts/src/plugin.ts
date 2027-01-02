@@ -575,10 +575,17 @@ export const HostDispatch = Schema.Struct({
 })
 export type HostDispatch = typeof HostDispatch.Type
 
+export const HostCulprit = Schema.Struct({
+  id: Schema.String,
+  // What started the code that ran, worded for the plugin's log: "the poll prs".
+  activity: Schema.String,
+})
+export type HostCulprit = typeof HostCulprit.Type
+
 export const HostGroupStopped = Schema.Struct({
   group: PluginGroup,
   // The plugin whose code held the worker when it ended, null when none did.
-  culprit: Schema.NullOr(Schema.String),
+  culprit: Schema.NullOr(HostCulprit),
   reason: Schema.String,
 })
 export type HostGroupStopped = typeof HostGroupStopped.Type
@@ -601,7 +608,7 @@ export const PluginHostRpcs = RpcGroup.make(
   // The plugin whose code holds the group's worker, null when no `ctx` call or callback of a plugin does.
   Rpc.make("pluginHost.culprit", {
     payload: { group: PluginGroup },
-    success: Schema.NullOr(Schema.String),
+    success: Schema.NullOr(HostCulprit),
   }),
   // Ends the group's worker; unanswered while the worker is inside a synchronous native call.
   Rpc.make("pluginHost.restartGroup", { payload: { group: PluginGroup } }),

@@ -1,5 +1,6 @@
 import {
   PluginActivateFailed,
+  type HostCulprit,
   type HostGroupStopped,
   type HostLog,
   type PluginGroup,
@@ -26,6 +27,7 @@ const timings = {
   callLimit: Duration.seconds(60),
   maxReloads: 50,
   quarantineFor: Duration.seconds(60),
+  secondBlockWithin: Duration.seconds(60),
 }
 
 type Behaviour =
@@ -34,6 +36,7 @@ type Behaviour =
   | "blocks"
   | "blocks-in-shared"
   | "blocks-later"
+  | "blocks-once"
   | "blocks-unknown"
   | "blocks-unstoppable"
   | "exits"
@@ -59,6 +62,7 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
   }
   const versions: Record<string, number> = {}
   const failing = new Set<string>()
+  const blockedOnce = new Set<string>()
   const folders = Object.keys(behaviours).map((name) => ({
     name,
     path: `/plugins/${name}`,
@@ -106,8 +110,9 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
     const stops = yield* Queue.unbounded<HostGroupStopped>()
     const workers = new Map<
       PluginGroup,
-      { active: string[]; blocked: boolean; culprit: string | null; stoppable: boolean }
+      { active: string[]; blocked: boolean; culprit: HostCulprit | null; stoppable: boolean }
     >()
+    const culpritOf = (id: string) => ({ id, activity: "the poll status" })
     const workerOf = (group: PluginGroup) => {
       const running = workers.get(group)
       if (running !== undefined) return running
@@ -127,24 +132,30 @@ const setup = (behaviours: Record<string, Behaviour>, builtins: Record<string, B
           if (
             behaviour === "blocks" ||
             behaviour === "blocks-unstoppable" ||
-            (behaviour === "blocks-in-shared" && group === "shared")
+            (behaviour === "blocks-in-shared" && group === "shared") ||
+            (behaviour === "blocks-once" && !blockedOnce.has(id))
           ) {
+            blockedOnce.add(id)
             worker.blocked = true
-            worker.culprit = id
-            worker.stoppable = behaviour === "blocks"
+            worker.culprit = culpritOf(id)
+            worker.stoppable = behaviour !== "blocks-unstoppable"
             return yield* Effect.never
           }
           if (behaviour === "hangs") return yield* Effect.never
           if (behaviour === "exits") {
             workers.delete(group)
-            yield* Queue.offer(stops, { group, culprit: id, reason: "exited with code 1" })
+            yield* Queue.offer(stops, {
+              group,
+              culprit: culpritOf(id),
+              reason: "exited with code 1",
+            })
             return yield* Effect.never
           }
           if (behaviour === "throws") return yield* new PluginActivateFailed({ reason: "boom" })
           worker.active.push(id)
           // Blocks once activated: the worker is stuck in a later call of this plugin, or in code no plugin owns.
           if (behaviour === "blocks-later")
-            setTimeout(() => ((worker.blocked = true), (worker.culprit = id)), 5)
+            setTimeout(() => ((worker.blocked = true), (worker.culprit = culpritOf(id))), 5)
           if (behaviour === "blocks-unknown") setTimeout(() => (worker.blocked = true), 5)
           yield* Queue.offer(out, { id, line: "activated" })
         }),
@@ -362,16 +373,42 @@ test("with only built-in plugins, no host process starts and their worker runs i
   expect(fixture.hosts).toMatchObject({ launched: 0, inServer: 1 })
 })
 
-test("a built-in plugin that blocks its worker is disabled, and the worker is replaced in the server with the others active", async () => {
+test("a built-in plugin that blocks its worker once is activated again with the others, and its log names what it ran", async () => {
+  const fixture = setup({}, { core: "ok", once: "blocks-once" })
+  await run(fixture, (halves) =>
+    Effect.gen(function* () {
+      yield* untilState(halves, "once", "active")
+      expect(yield* halves.get("core")).toBe("active")
+    }),
+  )
+  expect(fixture.launches.at(-1)).toEqual(["core", "once"])
+  expect(fixture.persisted.size).toBe(0)
+  expect(fixture.logs.some((line) => /^once: .*Not disabled.*the poll status/.test(line))).toBe(
+    true,
+  )
+})
+
+test("a built-in plugin that blocks again once the time has passed is activated again, not disabled", async () => {
+  const fixture = setup({}, { core: "ok", loops: "blocks" })
+  await run(fixture, () => until(() => fixture.launches.length >= 4), {
+    ...timings,
+    secondBlockWithin: Duration.millis(1),
+  })
+  expect(fixture.persisted.size).toBe(0)
+  expect(fixture.logs.some((line) => line.includes("Disabled"))).toBe(false)
+})
+
+test("a built-in plugin that blocks its worker twice is disabled and stays so, and the worker is replaced in the server with the others active", async () => {
   const fixture = setup({}, { core: "ok", loops: "blocks" })
   await run(fixture, (halves) =>
     Effect.gen(function* () {
       yield* untilState(halves, "loops", "disabled")
-      yield* until(() => fixture.launches[1]?.join() === "core")
+      yield* until(() => fixture.launches[2]?.join() === "core")
       expect(yield* halves.get("core")).toBe("active")
     }),
   )
-  expect(fixture.workerGroups).toEqual(["builtin", "builtin"])
+  expect([...fixture.persisted]).toEqual(["loops"])
+  expect(fixture.workerGroups).toEqual(["builtin", "builtin", "builtin"])
   expect(fixture.hosts.launched).toBe(0)
 })
 
@@ -385,6 +422,7 @@ test("a built-in plugins' worker that does not stop when asked is left, and thei
       expect(yield* halves.get("fine")).toBe("active")
     }),
   )
+  expect([...fixture.persisted]).toEqual(["stuck"])
   expect(fixture.workerGroups.filter((group) => group === "builtin")).toHaveLength(1)
   expect(
     fixture.logs.some((line) => /^core: .*off until ivin restarts.*held by stuck/.test(line)),

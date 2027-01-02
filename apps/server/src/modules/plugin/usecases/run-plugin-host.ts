@@ -1,4 +1,4 @@
-import type { PluginGroup } from "@ivin/contracts/plugin"
+import type { HostCulprit, PluginGroup } from "@ivin/contracts/plugin"
 import { Clock, Deferred, Duration, Effect, Queue, Stream } from "effect"
 import { readManifest, type UiManifest } from "../rules/manifest.ts"
 import { NO_PERMISSIONS, type Permissions } from "../rules/permissions.ts"
@@ -33,6 +33,8 @@ export interface PluginHostTimings {
   readonly maxReloads: number
   // How long a plugin whose files changed, or that blocked, runs alone in a worker before it goes back to `shared`.
   readonly quarantineFor: Duration.Input
+  // A built-in plugin that blocks or stops its worker twice within this time is disabled.
+  readonly secondBlockWithin: Duration.Input
 }
 
 export const defaultPluginHostTimings: PluginHostTimings = {
@@ -47,13 +49,14 @@ export const defaultPluginHostTimings: PluginHostTimings = {
   callLimit: Duration.seconds(60),
   maxReloads: 20,
   quarantineFor: Duration.minutes(10),
+  secondBlockWithin: Duration.minutes(10),
 }
 
 interface GroupDown {
   readonly group: PluginGroup
   readonly cause: "blocked" | "stopped"
   readonly reason: string
-  readonly culprit: string | null
+  readonly culprit: HostCulprit | null
 }
 
 type Work =
@@ -118,6 +121,8 @@ interface Registry {
   readonly disabled: Set<string>
   // The plugins in quarantine, each with the stamp of its latest change or block: a timer that finds another stamp is stale.
   readonly quarantine: Map<string, number>
+  // When each built-in plugin last blocked or stopped its worker, in epoch milliseconds.
+  readonly lastBlocks: Map<string, number>
   // Puts a plugin in quarantine, or starts its time over; true when it was not in quarantine.
   readonly enterQuarantine: (id: string) => Effect.Effect<boolean>
   readonly leaveQuarantine: (id: string) => Effect.Effect<void>
@@ -224,36 +229,54 @@ const resolve = (registry: Registry, { folder: folderName, force }: ReloadReques
 
 const millis = (input: Duration.Input) => Duration.toMillis(Duration.fromInputUnsafe(input))
 
-// Returns the plugin moved to quarantine instead of disabled, if any.
-const blame = (registry: Registry, down: GroupDown) =>
+const disableBlamed = (registry: Registry, id: string, reason: string) =>
   Effect.gen(function* () {
-    const cause =
+    yield* registry.leaveQuarantine(id)
+    registry.lastBlocks.delete(id)
+    registry.disabled.add(id)
+    yield* keepDisabled(id)
+    // The reason is logged before the state changes, so whoever sees "disabled" can read why.
+    yield* reportPluginFailure(id, reason)
+    yield* (yield* ServerHalves).set(id, "disabled")
+  })
+
+// Returns the plugin moved to quarantine instead of disabled, if any.
+const blame = (registry: Registry, down: GroupDown, timings: PluginHostTimings) =>
+  Effect.gen(function* () {
+    const what =
       down.cause === "blocked"
         ? `its server half blocked its plugin worker: ${down.reason}`
         : `its server half made its plugin worker stop (${down.reason})`
     if (down.culprit === null) {
       yield* Effect.logWarning(
-        `the ${down.group} plugin worker stopped with no plugin to blame: ${cause}`,
+        `the ${down.group} plugin worker stopped with no plugin to blame: ${what}`,
       )
       return null
     }
+    const { id, activity } = down.culprit
+    const cause = `${what}, in code started by ${activity}`
+    const verb = down.cause === "blocked" ? "blocking" : "stopping"
     if (down.group === "shared") {
-      yield* registry.enterQuarantine(down.culprit)
+      yield* registry.enterQuarantine(id)
       yield* reportPluginFailure(
-        down.culprit,
-        `Moved to quarantine, a plugin worker of its own, for ${down.cause === "blocked" ? "blocking" : "stopping"} the shared plugin worker: ${cause}.`,
+        id,
+        `Moved to quarantine, a plugin worker of its own, for ${verb} the shared plugin worker: ${cause}.`,
       )
-      return down.culprit
+      return id
     }
-    yield* registry.leaveQuarantine(down.culprit)
-    registry.disabled.add(down.culprit)
-    yield* keepDisabled(down.culprit)
-    // The reason is logged before the state changes, so whoever sees "disabled" can read why.
-    yield* reportPluginFailure(
-      down.culprit,
-      `Disabled for ${down.cause === "blocked" ? "blocking" : "stopping"} its plugin worker: ${cause}.`,
-    )
-    yield* (yield* ServerHalves).set(down.culprit, "disabled")
+    if (down.group === "builtin") {
+      const now = yield* Clock.currentTimeMillis
+      const last = registry.lastBlocks.get(id)
+      registry.lastBlocks.set(id, now)
+      if (last === undefined || now - last > millis(timings.secondBlockWithin)) {
+        yield* reportPluginFailure(
+          id,
+          `Not disabled for ${verb} its plugin worker once, but it will be if it does so again within ${seconds(timings.secondBlockWithin) / 60} min: ${cause}.`,
+        )
+        return null
+      }
+    }
+    yield* disableBlamed(registry, id, `Disabled for ${verb} its plugin worker: ${cause}.`)
     return null
   })
 
@@ -454,6 +477,14 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
         yield* Effect.logError(
           `the ${group} plugin worker did not stop within ${seconds(timings.stopLimit)} s${held}: its server halves stay off until ivin restarts`,
         )
+        // A retry needs a new worker: left enabled, it could take every built-in server half down at each launch.
+        if (culprit !== null && !registry.disabled.has(culprit)) {
+          yield* disableBlamed(
+            registry,
+            culprit,
+            `Disabled for blocking its plugin worker: the worker did not stop within ${seconds(timings.stopLimit)} s.`,
+          )
+        }
         for (const id of membersOf(group)) {
           waiting.delete(id)
           yield* served.forget(id)
@@ -488,9 +519,9 @@ const supervise = (registry: Registry, inbox: Queue.Queue<Work>, timings: Plugin
       Effect.gen(function* () {
         const state = stateOf(group)
         const members = membersOf(group)
-        const moved = down === null ? null : yield* blame(registry, down)
+        const moved = down === null ? null : yield* blame(registry, down, timings)
         if (moved !== null) waiting.add(moved)
-        if (!(yield* stopGroup(group, down?.culprit ?? null))) return
+        if (!(yield* stopGroup(group, down?.culprit?.id ?? null))) return
         for (const id of new Set([...members, ...membersOf(group)])) yield* served.forget(id)
         if (moved !== null) yield* served.forget(moved)
         if (isQuarantine(group) && down?.culprit != null) {
@@ -625,6 +656,7 @@ export const runPluginHost = (timings: PluginHostTimings = defaultPluginHostTimi
       idOfFolder: new Map(),
       disabled: new Set(),
       quarantine,
+      lastBlocks: new Map(),
       enterQuarantine: (id) =>
         Effect.gen(function* () {
           const entered = !quarantine.has(id)
