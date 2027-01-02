@@ -1,5 +1,6 @@
 import type {
   HostCall,
+  HostCulprit,
   HostDispatch,
   HostGroupStopped,
   HostLog,
@@ -33,7 +34,7 @@ export interface RunningPluginHost {
   readonly reply: (reply: HostReply) => Effect.Effect<void>
   readonly dispatch: (dispatch: HostDispatch) => Effect.Effect<Schema.Json, PluginHandlerFailed>
   // The plugin whose code holds the group's worker, null when none does.
-  readonly culprit: (group: PluginGroup) => Effect.Effect<string | null>
+  readonly culprit: (group: PluginGroup) => Effect.Effect<HostCulprit | null>
   // Ends the group's worker and what it ran; never answers while the worker is inside a synchronous native call.
   readonly restartGroup: (group: PluginGroup) => Effect.Effect<void>
   // The workers that ended without being asked to.

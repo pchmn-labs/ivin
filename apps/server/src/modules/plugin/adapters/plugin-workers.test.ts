@@ -21,7 +21,7 @@ test("a worker past its heap limit stops, and names the plugin that held it", as
   try {
     await workers.activate({ id: "hungry", file, group: "shared", dataDir: null })
     const stop = await Effect.runPromise(Queue.take(workers.stops))
-    expect(stop).toMatchObject({ group: "shared", culprit: "hungry" })
+    expect(stop).toMatchObject({ group: "shared", culprit: { id: "hungry" } })
     expect(stop.reason).toMatch(/memory/i)
   } finally {
     await workers.stopAll()

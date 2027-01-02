@@ -10,22 +10,23 @@ import { pathToFileURL } from "node:url"
 import { parentPort, workerData } from "node:worker_threads"
 import { makePluginContext } from "./modules/plugin/adapters/plugin-context.ts"
 import { errorOf, failureOf } from "./modules/plugin/rules/method-failure.ts"
-import { writeRunning } from "./plugin-running.ts"
+import { runningLabel, writeRunning } from "./plugin-running.ts"
 
 if (parentPort === null) throw new Error("The plugin worker runs inside the plugin host.")
 const port = parentPort
 const runningBuffer = workerData as SharedArrayBuffer
 
 // Which plugin's code is running, through every await, timer and callback it starts.
-const running = new AsyncLocalStorage<string>()
+const running = new AsyncLocalStorage<{ readonly id: string; readonly label: string }>()
 
 // The plugin whose callback runs right now is written where the host's main thread can read it while this thread is stuck.
+// By async id, the label of the code that started it.
 const owners = new Map<number, string>()
 const stack: (string | undefined)[] = []
 createHook({
   init: (asyncId) => {
-    const id = running.getStore()
-    if (id !== undefined) owners.set(asyncId, id)
+    const label = running.getStore()?.label
+    if (label !== undefined) owners.set(asyncId, label)
   },
   before: (asyncId) => {
     stack.push(owners.get(asyncId))
@@ -39,11 +40,12 @@ createHook({
 }).enable()
 
 // The first synchronous run of a call has no hook yet.
-const inPlugin = <A>(id: string, run: () => A): A => {
-  stack.push(id)
-  writeRunning(runningBuffer, id)
+const inPlugin = <A>(id: string, activity: string, run: () => A): A => {
+  const label = runningLabel({ id, activity })
+  stack.push(label)
+  writeRunning(runningBuffer, label)
   try {
-    return running.run(id, run)
+    return running.run({ id, label }, run)
   } finally {
     stack.pop()
     writeRunning(runningBuffer, stack.at(-1))
@@ -55,7 +57,7 @@ const write = (id: string, line: string) => port.postMessage({ type: "log", id, 
 for (const level of ["log", "info", "warn", "error", "debug"] as const) {
   const original = console[level].bind(console)
   console[level] = (...args: unknown[]) => {
-    const id = running.getStore()
+    const id = running.getStore()?.id
     if (id === undefined) return original(...args)
     write(id, level === "log" ? format(...args) : `${level}: ${format(...args)}`)
   }
@@ -63,7 +65,7 @@ for (const level of ["log", "info", "warn", "error", "debug"] as const) {
 
 // A throw or a rejection after `activate` returned is the plugin's own: logged, the host goes on.
 const reportUncaught = (error: unknown) => {
-  const id = running.getStore()
+  const id = running.getStore()?.id
   const text = error instanceof Error ? (error.stack ?? error.message) : String(error)
   if (id === undefined) process.stderr.write(`plugin host: uncaught ${text}\n`)
   else write(id, `error: ${text}`)
@@ -98,7 +100,7 @@ const reply = ({ callId, failure, value }: HostReply) => {
 }
 
 const activate = (id: string, file: string, dataDir: string | null) =>
-  inPlugin(id, async () => {
+  inPlugin(id, "its activate", async () => {
     // The file name holds a hash of its content, so a changed plugin is a new module.
     const module = (await import(pathToFileURL(file).href)) as { activate?: unknown }
     if (typeof module.activate !== "function") {
@@ -117,6 +119,12 @@ const activate = (id: string, file: string, dataDir: string | null) =>
     await context.registered()
   })
 
+const activityOf = (kind: string, payload: unknown) => {
+  if (kind === "beforeSpawn") return "its beforeSpawn hook"
+  const { name, key } = (payload ?? {}) as { readonly name?: unknown; readonly key?: unknown }
+  return `the ${kind} ${String(name ?? key)}`
+}
+
 // The agent tool calls still running, by the host's request id.
 const dispatches = new Map<number, AbortController>()
 
@@ -125,7 +133,7 @@ const dispatch = (requestId: number, id: string, kind: string, payload: unknown)
   // Only an agent tool call, which carries a call token, is aborted when the host stops waiting.
   const call = (payload as { call?: unknown } | null)?.call
   if (kind === "method" && typeof call === "string") dispatches.set(requestId, controller)
-  return inPlugin(id, async () => {
+  return inPlugin(id, activityOf(kind, payload), async () => {
     const context = active.get(id)
     if (context === undefined) throw new Error("The plugin is not active.")
     return context.dispatch(kind, payload as never, controller.signal)
@@ -133,7 +141,7 @@ const dispatch = (requestId: number, id: string, kind: string, payload: unknown)
 }
 
 const deactivate = (id: string) =>
-  inPlugin(id, () => {
+  inPlugin(id, "its deactivation", () => {
     const context = active.get(id)
     active.delete(id)
     for (const failure of context?.dispose() ?? []) reportUncaught(failure)

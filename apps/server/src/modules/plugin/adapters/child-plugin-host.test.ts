@@ -451,7 +451,10 @@ test("a method that loops forever holds the worker, and the host names its plugi
     `export const activate = (ctx) => { ctx.methods.register("spin", {}, () => { while (true) {} }) }`,
     { kind: "method", payload: { name: "spin", args: null, caller: { kind: "window" } } },
   )
-  expect(held).toEqual({ answered: false, culprit: "blocker" })
+  expect(held).toEqual({
+    answered: false,
+    culprit: { id: "blocker", activity: "the method spin" },
+  })
 })
 
 test("a poll that loops forever holds the worker, and the host names its plugin", async () => {
@@ -459,7 +462,10 @@ test("a poll that loops forever holds the worker, and the host names its plugin"
     `export const activate = (ctx) => { ctx.poll("spin", () => { while (true) {} }, { every: 1000 }) }`,
     { kind: "poll", payload: { key: "spin" } },
   )
-  expect(held).toEqual({ answered: false, culprit: "blocker" })
+  expect(held).toEqual({
+    answered: false,
+    culprit: { id: "blocker", activity: "the poll spin" },
+  })
 })
 
 test("a loop that starts after an await holds the worker, and the host names its plugin", async () => {
@@ -467,7 +473,10 @@ test("a loop that starts after an await holds the worker, and the host names its
     `export const activate = () => { void (async () => { await new Promise((resolve) => setTimeout(resolve, 20)); while (true) {} })() }`,
     null,
   )
-  expect(held).toEqual({ answered: false, culprit: "blocker" })
+  expect(held).toEqual({
+    answered: false,
+    culprit: { id: "blocker", activity: "its activate" },
+  })
 })
 
 test("a plugin awaiting a slow ctx.exec leaves the worker answering and is not blamed", async () => {
@@ -662,13 +671,13 @@ export const activate = (ctx) => { ctx.setInterval(() => { execFileSync("sleep",
   expect(logs.join("\n")).toContain("Disabled for blocking")
 })
 
-test("a built-in plugin that loops forever is disabled, and the other built-in plugin comes back in a new worker of the server", async () => {
+test("a built-in plugin that loops forever in each worker is disabled, and the other built-in plugin comes back in a new worker of the server", async () => {
   const logs = await withHost(
     home(),
     ({ halves, bridge, logOf }) =>
       Effect.gen(function* () {
         yield* until(Effect.map(halves.get("loops"), (state) => state === "disabled"))
-        yield* until(Effect.map(logOf("core"), (log) => coreStarts(log) === 2))
+        yield* until(Effect.map(logOf("core"), (log) => coreStarts(log) === 3))
         yield* until(
           bridge.callMethod("core.ping", null, { kind: "window" }).pipe(
             Effect.map((value) => value === "pong"),
