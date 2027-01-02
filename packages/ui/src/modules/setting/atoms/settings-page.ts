@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { listBuiltinPluginsAtom } from "../../plugin/atoms/list-builtin-plugins.ts"
 import { listPluginsAtom } from "../../plugin/atoms/list-plugins.ts"
@@ -11,8 +12,8 @@ export const settingsSectionAtom = Atom.make("sessions").pipe(Atom.keepAlive)
 export const settingsPageSectionsAtom = Atom.readable((get) => {
   const plugins = new Map<string, PluginEntry>()
   for (const result of [get(listBuiltinPluginsAtom), get(listPluginsAtom)]) {
-    if (!AsyncResult.isSuccess(result)) continue
-    for (const plugin of result.value)
+    // The lists of a lost server still name the plugins on screen.
+    for (const plugin of Option.getOrElse(AsyncResult.value(result), () => []))
       if (plugin._tag === "compiled") {
         plugins.set(plugin.id, {
           name: plugin.name,

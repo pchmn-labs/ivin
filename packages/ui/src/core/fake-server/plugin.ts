@@ -19,6 +19,7 @@ export const fakePluginSlice = () => {
   const pluginMethods = new Map<string, (args: Schema.Json) => Promise<Schema.Json | void>>()
   const userPlugins: Array<UserPlugin> = []
   const builtinPlugins: Array<UserPlugin> = []
+  const builtinPluginChanges = Effect.runSync(PubSub.unbounded<ReadonlyArray<UserPlugin>>())
   const laterPlugins = Effect.runSync(PubSub.unbounded<UserPlugin>())
   const pluginFailures: Array<PluginFailure> = []
   const pluginStatuses: Array<PluginStatus> = []
@@ -58,7 +59,14 @@ export const fakePluginSlice = () => {
           ),
         ),
       ),
-    "plugin.listBuiltin": () => Effect.sync(() => [...builtinPlugins]),
+    "plugin.listBuiltin": () =>
+      Stream.unwrap(
+        Effect.map(PubSub.subscribe(builtinPluginChanges), (subscription) =>
+          Stream.make([...builtinPlugins]).pipe(
+            Stream.concat(Stream.fromSubscription(subscription)),
+          ),
+        ),
+      ),
     "plugin.reportFailure": (failure: PluginFailure) =>
       Effect.sync(() => void pluginFailures.push(failure)),
     "plugin.lock": ({ id }) =>
@@ -224,6 +232,9 @@ export const fakePluginSlice = () => {
     controls: {
       userPlugins,
       builtinPlugins,
+      // Streams `builtinPlugins` again, as after one is turned on or off.
+      publishBuiltinPlugins: () =>
+        void Effect.runSync(PubSub.publish(builtinPluginChanges, [...builtinPlugins])),
       // Streams one more plugin to `plugin.list`, as the server does once its dependencies install.
       addUserPlugin: (plugin: UserPlugin) =>
         void Effect.runSync(PubSub.publish(laterPlugins, plugin)),

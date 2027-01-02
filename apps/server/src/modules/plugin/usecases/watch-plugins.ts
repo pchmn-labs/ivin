@@ -15,10 +15,7 @@ const reloaded = (plugins: UserPluginsService, key: string, shown: Map<string, s
       shown.delete(key)
       return id === undefined ? null : { _tag: "removed", id }
     }
-    const builtinId = builtinKeyId(key)
-    if (builtinId !== null) {
-      return disabled.has(builtinId) ? removed(builtinId) : null
-    }
+    if (builtinKeyId(key) !== null) return null
     const folder = (yield* pluginFolders).find((candidate) => candidate.name === key)
     if (folder === undefined) return removed(shown.get(key))
     const reading = readManifest(folder.manifest)
