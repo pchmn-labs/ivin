@@ -383,9 +383,9 @@ test("a built-in plugin that blocks its worker once is activated again with the 
   )
   expect(fixture.launches.at(-1)).toEqual(["core", "once"])
   expect(fixture.persisted.size).toBe(0)
-  expect(fixture.logs.some((line) => /^once: .*Not disabled.*the poll status/.test(line))).toBe(
-    true,
-  )
+  expect(
+    fixture.logs.some((line) => /^once: .*First time blocking.*the poll status/.test(line)),
+  ).toBe(true)
 })
 
 test("a built-in plugin that blocks again once the time has passed is activated again, not disabled", async () => {

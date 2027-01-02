@@ -271,7 +271,7 @@ const blame = (registry: Registry, down: GroupDown, timings: PluginHostTimings) 
       if (last === undefined || now - last > millis(timings.secondBlockWithin)) {
         yield* reportPluginFailure(
           id,
-          `Not disabled for ${verb} its plugin worker once, but it will be if it does so again within ${seconds(timings.secondBlockWithin) / 60} min: ${cause}.`,
+          `First time ${verb} its plugin worker, a second within ${seconds(timings.secondBlockWithin) / 60} min disables it: ${cause}.`,
         )
         return null
       }
