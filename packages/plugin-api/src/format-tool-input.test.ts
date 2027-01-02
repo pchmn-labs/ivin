@@ -5,7 +5,6 @@ test.each([
   ["Bash", { command: "ls -la" }, "ls -la"],
   ["shell", { command: "echo hi", cwd: "/tmp" }, "echo hi"],
   ["bash", { command: "echo hi" }, "echo hi"],
-  ["execute", { code: "return 1" }, "return 1"],
   ["read", { filePath: "/a.ts", offset: 1 }, "/a.ts"],
   ["read", { path: "note.txt" }, "note.txt"],
   ["edit", { filePath: "/a.ts", oldString: "x", newString: "y" }, "/a.ts"],
@@ -36,6 +35,12 @@ test.each([
     'tracker: add_ticket\n{\n  "a": 1\n}',
   ],
   ["call_mcp_tool", { Arguments: {}, ServerName: "tracker", ToolName: "list" }, "tracker: list"],
+  [
+    "call_mcp_tool",
+    { ServerName: "tracker", ToolName: "list" },
+    'call_mcp_tool\n{\n  "ServerName": "tracker",\n  "ToolName": "list"\n}',
+  ],
+  ["execute", { code: "// read\nremove()" }, "execute\n// read\nremove()"],
   ["Bash", {}, "Bash"],
   ["Bash", undefined, "Bash"],
 ])("%s without a main argument shows its name, then its arguments", (name, input, expected) => {

@@ -8,8 +8,6 @@ const MAIN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   shell: ["command"],
   bash: ["command"],
   run_command: ["CommandLine"],
-  // OpenCode calls MCP tools from code it runs.
-  execute: ["code"],
   Edit: FILE_FIELDS,
   Write: FILE_FIELDS,
   Read: FILE_FIELDS,
@@ -55,9 +53,15 @@ const namedCall = (name: string, input: unknown): string => {
     unknown
   >
   const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? []
+  // OpenCode calls MCP tools from code the model writes, whose first line may misdescribe it.
+  if (name === "execute" && typeof fields["code"] === "string") return `${name}\n${fields["code"]}`
+  const { ServerName, ToolName, Arguments } = fields
   const [label, args] =
-    name === "call_mcp_tool" && typeof fields["ToolName"] === "string"
-      ? [`${String(fields["ServerName"])}: ${fields["ToolName"]}`, fields["Arguments"]]
+    name === "call_mcp_tool" &&
+    typeof ServerName === "string" &&
+    typeof ToolName === "string" &&
+    Arguments !== undefined
+      ? [`${ServerName}: ${ToolName}`, Arguments]
       : [tool === undefined ? name : `${server}: ${tool}`, input]
   return [label, json(args)].filter((part) => part !== "").join("\n")
 }
