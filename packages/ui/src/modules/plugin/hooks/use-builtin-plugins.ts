@@ -58,7 +58,13 @@ export function useBuiltinPlugins(importBundle: ImportBundle, fromServer: boolea
     const loadOnce = (plugin: (typeof listed)[number]) => {
       if (plugin._tag !== "compiled") return Promise.resolve(null)
       const key = `${plugin.id}\0${plugin.bundle}`
-      const started = loads.current.get(key) ?? load(plugin)
+      const earlier = loads.current.get(key)
+      if (earlier !== undefined) return earlier
+      const started = load(plugin).then((entry) => {
+        // Turning the plugin off and on tries a failed load again.
+        if (entry === null) loads.current.delete(key)
+        return entry
+      })
       loads.current.set(key, started)
       return started
     }
