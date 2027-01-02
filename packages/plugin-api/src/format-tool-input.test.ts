@@ -5,6 +5,7 @@ test.each([
   ["Bash", { command: "ls -la" }, "ls -la"],
   ["shell", { command: "echo hi", cwd: "/tmp" }, "echo hi"],
   ["bash", { command: "echo hi" }, "echo hi"],
+  ["execute", { code: "return 1" }, "return 1"],
   ["read", { filePath: "/a.ts", offset: 1 }, "/a.ts"],
   ["read", { path: "note.txt" }, "note.txt"],
   ["edit", { filePath: "/a.ts", oldString: "x", newString: "y" }, "/a.ts"],
@@ -26,14 +27,17 @@ test.each([
   expect(formatToolInput(name, input)).toBe(expected)
 })
 
-test("an unknown tool falls back to indented JSON", () => {
-  expect(formatToolInput("Custom", { a: 1 })).toBe('{\n  "a": 1\n}')
-})
-
-test("a known tool without its main argument falls back to JSON", () => {
-  expect(formatToolInput("Bash", {})).toBe("{}")
-})
-
-test("an undefined input is shown as empty text", () => {
-  expect(formatToolInput("Bash", undefined)).toBe("")
+test.each([
+  ["Custom", { a: 1 }, 'Custom\n{\n  "a": 1\n}'],
+  ["mcp__tracker__add_ticket", { a: 1 }, 'tracker: add_ticket\n{\n  "a": 1\n}'],
+  [
+    "call_mcp_tool",
+    { Arguments: { a: 1 }, ServerName: "tracker", ToolName: "add_ticket" },
+    'tracker: add_ticket\n{\n  "a": 1\n}',
+  ],
+  ["call_mcp_tool", { Arguments: {}, ServerName: "tracker", ToolName: "list" }, "tracker: list"],
+  ["Bash", {}, "Bash"],
+  ["Bash", undefined, "Bash"],
+])("%s without a main argument shows its name, then its arguments", (name, input, expected) => {
+  expect(formatToolInput(name, input)).toBe(expected)
 })
