@@ -28,13 +28,13 @@ vi.mock("../../../plugin-api/src/rank-files.ts", async (load) => {
     ...actual,
     rankFiles: (...args: Parameters<typeof actual.rankFiles>) => {
       const [index, query] = args
-      const { last, sorted } = index
+      const before = { ...index }
       // A pause of the machine lengthens one sample; slower ranking lengthens them all.
       let fastest = Infinity
       let ranked: ReturnType<typeof actual.rankFiles> = []
       for (let sample = 0; sample < SAMPLES; sample++) {
         // Ranking caches its matches in the index, which would make the next sample cheaper.
-        Object.assign(index, { last, sorted })
+        Object.assign(index, before)
         const started = performance.now()
         ranked = actual.rankFiles(...args)
         fastest = Math.min(fastest, performance.now() - started)
